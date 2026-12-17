@@ -953,4 +953,4 @@ pintarInicio();
 window.addEventListener('resize', () => { if (app.e) pintar(); });
 new ResizeObserver(() => { if (app.e) ajustarCartasMini(); }).observe(document.getElementById('mano-desarrollo'));
 // para pruebas desde la consola
-window.isla = Object.assign(app, { legales, vistaHumana: vista, jugarHumano: jugar, workerActivo: () => !!worker });
+window.isla = Object.assign(app, { legales, vistaHumana: vista, jugarHumano: jugar, workerActivo: () => !!worker, pintar });

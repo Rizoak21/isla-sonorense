@@ -18,7 +18,7 @@ export const costo = (c) => RECURSOS.flatMap((r) => Array(c[r] || 0).fill(r)).ma
 
 /** Carta de recurso de la mano. */
 export function cartaRecurso(r, n) {
-  return `<div class="carta-rec ${n ? '' : 'vacia'}" data-r="${r}" title="${NOMBRE_RECURSO[r]}"><span class="pic" style="background-image:url(${ARTE}/terrenos/${r}.webp)"></span><span class="nom">${NOMBRE_RECURSO[r]}</span><span class="cuenta">${n}</span></div>`;
+  return `<div class="carta-rec ${n ? '' : 'vacia'}" data-r="${r}" title="${NOMBRE_RECURSO[r]}"><span class="pic" style="background-image:url(${ARTE}/terrenos/${r}.webp)"></span><span class="nom">${NOMBRE_RECURSO[r]}</span><span class="cuenta">×${n}</span></div>`;
 }
 
 /** Carta de desarrollo en grande (detalle). */
@@ -30,7 +30,7 @@ export function cartaGrande(tipo) {
 /** Carta de desarrollo chiquita para la mano. */
 export function cartaMini(tipo, n, { nueva = false } = {}) {
   const c = CARTAS[tipo];
-  return `<button class="carta-mini ${c.especial ? 'esp' : ''}" data-carta="${tipo}" title="${c.titulo}" aria-label="${c.titulo}${n > 1 ? ` (${n})` : ''}"><span class="pic" style="background-image:url(${ARTE}/cartas/${c.arte}.webp)"></span>${n > 1 ? `<span class="cuenta">${n}</span>` : ''}${nueva ? '<span class="nueva">nueva</span>' : ''}</button>`;
+  return `<button class="carta-mini ${c.especial ? 'esp' : ''}" data-carta="${tipo}" title="${c.titulo}" aria-label="${c.titulo}${n > 1 ? ` (${n})` : ''}"><span class="pic" style="background-image:url(${ARTE}/cartas/${c.arte}.webp)"></span>${n > 1 ? `<span class="cuenta">×${n}</span>` : ''}${nueva ? '<span class="nueva">nueva</span>' : ''}</button>`;
 }
 
 /** Icono plano de pieza con el color del jugador. */
