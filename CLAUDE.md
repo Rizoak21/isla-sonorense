@@ -173,8 +173,9 @@ SQLite después de cada jugada.
     de arte, del servidor o de la sala, o algo que cambie cómo se trabaja.
   - **Puede esperar:** ajustes chicos (textos, un valor por defecto de la interfaz, detalles de diseño);
     se juntan y se copian al cerrar la fase o cuando Rizo lo pida. Rizo decide en caso de duda.
-- **GitHub:** cuando GitHub esté conectado, Claude hace commit y push al terminar cada tarea (no por
-  cada archivo). Mientras no lo esté, Rizo sube con Git Bash.
+- **GitHub (conectado desde el 17-dic-2026):** Claude hace commit y push a `main` al terminar cada tarea
+  (no por cada archivo) y deja los mismos archivos en la carpeta de la PC. Si Rizo edita algo a mano,
+  primero `git pull` en Git Bash.
 - El zip con el arte original en alta resolución no va en el repositorio (`diseño/*.zip` en `.gitignore`).
 
 ## Fases
