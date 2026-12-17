@@ -166,9 +166,15 @@ SQLite después de cada jugada.
 - GitHub: https://github.com/Rizoak21/isla-sonorense (rama `main`).
 - Página publicada (GitHub Pages): https://rizoak21.github.io/isla-sonorense/
 - Para subir cambios, en Git Bash dentro de la carpeta: `git add .` → `git commit -m "..."` → `git push`.
-- **Mantener este archivo al día:** cada vez que cambie una regla, decisión de diseño o el avance de
-  una fase, actualizar `CLAUDE.md` en la carpeta (y el plan si aplica) y recordarle a Rizo que copie
-  el texto nuevo a las instrucciones del Proyecto en Claude y lo suba a GitHub.
+- **Mantener este archivo al día:** cada cambio de regla, decisión de diseño o avance de fase se anota
+  en `CLAUDE.md` de la carpeta (y en el plan si aplica). Copiarlo a las instrucciones del Proyecto en
+  Claude (lo hace el chat principal del proyecto) depende del tamaño del cambio:
+  - **Inmediato:** cambios grandes o importantes: una regla del juego, una fase terminada, una decisión
+    de arte, del servidor o de la sala, o algo que cambie cómo se trabaja.
+  - **Puede esperar:** ajustes chicos (textos, un valor por defecto de la interfaz, detalles de diseño);
+    se juntan y se copian al cerrar la fase o cuando Rizo lo pida. Rizo decide en caso de duda.
+- **GitHub:** cuando GitHub esté conectado, Claude hace commit y push al terminar cada tarea (no por
+  cada archivo). Mientras no lo esté, Rizo sube con Git Bash.
 - El zip con el arte original en alta resolución no va en el repositorio (`diseño/*.zip` en `.gitignore`).
 
 ## Fases
