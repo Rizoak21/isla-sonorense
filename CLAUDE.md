@@ -73,7 +73,7 @@ Puntos para ganar 10 · quién coloca recursos y números: Sistema / anfitrión 
 (defecto Sistema) · fichas visibles u ocultas para quien coloca (defecto ocultas) · 6 y 8
 juntos: bloqueados (el anfitrión decide) · puertos fijos · **banco ilimitado** (opción
 limitado) · nombres personalizados permitidos · reloj de comercio 45 s por oferta · reloj de
-turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · mapache amistoso apagado · reparto en ambas casas iniciales encendido · jugadores ordenados por puntos encendido · construcción especial (5–6) apagada.
+turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · mapache amistoso apagado · reparto en ambas casas iniciales encendido · listado por puntos encendido · construcción especial (5–6) apagada.
 
 ## Armado del tablero
 
@@ -152,7 +152,7 @@ Hechos: Principiante y Medio (`ia/medio.js` + pesos en `ia/valor.js`); Medio le 
 - Textos y números siempre derechos.
 - **Pantalla de juego (Fase 2):** columna de jugadores a la izquierda (**ordenada por puntos**, de mayor a
   menor; empates en orden de turno; se desliza al subir o bajar; el de turno va resaltado; opción de la sala
-  "Jugadores por puntos", encendida por defecto; apagada = orden de turno), tablero al
+  "Listado por puntos", encendida por defecto; apagada = orden de turno), tablero al
   centro con zoom (pellizco o rueda) y arrastre, tu mano abajo (5 recursos, cartas de desarrollo,
   piezas que te quedan) y panel a la derecha: indicación, charola de dados con Tirar/Terminar,
   construir (con su costo), Comerciar, Costos y bitácora de los últimos 3 turnos. Los lugares
