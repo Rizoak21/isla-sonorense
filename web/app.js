@@ -1009,7 +1009,8 @@ function enlazarJuego() {
 function intentarCerrarModal() {
   const m = $('#modal');
   if (!m.dataset.cerrable) return;
-  if (m.dataset.tipo === 'comercio' && app.e?.comercio) return aviso('Primero retira o cierra tu oferta');
+  // con una oferta en curso, la X la retira y cierra la ventana
+  if (m.dataset.tipo === 'comercio' && app.e?.comercio && app.e.comercio.de === app.yo) { cerrarModal(); jugar({ tipo: 'cancelarOferta' }); aviso('Retiraste tu oferta'); return; }
   const alCerrar = m._alCerrar; m._alCerrar = null;
   cerrarModal();
   if (alCerrar) alCerrar();
