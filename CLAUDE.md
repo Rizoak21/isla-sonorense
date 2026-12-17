@@ -159,9 +159,11 @@ Hechos: Principiante y Medio (`ia/medio.js` + pesos en `ia/valor.js`); Medio le 
   donde se puede jugar se resaltan y nunca quedan más chicos que un dedo; tocar cerca basta.
 - **Listado de jugadores:** cada recuadro muestra cartas, desarrollo, perros, premios y sus construcciones
   (caminos, poblados y ciudades en el tablero).
-- **Robos:** la carta vuela de quien pierde a quien roba (de frente si eres tú, si no con el reverso); si te
-  roban, aviso grande rojo al centro 5 s (verde 3.5 s si robas tú), se cierra con un toque. Descartes: las
-  cartas vuelan al centro.
+- **Robos (contra bots):** sin cartas volando sobre el tablero (a Rizo no le gusta). El recuadro de quien pierde
+  parpadea en rojo y el de quien roba en verde; si te roban, aviso grande rojo al centro 5 s (verde 3.5 s si robas
+  tú), se cierra con un toque. Descartes: parpadeo rojo.
+- **Robos entre humanos (Fase 4, decidido por Rizo):** quien va a ser robado puede reordenar sus cartas; quien roba
+  las ve boca abajo (reverso de recurso) y elige una. Solo esa carta se revela a los dos.
 - **Modo automático:** botón con robot junto al menú; el bot Medio juega por ti (también descartes y robos)
   hasta que lo vuelves a tocar. Se apaga solo al empezar o continuar una partida.
 - `index.html` es el juego; `prueba-motor.html` es la página vieja de bots contra bots.

@@ -263,12 +263,12 @@ async function ejecutar(id, accion) {
     if (ev.tipo === 'colocacionInicial' && ev.datos.recibe) ganancia(ev.jugador, ev.datos.recibe);
     if (ev.tipo === 'robo') {
       const r = ev.datos.recurso; // solo lo ve quien roba y a quien le roban
-      volarCarta(ev.datos.victima, ev.jugador, ev.datos.victima === yo || ev.jugador === yo ? r : null);
+      destellar(ev.datos.victima, ev.jugador);
       if (ev.datos.victima === yo) avisoRobo(`${nombre(ev.jugador)} te robó 1 ${NOMBRE_RECURSO[r].toLowerCase()}`, r, 'pierdes');
       else if (ev.jugador === yo) avisoRobo(`Le robaste 1 ${NOMBRE_RECURSO[r].toLowerCase()} a ${nombre(ev.datos.victima)}`, r, 'ganas');
       else aviso(`${nombre(ev.jugador)} le robó una carta a ${nombre(ev.datos.victima)}`);
     }
-    if (ev.tipo === 'descarte') for (let k = 0; k < Math.min(ev.datos.cantidad, 4); k++) setTimeout(() => volarCarta(ev.jugador, null, null), k * 140);
+    if (ev.tipo === 'descarte') destellar(ev.jugador, null);
     if (ev.tipo === 'respuestaOferta' && esBot(ev.jugador)) frase(ev.jugador, ev.datos.acepta ? FRASES.trato : FRASES.niLoco);
     if (ev.tipo === 'trato' && esBot(ev.datos.con)) frase(ev.datos.con, FRASES.gracias);
     if (ev.tipo === 'embargo' && ev.jugador !== yo) aviso(`${nombre(ev.jugador)} jugó Embargo de ${NOMBRE_RECURSO[ev.datos.recurso].toLowerCase()}`);
@@ -566,30 +566,11 @@ function frase(jid, texto) {
   clearTimeout(el._t);
   el._t = setTimeout(() => { el.hidden = true; }, 2200);
 }
-/** Una carta vuela del recuadro de un jugador al de otro (o al centro del tablero: al banco).
- *  Con recurso se ve de frente; si no, se ve el reverso. */
-function volarCarta(de, a, recurso) {
-  const origen = $(`#jugadores .jug[data-jug="${de}"]`);
-  if (!origen) return;
-  const zona = $('#zona-tablero').getBoundingClientRect();
-  const destino = a ? $(`#jugadores .jug[data-jug="${a}"]`) : null;
-  const r0 = origen.getBoundingClientRect();
-  const r1 = destino ? destino.getBoundingClientRect() : { left: zona.left + zona.width / 2 - 20, top: zona.top + zona.height / 2 - 28, width: 40, height: 56 };
-  const el = document.createElement('div');
-  el.className = 'carta-vuela';
-  el.style.backgroundImage = `url(${recurso ? `arte/terrenos/${recurso}.webp` : 'arte/cartas/reverso-recurso.svg'})`;
-  document.body.appendChild(el);
-  const w = el.offsetWidth, h = el.offsetHeight;
-  const x0 = r0.left + r0.width - w - 6, y0 = r0.top + (r0.height - h) / 2;
-  const x1 = destino ? r1.left + r1.width - w - 6 : r1.left, y1 = r1.top + (r1.height - h) / 2;
-  const mx = Math.max(x0, x1) + 70, my = (y0 + y1) / 2;
-  const anim = el.animate([
-    { transform: `translate(${x0}px, ${y0}px) scale(0.8)`, opacity: 0 },
-    { transform: `translate(${mx}px, ${my}px) scale(1.5) rotate(8deg)`, opacity: 1, offset: 0.45 },
-    { transform: `translate(${x1}px, ${y1}px) scale(0.8)`, opacity: destino ? 1 : 0 },
-  ], { duration: 1100, easing: 'ease-in-out' });
-  anim.onfinish = () => { el.remove(); if (destino) { destino.classList.add('recibe'); setTimeout(() => destino.classList.remove('recibe'), 700); } };
-  origen.classList.add('pierde'); setTimeout(() => origen.classList.remove('pierde'), 900);
+/** Parpadeo de los recuadros: rojo para quien pierde una carta, verde para quien la recibe. */
+function destellar(pierde, recibe) {
+  const a = $(`#jugadores .jug[data-jug="${pierde}"]`), b = recibe ? $(`#jugadores .jug[data-jug="${recibe}"]`) : null;
+  if (a) { a.classList.add('pierde'); setTimeout(() => a.classList.remove('pierde'), 900); }
+  if (b) { b.classList.add('recibe'); setTimeout(() => b.classList.remove('recibe'), 900); }
 }
 
 /** Aviso grande cuando te roban o robas: se queda unos segundos y se cierra con un toque. */
@@ -1038,4 +1019,4 @@ pintarInicio();
 window.addEventListener('resize', () => { if (app.e) pintar(); });
 new ResizeObserver(() => { if (app.e) ajustarCartasMini(); }).observe(document.getElementById('mano-desarrollo'));
 // para pruebas desde la consola
-window.isla = Object.assign(app, { legales, vistaHumana: vista, jugarHumano: jugar, workerActivo: () => !!worker, pintar, volarCarta, avisoRobo });
+window.isla = Object.assign(app, { legales, vistaHumana: vista, jugarHumano: jugar, workerActivo: () => !!worker, pintar, destellar, avisoRobo });
