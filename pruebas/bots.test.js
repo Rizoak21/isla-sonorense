@@ -2,7 +2,7 @@
 // Revisa que Medio termine partidas y que le gane a Principiante la mayoría de las veces.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crearPartida, aplicar, quienesActuan, jugadorEnTurno } from '../motor/reglas.js';
+import { crearPartida, aplicar, quienesActuan, jugadorEnTurno, accionesLegales } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { elegirJugada } from '../ia/bots.js';
 
@@ -49,4 +49,28 @@ test('6 bots Medio terminan una partida, con y sin construcción especial', () =
   const e = partida(Array(6).fill('medio'), 78, { construccionEspecial: true });
   assert.ok(e.ganador);
   assert.ok(e.bitacora.some((b) => b.tipo === 'pasaEspecial'), 'no hubo construcción especial');
+});
+
+test('mazo sin fin: al vaciarse se baraja un mazo completo', () => {
+  const libre = { mazoIlimitado: true, puntosParaGanar: 15 };
+  for (const [difs, semilla] of [[Array(4).fill('medio'), 91], [['medio', 'principiante', 'medio', 'principiante', 'medio', 'principiante'], 92]]) {
+    const e = partida(difs, semilla, libre);
+    assert.ok(e.ganador);
+  }
+  // a mano: mazo vacío, con mazoIlimitado se puede comprar; sin él, no
+  for (const mazoIlimitado of [true, false]) {
+    let e = crearPartida({ jugadores: ['a', 'b', 'c'].map((id) => ({ id, nombre: id, tipo: 'bot', dificultad: 'medio' })), semilla: 5, config: { mazoIlimitado } });
+    while (e.fase !== 'tirar') { const id = quienesActuan(e)[0]; e = aplicar(e, id, elegirJugada(vistaPara(e, id), id, 'medio')).estado; }
+    const id = jugadorEnTurno(e);
+    e = aplicar(e, id, { tipo: 'tirarDados' }).estado;
+    while (e.fase !== 'principal') { const q = quienesActuan(e)[0]; e = aplicar(e, q, elegirJugada(vistaPara(e, q), q, 'medio')).estado; }
+    e = structuredClone(e); e.mazo = []; Object.assign(e.jugadores.find((j) => j.id === id).recursos, { lana: 3, heno: 3, mineral: 3 });
+    const puede = accionesLegales(e, id).some((a) => a.tipo === 'comprarDesarrollo');
+    assert.equal(puede, mazoIlimitado);
+    if (mazoIlimitado) {
+      const r = aplicar(e, id, { tipo: 'comprarDesarrollo' }).estado;
+      assert.ok(r.mazo.length > 0);
+      assert.ok(r.mazo.includes('perroGuardian') && r.mazo.includes('monumento'), 'el relleno no es un mazo completo');
+    }
+  }
 });

@@ -62,6 +62,11 @@ export const CONFIG_DEFECTO = {
   nombresPersonalizados: true,
   mapacheAmistoso: false,
   repartoDoble: true,             // casa: las 2 casas iniciales reparten (opción de la sala)
+  // desarrollo sin límites (opción de la sala, para partidas caóticas):
+  mazoIlimitado: false,            // el mazo se baraja de nuevo completo al acabarse (La jauría y Gran camino siguen únicos)
+  tiposIlimitados: null,           // null = todas las cartas del mazo; o una lista de tipos
+  desarrolloSinTope: false,        // jugar todas las cartas que quieras en tu turno
+  desarrolloRecienComprada: false, // jugar la carta el mismo turno que la compras
   construccionEspecial: false,     // opcional; solo aplica con 5-6 jugadores
   maxOfertasPorTurno: 5,
 };

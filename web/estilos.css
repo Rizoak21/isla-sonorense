@@ -83,11 +83,13 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
   .lema { display: none; }
   .inicio-caja h1 { margin-bottom: 6px; }
   .opciones { gap: 3px !important; }
-  .opciones .check { min-height: 24px; }
-  .opciones .ojo { width: 26px; height: 26px; }
+  .opciones .check { min-height: 22px; }
+  .opciones .ojo { width: 24px; height: 24px; }
   .opciones .ojo svg { width: 16px; height: 16px; }
   .ojo { width: 28px; height: 28px; }
   .inicio-btns { padding-top: 6px; }
+  .inicio-btns .grande { min-height: 40px; padding-top: 0.3em; padding-bottom: 0.3em; }
+  #inicio { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; }
 }
 
 /* ------------------------------------------------ juego: rejilla */

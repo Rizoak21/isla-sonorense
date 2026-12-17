@@ -597,6 +597,12 @@ function construir(e, jug, { que, id, nombre }, { gratis = false } = {}) {
 }
 
 function comprarDesarrollo(e, jug) {
+  if (!e.mazo.length && e.config.mazoIlimitado) { // se baraja un mazo nuevo con las mismas proporciones
+    const azar = crearAzar(e.semilla);
+    const tipos = e.config.tiposIlimitados || Object.keys(TABLEROS[e.tipoTablero].desarrollo);
+    e.mazo = azar.barajar(Object.entries(TABLEROS[e.tipoTablero].desarrollo).filter(([t]) => tipos.includes(t)).flatMap(([t, n]) => Array(n).fill(t)));
+    e.semilla = azar.semilla;
+  }
   if (!e.mazo.length) falla('Ya no quedan cartas de desarrollo');
   pagarAlBanco(e, jug, COSTOS.desarrollo);
   const tipo = e.mazo.pop();
@@ -605,9 +611,9 @@ function comprarDesarrollo(e, jug) {
 }
 
 function jugarDesarrollo(e, jug, { carta, recursos, recurso }) {
-  if (jug.jugoDesarrolloEsteTurno) falla('Solo puedes jugar una carta de desarrollo por turno');
+  if (jug.jugoDesarrolloEsteTurno && !e.config.desarrolloSinTope) falla('Solo puedes jugar una carta de desarrollo por turno');
   if (carta === 'monumento') falla('El monumento no se juega: cuenta solo al ganar');
-  const i = jug.desarrollo.findIndex((c) => c.tipo === carta && c.compradaEnTurno < e.turno);
+  const i = jug.desarrollo.findIndex((c) => c.tipo === carta && (c.compradaEnTurno < e.turno || e.config.desarrolloRecienComprada));
   if (i < 0) falla('No tienes esa carta, o la compraste en este turno');
   const volver = e.fase; // 'tirar' o 'principal'
   if (carta === 'tesoro') {
@@ -818,8 +824,8 @@ export function accionesLegales(e, jugadorId) {
   const out = [];
   const enTurno = jugadorEnTurno(e) === jugadorId;
   const desarrolloJugable = () => {
-    if (!enTurno || jug.jugoDesarrolloEsteTurno) return;
-    const tipos = new Set(jug.desarrollo.filter((c) => c.compradaEnTurno < e.turno && c.tipo !== 'monumento').map((c) => c.tipo));
+    if (!enTurno || (jug.jugoDesarrolloEsteTurno && !e.config.desarrolloSinTope)) return;
+    const tipos = new Set(jug.desarrollo.filter((c) => (c.compradaEnTurno < e.turno || e.config.desarrolloRecienComprada) && c.tipo !== 'monumento').map((c) => c.tipo));
     if (tipos.has('perroGuardian')) out.push({ tipo: 'jugarDesarrollo', carta: 'perroGuardian' });
     if (tipos.has('obraPublica') && jug.piezas.camino > 0) out.push({ tipo: 'jugarDesarrollo', carta: 'obraPublica' });
     if (tipos.has('embargo')) for (const r of RECURSOS) out.push({ tipo: 'jugarDesarrollo', carta: 'embargo', recurso: r });
@@ -840,7 +846,7 @@ export function accionesLegales(e, jugadorId) {
     if (jug.piezas.ciudad > 0 && alcanza(jug.recursos, COSTOS.ciudad)) {
       for (const [v, ed] of Object.entries(e.edificios)) if (ed.jugador === jug.id && ed.tipo === 'poblado') out.push({ tipo: 'construir', que: 'ciudad', id: v });
     }
-    if (quedanMazo(e) && alcanza(jug.recursos, COSTOS.desarrollo)) out.push({ tipo: 'comprarDesarrollo' });
+    if ((quedanMazo(e) || e.config.mazoIlimitado) && alcanza(jug.recursos, COSTOS.desarrollo)) out.push({ tipo: 'comprarDesarrollo' });
   };
 
   switch (e.fase) {

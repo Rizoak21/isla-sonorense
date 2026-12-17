@@ -67,7 +67,7 @@ function cargarPrefs() {
   try { return { ...prefsDefecto(), ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch { return prefsDefecto(); }
 }
 function prefsDefecto() {
-  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true, especial: false, repartoDoble: true, ordenPuntos: true };
+  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true, especial: false, repartoDoble: true, ordenPuntos: true, desarrolloLibre: false };
 }
 
 function pintarInicio() {
@@ -89,6 +89,7 @@ function pintarInicio() {
   $('#inicio-especial').checked = p.especial;
   $('#inicio-doble').checked = p.repartoDoble !== false;
   $('#inicio-orden').checked = p.ordenPuntos !== false;
+  $('#inicio-libre').checked = !!p.desarrolloLibre;
   $('#fila-especial').hidden = n < 5; // solo existe con 5 o 6 jugadores
   const g = leerGuardado();
   $('#continuar').hidden = !g;
@@ -106,13 +107,18 @@ function leerPrefsDelFormulario() {
   p.especial = $('#inicio-especial').checked;
   p.repartoDoble = $('#inicio-doble').checked;
   p.ordenPuntos = $('#inicio-orden').checked;
+  p.desarrolloLibre = $('#inicio-libre').checked;
   $$('#inicio-bots select').forEach((s) => (p.dificultades[Number(s.dataset.bot)] = s.value));
   localStorage.setItem(PREFS, JSON.stringify(p));
 }
 
+// "Mazo sin fin" (Rizo): solo el mazo es infinito; se sigue jugando 1 carta por turno, nunca la recién comprada.
+const DESARROLLO_LIBRE = { mazoIlimitado: true };
+
 // Qué hace cada opción de las reglas (el ojito junto a cada casilla).
 const AYUDA_REGLAS = {
   nombrar: { t: 'Ponerle nombre a mis poblados', d: 'Cada vez que fundas un poblado aparece un campo para ponerle nombre (hasta 20 letras). Es opcional: si lo dejas vacío, le toca un pueblo de Cajeme.', c: 'Apagada: tus poblados reciben nombre solos, sin preguntarte. Los bots siempre usan nombres de la lista.' },
+  libre: { t: 'Mazo sin fin', d: 'Para partidas caóticas. El mazo de cartas de desarrollo nunca se acaba: cuando se vacía se baraja uno nuevo completo, así que perros, tesoros, embargos, obras públicas y monumentos no tienen tope. La jauría y el Gran camino siguen siendo únicos. Se sigue jugando una sola carta por turno, y nunca la que compraste ese mismo turno.', c: 'Apagada: el mazo trae 25 cartas (34 con 5 o 6 jugadores) y cuando se acaba ya no se compran.' },
   orden: { t: 'Listado por puntos', d: 'El listado de jugadores (la columna de la izquierda) se ordena de mayor a menor puntaje, para ver de un vistazo quién va ganando y quién va atrás. Si empatan, van en orden de turno. Cuando alguien sube o baja de lugar, su recuadro se desliza; el que tiene el turno siempre va resaltado.', c: 'Apagada: el listado va en orden de turno.' },
   doble: { t: 'Reparto en ambas casas', d: 'Al inicio cada quien pone dos casas. Marcada: cada casa, en cuanto se pone, te da 1 recurso por cada ficha que toca (el desierto no da nada). Así el reparto inicial se hace dos veces.', c: 'Apagada: solo la segunda casa da recursos, como en las reglas de siempre.' },
   mapache: { t: 'Mapache amistoso', d: 'El mapache no puede meterse a una ficha donde viva un jugador con 2 puntos o menos (sin contar monumentos ocultos). Así nadie se queda atorado al principio.', c: 'Útil si juegan personas que van empezando.' },
@@ -152,7 +158,7 @@ function nuevaPartida() {
   app.e = crearPartida({
     jugadores,
     semilla: Math.floor(Math.random() * 2 ** 31),
-    config: { puntosParaGanar: p.puntos, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOchoJuntos: p.seisYOcho, construccionEspecial: p.especial, repartoDoble: p.repartoDoble !== false },
+    config: { puntosParaGanar: p.puntos, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOchoJuntos: p.seisYOcho, construccionEspecial: p.especial, repartoDoble: p.repartoDoble !== false, ...(p.desarrolloLibre ? DESARROLLO_LIBRE : {}) },
   });
   app.yo = 'j1';
   empezarJuego(true);
@@ -508,7 +514,7 @@ function pintarPanel(v) {
   $('#btn-carta').disabled = !puede('comprarDesarrollo');
   const enTurnoPrincipal = e.fase === 'principal' && jugadorEnTurno(e) === yo;
   $('#btn-comerciar').disabled = !enTurnoPrincipal || app.auto;
-  $('#mazo').textContent = `Quedan ${v.mazo.quedan}`;
+  $('#mazo').textContent = e.config.mazoIlimitado ? 'Sin fin' : `Quedan ${v.mazo.quedan}`;
 }
 
 function pintarBitacora(v) {
