@@ -157,6 +157,11 @@ Hechos: Principiante y Medio (`ia/medio.js` + pesos en `ia/valor.js`); Medio le 
   piezas que te quedan) y panel a la derecha: indicación, charola de dados con Tirar/Terminar,
   construir (con su costo), Comerciar, Costos y bitácora de los últimos 3 turnos. Los lugares
   donde se puede jugar se resaltan y nunca quedan más chicos que un dedo; tocar cerca basta.
+- **Listado de jugadores:** cada recuadro muestra cartas, desarrollo, perros, premios y sus construcciones
+  (caminos, poblados y ciudades en el tablero).
+- **Robos:** la carta vuela de quien pierde a quien roba (de frente si eres tú, si no con el reverso); si te
+  roban, aviso grande rojo al centro 5 s (verde 3.5 s si robas tú), se cierra con un toque. Descartes: las
+  cartas vuelan al centro.
 - **Modo automático:** botón con robot junto al menú; el bot Medio juega por ti (también descartes y robos)
   hasta que lo vuelves a tocar. Se apaga solo al empezar o continuar una partida.
 - `index.html` es el juego; `prueba-motor.html` es la página vieja de bots contra bots.
