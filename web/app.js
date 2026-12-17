@@ -81,7 +81,7 @@ function pintarInicio() {
   $('#inicio-puntos').value = p.puntos;
   $('#inicio-velocidad').value = p.velocidad;
   $('#inicio-mapache').checked = p.mapacheAmistoso;
-  $('#inicio-banco').checked = p.bancoLimitado;
+  $('#inicio-banco').checked = !p.bancoLimitado; // la casilla dice "ilimitado"
   $('#inicio-68').checked = p.seisYOcho;
   $('#inicio-nombrar').checked = p.nombrar;
   $('#inicio-especial').checked = p.especial;
@@ -97,7 +97,7 @@ function leerPrefsDelFormulario() {
   p.puntos = Math.max(8, Math.min(15, Number($('#inicio-puntos').value) || 10));
   p.velocidad = $('#inicio-velocidad').value;
   p.mapacheAmistoso = $('#inicio-mapache').checked;
-  p.bancoLimitado = $('#inicio-banco').checked;
+  p.bancoLimitado = !$('#inicio-banco').checked;
   p.seisYOcho = $('#inicio-68').checked;
   p.nombrar = $('#inicio-nombrar').checked;
   p.especial = $('#inicio-especial').checked;
@@ -111,7 +111,7 @@ const AYUDA_REGLAS = {
   nombrar: { t: 'Ponerle nombre a mis poblados', d: 'Cada vez que fundas un poblado aparece un campo para ponerle nombre (hasta 20 letras). Es opcional: si lo dejas vacío, le toca un pueblo de Cajeme.', c: 'Apagada: tus poblados reciben nombre solos, sin preguntarte. Los bots siempre usan nombres de la lista.' },
   doble: { t: 'Reparto en ambas casas', d: 'Al inicio cada quien pone dos casas. Marcada: cada casa, en cuanto se pone, te da 1 recurso por cada ficha que toca (el desierto no da nada). Así el reparto inicial se hace dos veces.', c: 'Apagada: solo la segunda casa da recursos, como en las reglas de siempre.' },
   mapache: { t: 'Mapache amistoso', d: 'El mapache no puede meterse a una ficha donde viva un jugador con 2 puntos o menos (sin contar monumentos ocultos). Así nadie se queda atorado al principio.', c: 'Útil si juegan personas que van empezando.' },
-  banco: { t: 'Banco limitado', d: 'El banco tiene 19 cartas de cada recurso (24 con 5 o 6 jugadores), como el juego de mesa. Si en una tirada no alcanzan para todos los que deben recibir un recurso, nadie recibe ese recurso.', c: 'Apagada: el banco nunca se acaba y siempre reparte.' },
+  banco: { t: 'Banco ilimitado', d: 'El banco nunca se acaba: cada tirada reparte a todos lo que les toca, sin importar cuántas cartas haya afuera.', c: 'Apagada: el banco tiene 19 cartas de cada recurso (24 con 5 o 6 jugadores), como el juego de mesa. Si en una tirada no alcanzan para todos los que deben recibir un recurso, nadie recibe ese recurso.' },
   '68': { t: '6 y 8 pueden quedar juntos', d: 'Normalmente un 6 o un 8 nunca queda pegado a otro 6 u 8, para que no haya un rincón de la isla que produzca demasiado.', c: 'Marcada: los números se ponen sin esa restricción y puede haber zonas muy ricas.' },
   especial: { t: 'Construcción especial (5–6)', d: 'Solo con 5 o 6 jugadores. Al terminar cada turno, los demás, en orden, pueden construir o comprar una carta de desarrollo, pero no comerciar ni jugar cartas.', c: 'Sirve para no esperar tanto con muchas cartas en la mano. Apagada: solo construyes en tu turno.' },
 };
