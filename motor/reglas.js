@@ -283,15 +283,16 @@ function colocarInicial(e, jug, { vertice, arista, nombre }) {
   jug.piezas.poblado--;
   jug.piezas.camino--;
   const segunda = c.paso >= e.orden.length;
+  const reparte = segunda || e.config.repartoDoble;
   const ganados = vacio();
-  if (segunda) {
+  if (reparte) {
     for (const h of e.tablero.vertices[vertice].hexes) {
       const t = e.terrenos[h];
       if (t !== 'desierto') ganados[t]++;
     }
     darDelBanco(e, jug, ganados);
   }
-  registrar(e, jug.id, 'colocacionInicial', { vertice, arista, nombre: e.edificios[vertice].nombre, recibe: segunda ? ganados : null });
+  registrar(e, jug.id, 'colocacionInicial', { vertice, arista, nombre: e.edificios[vertice].nombre, recibe: reparte ? ganados : null });
   c.paso++;
   if (c.paso >= c.secuencia.length) {
     e.colocacion = null;

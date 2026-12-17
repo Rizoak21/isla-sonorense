@@ -61,6 +61,7 @@ export const CONFIG_DEFECTO = {
   bancoLimitado: false,            // false = ilimitado
   nombresPersonalizados: true,
   mapacheAmistoso: false,
+  repartoDoble: true,             // casa: las 2 casas iniciales reparten (opción de la sala)
   construccionEspecial: false,     // opcional; solo aplica con 5-6 jugadores
   maxOfertasPorTurno: 5,
 };

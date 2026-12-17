@@ -165,3 +165,25 @@ test('comercio entre jugadores: oferta, respuestas y trato', () => {
   assert.equal(K(otro).recursos.mineral, antesOtro.mineral - 1);
   assert.equal(e.comercio, null);
 });
+
+test('reparto inicial: con repartoDoble ambas casas reparten; sin él, solo la segunda', () => {
+  for (const repartoDoble of [true, false]) {
+    let e = crearPartida({ jugadores: jugadores(4), config: { repartoDoble }, semilla: 11 });
+    const azar = crearAzar(5);
+    while (e.fase === 'sorteo' || e.fase === 'colocacion') {
+      const id = quienesActuan(e)[0];
+      const antes = e.fase === 'colocacion' ? RECURSOS.reduce((s, r) => s + e.jugadores.find((j) => j.id === id).recursos[r], 0) : 0;
+      const paso = e.colocacion?.paso ?? -1;
+      const accion = elegirAccion(vistaPara(e, id), id, azar.siguiente);
+      const r = aplicar(e, id, accion);
+      if (accion.tipo === 'colocarInicial') {
+        const j = r.estado.jugadores.find((x) => x.id === id);
+        const total = RECURSOS.reduce((s, x) => s + j.recursos[x], 0);
+        const esperado = r.estado.tablero.vertices[accion.vertice].hexes.filter((h) => r.estado.terrenos[h] !== 'desierto').length;
+        const debeRecibir = repartoDoble || paso >= 4;
+        assert.equal(total - antes, debeRecibir ? esperado : 0, `repartoDoble=${repartoDoble} paso ${paso}`);
+      }
+      e = r.estado;
+    }
+  }
+});

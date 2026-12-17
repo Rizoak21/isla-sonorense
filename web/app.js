@@ -65,7 +65,7 @@ function cargarPrefs() {
   try { return { ...prefsDefecto(), ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch { return prefsDefecto(); }
 }
 function prefsDefecto() {
-  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true, especial: false };
+  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true, especial: false, repartoDoble: true };
 }
 
 function pintarInicio() {
@@ -85,6 +85,7 @@ function pintarInicio() {
   $('#inicio-68').checked = p.seisYOcho;
   $('#inicio-nombrar').checked = p.nombrar;
   $('#inicio-especial').checked = p.especial;
+  $('#inicio-doble').checked = p.repartoDoble !== false;
   $('#fila-especial').hidden = n < 5; // solo existe con 5 o 6 jugadores
   const g = leerGuardado();
   $('#continuar').hidden = !g;
@@ -100,6 +101,7 @@ function leerPrefsDelFormulario() {
   p.seisYOcho = $('#inicio-68').checked;
   p.nombrar = $('#inicio-nombrar').checked;
   p.especial = $('#inicio-especial').checked;
+  p.repartoDoble = $('#inicio-doble').checked;
   $$('#inicio-bots select').forEach((s) => (p.dificultades[Number(s.dataset.bot)] = s.value));
   localStorage.setItem(PREFS, JSON.stringify(p));
 }
@@ -107,6 +109,7 @@ function leerPrefsDelFormulario() {
 // Qué hace cada opción de las reglas (el ojito junto a cada casilla).
 const AYUDA_REGLAS = {
   nombrar: { t: 'Ponerle nombre a mis poblados', d: 'Cada vez que fundas un poblado aparece un campo para ponerle nombre (hasta 20 letras). Es opcional: si lo dejas vacío, le toca un pueblo de Cajeme.', c: 'Apagada: tus poblados reciben nombre solos, sin preguntarte. Los bots siempre usan nombres de la lista.' },
+  doble: { t: 'Reparto en ambas casas', d: 'Al inicio cada quien pone dos casas. Marcada: cada casa, en cuanto se pone, te da 1 recurso por cada ficha que toca (el desierto no da nada). Así el reparto inicial se hace dos veces.', c: 'Apagada: solo la segunda casa da recursos, como en las reglas de siempre.' },
   mapache: { t: 'Mapache amistoso', d: 'El mapache no puede meterse a una ficha donde viva un jugador con 2 puntos o menos (sin contar monumentos ocultos). Así nadie se queda atorado al principio.', c: 'Útil si juegan personas que van empezando.' },
   banco: { t: 'Banco limitado', d: 'El banco tiene 19 cartas de cada recurso (24 con 5 o 6 jugadores), como el juego de mesa. Si en una tirada no alcanzan para todos los que deben recibir un recurso, nadie recibe ese recurso.', c: 'Apagada: el banco nunca se acaba y siempre reparte.' },
   '68': { t: '6 y 8 pueden quedar juntos', d: 'Normalmente un 6 o un 8 nunca queda pegado a otro 6 u 8, para que no haya un rincón de la isla que produzca demasiado.', c: 'Marcada: los números se ponen sin esa restricción y puede haber zonas muy ricas.' },
@@ -144,7 +147,7 @@ function nuevaPartida() {
   app.e = crearPartida({
     jugadores,
     semilla: Math.floor(Math.random() * 2 ** 31),
-    config: { puntosParaGanar: p.puntos, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOchoJuntos: p.seisYOcho, construccionEspecial: p.especial },
+    config: { puntosParaGanar: p.puntos, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOchoJuntos: p.seisYOcho, construccionEspecial: p.especial, repartoDoble: p.repartoDoble !== false },
   });
   app.yo = 'j1';
   empezarJuego(true);
