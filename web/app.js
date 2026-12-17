@@ -416,6 +416,12 @@ function pintarJugadores(v) {
 function pintarMano(v) {
   const j = v.jugadores.find((x) => x.id === app.yo);
   $('#mano-recursos').innerHTML = RECURSOS.map((r) => cartaRecurso(r, j.recursos[r])).join('');
+  // total de cartas: en rojo si con un 7 tendrías que descartar (más de 7)
+  const total = RECURSOS.reduce((s, r) => s + j.recursos[r], 0);
+  const tot = $('#mano-total');
+  tot.classList.toggle('peligro', total > 7);
+  tot.title = total > 7 ? `Tienes ${total} cartas: si sale un 7, descartas ${Math.floor(total / 2)}` : `Tienes ${total} cartas de recurso`;
+  tot.innerHTML = `<span class="et">Total</span><b>${total}</b><span class="aviso7">${total > 7 ? '¡Ojo 7!' : 'a salvo'}</span>`;
   const grupos = {};
   for (const c of j.desarrollo) {
     const g = (grupos[c.tipo] ||= { n: 0, nueva: 0 });

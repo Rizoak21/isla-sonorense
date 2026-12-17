@@ -146,6 +146,12 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 .carta-rec .nom { position: absolute; left: 3px; right: 3px; bottom: 3px; background: var(--gradiente-oro); color: var(--cafe); font-weight: 700; text-align: center; border-radius: 3px; font-size: clamp(7px, 1.25vh, 11px); line-height: 1.35; border: 1px solid #5C4210; overflow: hidden; white-space: nowrap; text-overflow: clip; }
 .carta-rec .cuenta { position: absolute; top: 4px; left: 4px; height: 1.5em; padding: 0 0.4em; border-radius: 5px; background: #0b1f3a; color: #fff; border: 1.5px solid var(--oro); font-family: system-ui, 'Segoe UI', Roboto, sans-serif; font-weight: 800; letter-spacing: 0.02em; display: grid; place-items: center; font-size: clamp(10px, 1.9vh, 14px); line-height: 1; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
 .carta-rec.vacia { opacity: 0.4; filter: grayscale(0.7); }
+#mano-total { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 3.4em; padding: 2px 6px; border-radius: 6px; background: #0b1f3a; border: 1.5px solid var(--oro); color: #fff; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; line-height: 1.05; }
+#mano-total .et { font-size: clamp(8px, 1.5vh, 11px); color: var(--oro-claro); text-transform: uppercase; letter-spacing: 0.04em; }
+#mano-total b { font-size: clamp(16px, 3.6vh, 26px); font-weight: 800; }
+#mano-total .aviso7 { font-size: clamp(8px, 1.4vh, 10px); color: rgba(255, 255, 255, 0.65); white-space: nowrap; }
+#mano-total.peligro { background: var(--rojo); border-color: #ffd36b; }
+#mano-total.peligro .aviso7 { color: #fff; font-weight: 700; }
 #mano-desarrollo { flex: 1; min-width: 0; display: flex; gap: 4px; align-items: center; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; border-left: 1px solid rgba(201, 162, 39, 0.35); padding-left: var(--hueco); }
 .carta-mini { position: relative; height: 100%; max-height: 100%; aspect-ratio: 5 / 7.4; padding: 3px; min-height: 0; border-radius: 6px; background: var(--gradiente-oro); border: none; flex: none; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45); }
 .carta-mini .pic { display: block; width: 100%; height: 100%; border-radius: 4px; background-color: #123E66; background-size: cover; background-position: center; border: 2px solid #123E66; }
