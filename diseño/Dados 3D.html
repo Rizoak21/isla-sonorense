@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dados 3D</title>
+<style>
+  body { margin: 0; background: #0B2F4D; color: #EAF2FB; font-family: Cambria, Georgia, serif; text-align: center; }
+  h1 { font-size: 22px; font-weight: 600; margin: 14px 0 2px; }
+  p { margin: 0 0 6px; color: #B5D4F4; font-size: 14px; }
+  #escena { width: 100%; max-width: 720px; height: min(60vh, 420px); margin: 0 auto; display: block; }
+  #resultado { font-size: 30px; font-weight: 700; min-height: 40px; color: #F7E08A; }
+  button { font-family: inherit; font-size: 17px; font-weight: 700; border-radius: 10px; border: 1px solid #5C4210; padding: 10px 28px; margin: 6px 0 20px;
+    background: linear-gradient(135deg, #F7E08A, #C9A227 50%, #8A6A12); color: #3A2A12; cursor: pointer; min-height: 44px; }
+</style>
+</head>
+<body>
+<h1>Dados 3D</h1>
+<p>Amarillo con puntos rojos · rojo con puntos amarillos · acabado plástico</p>
+<canvas id="escena"></canvas>
+<div id="resultado"></div>
+<button id="tirar">Tirar dados</button> <button id="brillo" style="background:#FBF3DF">Ver brillo metalizado</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+  const lienzo = document.getElementById('escena');
+  const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, preserveDrawingBuffer: true });
+  render.setPixelRatio(Math.min(devicePixelRatio, 2));
+  render.shadowMap.enabled = true;
+  render.shadowMap.type = THREE.PCFSoftShadowMap;
+  render.outputEncoding = THREE.sRGBEncoding;
+  const escena = new THREE.Scene();
+  escena.background = new THREE.Color('#0B2F4D');
+  const camara = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  camara.position.set(2.1, 3.3, 3.2);
+  camara.lookAt(0, 0, 0);
+
+  escena.add(new THREE.HemisphereLight('#ffffff', '#1B4A70', 0.55));
+  const sol = new THREE.DirectionalLight('#ffffff', 1.25);
+  sol.position.set(-3, 8, 4);
+  sol.castShadow = true;
+  sol.shadow.mapSize.set(1024, 1024);
+  sol.shadow.radius = 6;
+  Object.assign(sol.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
+  escena.add(sol);
+  const relleno = new THREE.DirectionalLight('#FFE6B0', 0.35);
+  relleno.position.set(5, 3, -2);
+  escena.add(relleno);
+
+  // entorno de reflejos: cielo claro, horizonte dorado, piso azul y dos paneles de luz
+  const entorno = new THREE.Scene();
+  const geoCielo = new THREE.SphereGeometry(20, 48, 24);
+  const cols = [];
+  const pc = geoCielo.attributes.position;
+  for (let i = 0; i < pc.count; i++) {
+    const y = pc.getY(i) / 20;
+    const c = y > 0.15 ? new THREE.Color('#9CC4E8').lerp(new THREE.Color('#4F7FAA'), 1 - y) : y > -0.1 ? new THREE.Color('#E8C877') : new THREE.Color('#1B3F62');
+    cols.push(c.r, c.g, c.b);
+  }
+  geoCielo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  entorno.add(new THREE.Mesh(geoCielo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  for (const [x, y, z] of [[-8, 12, 6], [10, 6, -4], [2, 14, -8]]) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide }));
+    panel.position.set(x, y, z);
+    panel.lookAt(0, 0, 0);
+    entorno.add(panel);
+  }
+  const pmrem = new THREE.PMREMGenerator(render);
+  escena.environment = pmrem.fromScene(entorno, 0.02).texture;
+
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.35 }));
+  piso.rotation.x = -Math.PI / 2;
+  piso.position.y = -0.5;
+  piso.receiveShadow = true;
+  escena.add(piso);
+
+  // cubo de lado 1 con esquinas redondeadas (radio 0.14)
+  function cuboRedondeado(r = 0.14, seg = 10) {
+    const g = new THREE.BoxGeometry(1, 1, 1, seg, seg, seg);
+    const p = g.attributes.position;
+    const v = new THREE.Vector3();
+    const interior = 0.5 - r;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const c = new THREE.Vector3(
+        Math.max(-interior, Math.min(interior, v.x)),
+        Math.max(-interior, Math.min(interior, v.y)),
+        Math.max(-interior, Math.min(interior, v.z)),
+      );
+      const d = v.clone().sub(c);
+      if (d.length() > 0) v.copy(c.add(d.normalize().multiplyScalar(r)));
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+
+  // caras: +Y=1, -Y=6, +X=2, -X=5, +Z=3, -Z=4 (opuestas suman 7)
+  const POS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+    5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
+  const CARAS = [
+    { n: 1, normal: [0, 1, 0], u: [1, 0, 0], w: [0, 0, 1] },
+    { n: 6, normal: [0, -1, 0], u: [1, 0, 0], w: [0, 0, 1] },
+    { n: 2, normal: [1, 0, 0], u: [0, 0, 1], w: [0, 1, 0] },
+    { n: 5, normal: [-1, 0, 0], u: [0, 0, 1], w: [0, 1, 0] },
+    { n: 3, normal: [0, 0, 1], u: [1, 0, 0], w: [0, 1, 0] },
+    { n: 4, normal: [0, 0, -1], u: [1, 0, 0], w: [0, 1, 0] },
+  ];
+
+  const materiales = [];
+  function dado(colorCuerpo, colorPunto) {
+    colorCuerpo = new THREE.Color(colorCuerpo).convertSRGBToLinear();
+    colorPunto = new THREE.Color(colorPunto).convertSRGBToLinear();
+    const grupo = new THREE.Group();
+    const matCuerpo = new THREE.MeshPhysicalMaterial({ color: colorCuerpo, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.12 });
+    materiales.push({ m: matCuerpo, tipo: 'cuerpo' });
+    const cuerpo = new THREE.Mesh(cuboRedondeado(), matCuerpo);
+    cuerpo.castShadow = true;
+    grupo.add(cuerpo);
+    const matPunto = new THREE.MeshPhysicalMaterial({ color: colorPunto, roughness: 0.35, clearcoat: 0.6 });
+    materiales.push({ m: matPunto, tipo: 'punto' });
+    const geoPunto = new THREE.CylinderGeometry(0.085, 0.085, 0.03, 32);
+    for (const c of CARAS) {
+      const nrm = new THREE.Vector3(...c.normal), u = new THREE.Vector3(...c.u), w = new THREE.Vector3(...c.w);
+      for (const [a, b] of POS[c.n]) {
+        const punto = new THREE.Mesh(geoPunto, matPunto);
+        punto.position.copy(nrm.clone().multiplyScalar(0.497)).add(u.clone().multiplyScalar(a * 0.25)).add(w.clone().multiplyScalar(b * 0.25));
+        punto.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nrm);
+        grupo.add(punto);
+      }
+    }
+    escena.add(grupo);
+    return grupo;
+  }
+
+  const dados = [dado('#F2C230', '#C62828'), dado('#C62828', '#F2C230')];
+  dados[0].position.set(-0.85, 0, 0.25);
+  dados[1].position.set(0.85, 0, -0.25);
+
+  // giro que deja la cara n hacia arriba
+  const eje = (x, y, z, ang) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z), ang);
+  const ARRIBA = { 1: eje(1, 0, 0, 0), 6: eje(1, 0, 0, Math.PI), 2: eje(0, 0, 1, Math.PI / 2), 5: eje(0, 0, 1, -Math.PI / 2), 3: eje(1, 0, 0, -Math.PI / 2), 4: eje(1, 0, 0, Math.PI / 2) };
+
+  const tiros = dados.map((d, i) => ({ d, final: ARRIBA[i ? 4 : 3].clone(), giroEje: new THREE.Vector3(1, 0, 0), vueltas: 0, x0: d.position.x }));
+  tiros.forEach((t) => t.d.quaternion.copy(t.final));
+  let inicio = null;
+  const DURA = 1300;
+
+  function tirar() {
+    const valores = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
+    tiros.forEach((t, i) => {
+      t.final = ARRIBA[valores[i]].clone().premultiply(eje(0, 1, 0, (Math.floor(Math.random() * 4) * Math.PI) / 2 * 0 + (Math.random() - 0.5) * 0.5));
+      t.giroEje = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+      t.vueltas = (3 + Math.random() * 2) * Math.PI;
+    });
+    document.getElementById('resultado').textContent = '';
+    inicio = performance.now();
+    tiros.valores = valores;
+  }
+
+  function cuadro(ahora) {
+    const ancho = lienzo.clientWidth, alto = lienzo.clientHeight;
+    if (lienzo.width !== Math.round(ancho * render.getPixelRatio())) {
+      render.setSize(ancho, alto, false);
+      camara.aspect = ancho / alto;
+      camara.updateProjectionMatrix();
+    }
+    if (inicio !== null) {
+      const t = Math.min(1, (ahora - inicio) / DURA);
+      const frena = 1 - Math.pow(1 - t, 3);
+      tiros.forEach((r, i) => {
+        r.d.quaternion.copy(r.final).premultiply(eje(r.giroEje.x, r.giroEje.y, r.giroEje.z, r.vueltas * (1 - frena)));
+        r.d.position.y = Math.abs(Math.sin(t * Math.PI * 3)) * 1.4 * (1 - t);
+        r.d.position.x = r.x0 + (i ? 1 : -1) * 0.6 * (1 - frena);
+      });
+      if (t >= 1) {
+        inicio = null;
+        const [a, b] = tiros.valores;
+        document.getElementById('resultado').textContent = a + b === 7 ? `${a} + ${b} = 7 · ¡sale el mapache!` : `${a} + ${b} = ${a + b}`;
+      }
+    }
+    render.render(escena, camara);
+    requestAnimationFrame(cuadro);
+  }
+  requestAnimationFrame(cuadro);
+  document.getElementById('tirar').addEventListener('click', tirar);
+  let metal = false;
+  function acabado() {
+    for (const { m, tipo } of materiales) {
+      if (metal) Object.assign(m, tipo === 'cuerpo' ? { metalness: 0.75, roughness: 0.24, clearcoat: 0.35, clearcoatRoughness: 0.1, envMapIntensity: 1.5 } : { metalness: 0.7, roughness: 0.25, envMapIntensity: 1.4 });
+      else Object.assign(m, tipo === 'cuerpo' ? { metalness: 0, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.12, envMapIntensity: 0.6 } : { metalness: 0, roughness: 0.35, envMapIntensity: 0.5 });
+      m.needsUpdate = true;
+    }
+    document.getElementById('brillo').textContent = metal ? 'Ver brillo plástico' : 'Ver brillo metalizado';
+  }
+  document.getElementById('brillo').addEventListener('click', () => { metal = !metal; acabado(); });
+  acabado();
+  document.getElementById('resultado').textContent = '3 + 4 = 7 · ¡sale el mapache!';
+}
+</script>
+</body>
+</html>

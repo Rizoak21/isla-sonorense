@@ -1,0 +1,913 @@
+// Motor de reglas: aplicar(estado, jugadorId, accion) -> { estado, eventos }.
+// No dibuja ni usa la red: lo comparten el navegador, el servidor y los bots.
+// Si la acción no es válida lanza ErrorDeJugada con un mensaje para mostrar.
+
+import { RECURSOS, TABLEROS, COSTOS, PIEZAS, COLORES, NOMBRES_POBLADOS, GRUPO_CAJEME, CONFIG_DEFECTO } from './datos.js';
+import { crearAzar } from './azar.js';
+import {
+  crearTopologia, colocarPuertos, armarAutomatico, fichasDelBorde, ordenEspiral, bolsas,
+  terrenoPermitido, numeroPermitido,
+} from './tablero.js';
+
+export class ErrorDeJugada extends Error {}
+const falla = (msg) => { throw new ErrorDeJugada(msg); };
+
+const vacio = () => Object.fromEntries(RECURSOS.map((r) => [r, 0]));
+const totalCartas = (rec) => RECURSOS.reduce((s, r) => s + rec[r], 0);
+const alcanza = (rec, costo) => Object.entries(costo).every(([r, n]) => rec[r] >= n);
+
+// ---------------------------------------------------------------- crear partida
+
+/**
+ * jugadores: [{ id, nombre, tipo: 'humano'|'bot', dificultad }] en orden de asientos (sentido horario).
+ * config: opciones de la sala (se completan con CONFIG_DEFECTO).
+ */
+export function crearPartida({ jugadores, config = {}, semilla = Date.now() }) {
+  if (jugadores.length < 3 || jugadores.length > 6) falla('La partida es de 3 a 6 jugadores');
+  const cfg = { ...CONFIG_DEFECTO, ...config };
+  const tipo = jugadores.length >= 5 ? 'grande' : 'base';
+  const datos = TABLEROS[tipo];
+  const azar = crearAzar(semilla);
+
+  const topo = crearTopologia(tipo);
+  colocarPuertos(topo, azar, cfg.puertos);
+
+  // Sorteo: todos tiran 2 dados; si empatan en la suma más alta, solo ellos vuelven a tirar.
+  const tiradas = [];
+  let candidatos = jugadores.map((j) => j.id);
+  while (candidatos.length > 1) {
+    const ronda = candidatos.map((id) => {
+      const d = [azar.entero(1, 6), azar.entero(1, 6)];
+      return { jugador: id, dados: d, suma: d[0] + d[1] };
+    });
+    tiradas.push(ronda);
+    const max = Math.max(...ronda.map((t) => t.suma));
+    candidatos = ronda.filter((t) => t.suma === max).map((t) => t.jugador);
+  }
+  const asientos = jugadores.map((j) => j.id);
+  const i0 = asientos.indexOf(candidatos[0]);
+  const orden = asientos.slice(i0).concat(asientos.slice(0, i0)); // sentido horario desde el ganador
+
+  const e = {
+    version: 0,
+    semilla: azar.semilla,
+    config: cfg,
+    tipoTablero: tipo,
+    tablero: topo,
+    terrenos: {},
+    numeros: {},
+    jugadores: jugadores.map((j, i) => ({
+      id: j.id,
+      nombre: j.nombre,
+      color: j.color || COLORES[i],
+      tipo: j.tipo || 'humano',
+      dificultad: j.dificultad || null,
+      recursos: vacio(),
+      desarrollo: [],
+      perrosJugados: 0,
+      jugoDesarrolloEsteTurno: false,
+      piezas: { ...PIEZAS },
+    })),
+    orden,
+    tiradasSorteo: tiradas,
+    fase: 'armado',
+    turno: 0,
+    actual: 0,
+    armado: null,
+    colocacion: null,
+    dados: null,
+    mapache: null,
+    volverA: null,
+    edificios: {},
+    caminos: {},
+    banco: cfg.bancoLimitado ? Object.fromEntries(RECURSOS.map((r) => [r, datos.cartasPorRecurso])) : null,
+    mazo: azar.barajar(Object.entries(datos.desarrollo).flatMap(([t, n]) => Array(n).fill(t))),
+    granCamino: null,
+    jauria: null,
+    descartes: {},
+    caminosGratis: 0,
+    especial: null,
+    comercio: null,
+    ofertasTurno: 0,
+    nombresUsados: [],
+    bitacora: [],
+    ganador: null,
+  };
+  e.semilla = azar.semilla;
+  registrar(e, null, 'sorteo', { tiradas, primero: orden[0] });
+  iniciarArmado(e, 'terrenos');
+  return e;
+}
+
+// ---------------------------------------------------------------- armado del tablero
+
+function iniciarArmado(e, etapa) {
+  const quien = etapa === 'terrenos' ? e.config.colocaRecursos : e.config.colocaNumeros;
+  const visibles = etapa === 'terrenos' ? e.config.recursosVisibles : e.config.numerosVisibles;
+  if (quien === 'sistema' || !e.jugadores.some((j) => j.id === quien)) {
+    const azar = crearAzar(e.semilla);
+    if (etapa === 'terrenos') {
+      // armado automático completo de terrenos; los números se arman en su etapa
+      const r = armarAutomatico(e.tablero, azar, e.config);
+      e.terrenos = r.terrenos;
+      if (e.config.colocaNumeros === 'sistema') e.numeros = r.numeros;
+      e.semilla = azar.semilla;
+      registrar(e, null, 'armado', { etapa: 'terrenos', por: 'sistema' });
+      if (e.config.colocaNumeros === 'sistema') {
+        registrar(e, null, 'armado', { etapa: 'numeros', por: 'sistema' });
+        return iniciarColocacion(e);
+      }
+      return iniciarArmado(e, 'numeros');
+    }
+    // números automáticos sobre terrenos ya colocados a mano
+    const conNum = e.tablero.ordenHexes.filter((id) => e.terrenos[id] !== 'desierto');
+    for (let intento = 0; intento < 500; intento++) {
+      const bolsa = azar.barajar(bolsas(e.tipoTablero).numeros);
+      const asig = {};
+      let ok = true;
+      for (const id of azar.barajar(conNum)) {
+        const i = bolsa.findIndex((n) => numeroPermitido(e.tablero, asig, id, n, e.config.seisYOchoJuntos));
+        if (i < 0) { ok = false; break; }
+        asig[id] = bolsa.splice(i, 1)[0];
+      }
+      if (ok) {
+        e.numeros = asig;
+        for (const id of e.tablero.ordenHexes) if (e.terrenos[id] === 'desierto') e.numeros[id] = null;
+        break;
+      }
+    }
+    e.semilla = azar.semilla;
+    registrar(e, null, 'armado', { etapa: 'numeros', por: 'sistema' });
+    return iniciarColocacion(e);
+  }
+  const b = bolsas(e.tipoTablero);
+  e.fase = 'armado';
+  e.armado = { etapa, coloca: quien, visibles, orden: null, paso: 0, bolsa: etapa === 'terrenos' ? b.terrenos : b.numeros };
+}
+
+function armadoIniciarEspiral(e, jug, { hex, sentido }) {
+  const a = e.armado;
+  if (a.orden) falla('La espiral ya empezó');
+  if (!fichasDelBorde(e.tablero).includes(hex)) falla('La primera ficha va en el borde');
+  if (sentido !== 'horario' && sentido !== 'antihorario') falla('Sentido no válido');
+  let orden = ordenEspiral(e.tablero, hex, sentido);
+  if (a.etapa === 'numeros') orden = orden.filter((id) => e.terrenos[id] !== 'desierto');
+  a.orden = orden;
+  a.paso = 0;
+  registrar(e, jug.id, 'espiral', { etapa: a.etapa, hex, sentido });
+}
+
+function fichaPermitida(e, hexId, ficha, asig = null) {
+  return e.armado.etapa === 'terrenos'
+    ? terrenoPermitido(e.tablero, asig || e.terrenos, hexId, ficha, e.config.maxIgualesJuntos)
+    : numeroPermitido(e.tablero, asig || e.numeros, hexId, ficha, e.config.seisYOchoJuntos);
+}
+
+// ¿Se puede terminar el armado si en el paso actual se pone `ficha`? (búsqueda con límite)
+function sePuedeTerminar(e, ficha) {
+  const a = e.armado;
+  const asig = { ...(a.etapa === 'terrenos' ? e.terrenos : e.numeros) };
+  const bolsa = a.bolsa.slice();
+  bolsa.splice(bolsa.indexOf(ficha), 1);
+  asig[a.orden[a.paso]] = ficha;
+  if (a.etapa === 'numeros') return rojosCaben(e, asig, bolsa, a.orden.slice(a.paso + 1));
+  let presupuesto = 20000;
+  const buscar = (i) => {
+    if (i >= a.orden.length) return true;
+    if (--presupuesto <= 0) return true; // demasiado grande para revisar: se acepta
+    const hex = a.orden[i];
+    for (const f of [...new Set(bolsa)]) {
+      if (!fichaPermitida(e, hex, f, asig)) continue;
+      bolsa.splice(bolsa.indexOf(f), 1);
+      asig[hex] = f;
+      const ok = buscar(i + 1);
+      delete asig[hex];
+      bolsa.push(f);
+      if (ok) return true;
+    }
+    return false;
+  };
+  return buscar(a.paso + 1);
+}
+
+// Números: solo importan los 6 y 8. ¿Caben los que quedan sin quedar pegados? (búsqueda exacta)
+function rojosCaben(e, asig, bolsa, libres) {
+  if (e.config.seisYOchoJuntos) return true;
+  const H = e.tablero.hexes;
+  const esRojo = (n) => n === 6 || n === 8;
+  const faltan = bolsa.filter(esRojo).length;
+  const candidatos = libres.filter((h) => !H[h].vecinos.some((v) => esRojo(asig[v])));
+  const elegir = (i, quedan, usados) => {
+    if (quedan === 0) return true;
+    if (candidatos.length - i < quedan) return false;
+    const h = candidatos[i];
+    if (!H[h].vecinos.some((v) => usados.has(v))) {
+      usados.add(h);
+      if (elegir(i + 1, quedan - 1, usados)) return true;
+      usados.delete(h);
+    }
+    return elegir(i + 1, quedan, usados);
+  };
+  return elegir(0, faltan, new Set());
+}
+
+/** Fichas que se pueden poner en el lugar actual sin romper reglas ni dejar el armado sin salida. */
+export function fichasPermitidas(e) {
+  const a = e.armado;
+  const hexId = a.orden[a.paso];
+  const unicas = [...new Set(a.bolsa)];
+  const locales = unicas.filter((f) => fichaPermitida(e, hexId, f));
+  const buenas = locales.filter((f) => sePuedeTerminar(e, f));
+  return buenas.length ? buenas : locales.length ? locales : unicas;
+}
+
+function armadoColocar(e, jug, { ficha }, auto = false) {
+  const a = e.armado;
+  if (!a.orden) {
+    // sin espiral: el sistema la empieza (pasa con colocarAuto al vencer el reloj)
+    if (!auto) falla('Primero elige dónde empieza la espiral');
+    const azar = crearAzar(e.semilla);
+    armadoIniciarEspiral(e, jug, { hex: azar.elegir(fichasDelBorde(e.tablero)), sentido: azar.elegir(['horario', 'antihorario']) });
+    e.semilla = azar.semilla;
+  }
+  const hexId = a.orden[a.paso];
+  const permitidas = fichasPermitidas(e);
+  let elegida;
+  if (a.visibles && !auto) {
+    if (!a.bolsa.includes(ficha)) falla('Esa ficha ya no está en la bolsa');
+    if (!permitidas.includes(ficha)) falla('Esa ficha rompe una regla del armado en este lugar');
+    elegida = ficha;
+  } else {
+    const azar = crearAzar(e.semilla);
+    const opciones = a.bolsa.filter((f) => permitidas.includes(f));
+    elegida = azar.elegir(opciones);
+    e.semilla = azar.semilla;
+  }
+  a.bolsa.splice(a.bolsa.indexOf(elegida), 1);
+  if (a.etapa === 'terrenos') e.terrenos[hexId] = elegida;
+  else e.numeros[hexId] = elegida;
+  registrar(e, jug.id, 'fichaColocada', { etapa: a.etapa, hex: hexId, ficha: elegida, auto });
+  a.paso++;
+  if (a.paso >= a.orden.length) {
+    if (a.etapa === 'terrenos') {
+      iniciarArmado(e, 'numeros');
+    } else {
+      for (const id of e.tablero.ordenHexes) if (e.terrenos[id] === 'desierto') e.numeros[id] = null;
+      iniciarColocacion(e);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- colocación inicial
+
+function iniciarColocacion(e) {
+  e.armado = null;
+  const desiertos = e.tablero.ordenHexes.filter((id) => e.terrenos[id] === 'desierto');
+  const azar = crearAzar(e.semilla);
+  e.mapache = azar.elegir(desiertos);
+  e.semilla = azar.semilla;
+  e.fase = 'colocacion';
+  e.colocacion = { secuencia: e.orden.concat(e.orden.slice().reverse()), paso: 0 };
+  e.actual = 0;
+}
+
+function colocarInicial(e, jug, { vertice, arista, nombre }) {
+  const c = e.colocacion;
+  if (!puedePoblado(e, jug.id, vertice, true)) falla('No puedes poner un poblado ahí (regla de distancia)');
+  const ar = e.tablero.aristas[arista];
+  if (!ar || !ar.vertices.includes(vertice) || e.caminos[arista]) falla('El camino debe salir de tu nuevo poblado');
+  e.edificios[vertice] = { jugador: jug.id, tipo: 'poblado', nombre: nombrePoblado(e, nombre) };
+  e.caminos[arista] = jug.id;
+  jug.piezas.poblado--;
+  jug.piezas.camino--;
+  const segunda = c.paso >= e.orden.length;
+  const ganados = vacio();
+  if (segunda) {
+    for (const h of e.tablero.vertices[vertice].hexes) {
+      const t = e.terrenos[h];
+      if (t !== 'desierto') ganados[t]++;
+    }
+    darDelBanco(e, jug, ganados);
+  }
+  registrar(e, jug.id, 'colocacionInicial', { vertice, arista, nombre: e.edificios[vertice].nombre, recibe: segunda ? ganados : null });
+  c.paso++;
+  if (c.paso >= c.secuencia.length) {
+    e.colocacion = null;
+    e.actual = 0;
+    e.turno = 1;
+    e.fase = 'tirar';
+    recalcularGranCamino(e);
+  }
+}
+
+// ---------------------------------------------------------------- utilidades de tablero
+
+function puedePoblado(e, jugId, v, inicial = false) {
+  const V = e.tablero.vertices[v];
+  if (!V || e.edificios[v]) return false;
+  if (V.vecinos.some((x) => e.edificios[x])) return false;
+  if (inicial) return true;
+  return V.aristas.some((a) => e.caminos[a] === jugId);
+}
+
+function puedeCamino(e, jugId, a) {
+  const A = e.tablero.aristas[a];
+  if (!A || e.caminos[a]) return false;
+  return A.vertices.some((x) => {
+    const ed = e.edificios[x];
+    if (ed) return ed.jugador === jugId;
+    return e.tablero.vertices[x].aristas.some((o) => o !== a && e.caminos[o] === jugId);
+  });
+}
+
+function nombrePoblado(e, propuesto) {
+  let n = typeof propuesto === 'string' ? propuesto.trim().slice(0, 20) : '';
+  if (!e.config.nombresPersonalizados) n = '';
+  if (!n) {
+    const azar = crearAzar(e.semilla);
+    const libres = (lista) => lista.filter((x) => !e.nombresUsados.includes(x));
+    const cajeme = libres(NOMBRES_POBLADOS.slice(0, GRUPO_CAJEME));
+    const resto = libres(NOMBRES_POBLADOS.slice(GRUPO_CAJEME));
+    n = cajeme.length ? azar.elegir(cajeme) : resto.length ? azar.elegir(resto) : `Poblado ${e.nombresUsados.length + 1}`;
+    e.semilla = azar.semilla;
+  }
+  e.nombresUsados.push(n);
+  return n;
+}
+
+export function tasaBanco(e, jugId, recurso) {
+  let tasa = 4;
+  for (const p of Object.values(e.tablero.puertos)) {
+    if (!p.vertices.some((v) => e.edificios[v]?.jugador === jugId)) continue;
+    if (p.tipo === '3:1') tasa = Math.min(tasa, 3);
+    else if (p.tipo === recurso) tasa = 2;
+  }
+  return tasa;
+}
+
+function darDelBanco(e, jug, cartas) {
+  for (const r of RECURSOS) {
+    const n = cartas[r] || 0;
+    if (!n) continue;
+    if (e.banco) {
+      if (e.banco[r] < n) falla(`El banco no tiene suficiente ${r}`);
+      e.banco[r] -= n;
+    }
+    jug.recursos[r] += n;
+  }
+}
+
+function pagarAlBanco(e, jug, cartas) {
+  if (!alcanza(jug.recursos, cartas)) falla('No te alcanzan los recursos');
+  for (const [r, n] of Object.entries(cartas)) {
+    jug.recursos[r] -= n;
+    if (e.banco) e.banco[r] += n;
+  }
+}
+
+// ---------------------------------------------------------------- puntos y premios
+
+export function puntos(e, jugId, { incluirOcultos = true } = {}) {
+  let p = 0;
+  for (const ed of Object.values(e.edificios)) if (ed.jugador === jugId) p += ed.tipo === 'ciudad' ? 2 : 1;
+  if (e.granCamino?.jugador === jugId) p += 2;
+  if (e.jauria?.jugador === jugId) p += 2;
+  if (incluirOcultos) p += jugadorPorId(e, jugId).desarrollo.filter((c) => c.tipo === 'monumento').length;
+  return p;
+}
+
+export function largoCamino(e, jugId) {
+  const mias = Object.keys(e.caminos).filter((a) => e.caminos[a] === jugId);
+  if (!mias.length) return 0;
+  const T = e.tablero;
+  let mejor = 0;
+  const recorrer = (v, usadas, largo) => {
+    mejor = Math.max(mejor, largo);
+    const ed = e.edificios[v];
+    if (largo > 0 && ed && ed.jugador !== jugId) return; // un edificio rival corta el camino
+    for (const a of T.vertices[v].aristas) {
+      if (e.caminos[a] !== jugId || usadas.has(a)) continue;
+      const otro = T.aristas[a].vertices.find((x) => x !== v);
+      usadas.add(a);
+      recorrer(otro, usadas, largo + 1);
+      usadas.delete(a);
+    }
+  };
+  const inicios = new Set(mias.flatMap((a) => T.aristas[a].vertices));
+  for (const v of inicios) recorrer(v, new Set(), 0);
+  return mejor;
+}
+
+function recalcularGranCamino(e) {
+  const largos = Object.fromEntries(e.jugadores.map((j) => [j.id, largoCamino(e, j.id)]));
+  const max = Math.max(...Object.values(largos));
+  const antes = e.granCamino?.jugador || null;
+  let nuevo = null;
+  if (max >= 5) {
+    const conMax = Object.keys(largos).filter((id) => largos[id] === max);
+    if (antes && largos[antes] === max) nuevo = antes;
+    else if (conMax.length === 1) nuevo = conMax[0];
+  }
+  e.granCamino = nuevo ? { jugador: nuevo, largo: max } : null;
+  if (nuevo !== antes) registrar(e, nuevo, 'granCamino', { de: antes, a: nuevo, largo: max });
+}
+
+function revisarJauria(e, jug) {
+  if (jug.perrosJugados < 3) return;
+  if (!e.jauria || (e.jauria.jugador !== jug.id && jug.perrosJugados > e.jauria.perros)) {
+    const antes = e.jauria?.jugador || null;
+    e.jauria = { jugador: jug.id, perros: jug.perrosJugados };
+    registrar(e, jug.id, 'jauria', { de: antes, a: jug.id, perros: jug.perrosJugados });
+  } else if (e.jauria.jugador === jug.id) {
+    e.jauria.perros = jug.perrosJugados;
+  }
+}
+
+function revisarVictoria(e) {
+  if (e.fase === 'fin' || e.fase === 'armado' || e.fase === 'colocacion') return;
+  const id = e.orden[e.actual];
+  if (puntos(e, id) >= e.config.puntosParaGanar) {
+    e.fase = 'fin';
+    e.ganador = id;
+    registrar(e, id, 'victoria', { puntos: puntos(e, id) });
+  }
+}
+
+// ---------------------------------------------------------------- turno
+
+export const jugadorPorId = (e, id) => e.jugadores.find((j) => j.id === id);
+export const jugadorEnTurno = (e) => e.orden[e.actual];
+
+/** Quién debe actuar ahora (para la interfaz y los bots). */
+export function quienesActuan(e) {
+  switch (e.fase) {
+    case 'armado': return [e.armado.coloca];
+    case 'colocacion': return [e.colocacion.secuencia[e.colocacion.paso]];
+    case 'descartar': return Object.keys(e.descartes);
+    case 'construccionEspecial': return [e.especial.pendientes[0]];
+    case 'fin': return [];
+    default: {
+      const ids = [jugadorEnTurno(e)];
+      if (e.fase === 'principal' && e.comercio) {
+        for (const [id, r] of Object.entries(e.comercio.respuestas)) if (r === 'pendiente') ids.push(id);
+      }
+      return ids;
+    }
+  }
+}
+
+function tirarDados(e, jug) {
+  const azar = crearAzar(e.semilla);
+  const d = [azar.entero(1, 6), azar.entero(1, 6)];
+  e.semilla = azar.semilla;
+  e.dados = d;
+  const suma = d[0] + d[1];
+  registrar(e, jug.id, 'dados', { dados: d, suma });
+  if (suma === 7) {
+    e.descartes = {};
+    for (const j of e.jugadores) {
+      const n = totalCartas(j.recursos);
+      if (n > 7) e.descartes[j.id] = Math.floor(n / 2);
+    }
+    e.volverA = 'principal';
+    e.fase = Object.keys(e.descartes).length ? 'descartar' : 'mapache';
+    return;
+  }
+  producir(e, suma);
+  e.fase = 'principal';
+}
+
+function producir(e, suma) {
+  const pedido = Object.fromEntries(e.jugadores.map((j) => [j.id, vacio()]));
+  for (const h of e.tablero.ordenHexes) {
+    if (e.numeros[h] !== suma || h === e.mapache) continue;
+    const t = e.terrenos[h];
+    for (const v of e.tablero.hexes[h].vertices) {
+      const ed = e.edificios[v];
+      if (ed) pedido[ed.jugador][t] += ed.tipo === 'ciudad' ? 2 : 1;
+    }
+  }
+  const recibido = {};
+  for (const r of RECURSOS) {
+    const quienes = Object.keys(pedido).filter((id) => pedido[id][r] > 0);
+    const total = quienes.reduce((s, id) => s + pedido[id][r], 0);
+    if (!total) continue;
+    if (e.banco && total > e.banco[r]) {
+      // banco limitado: si no alcanza para todos, nadie recibe; si es uno solo, recibe lo que queda
+      if (quienes.length === 1) pedido[quienes[0]][r] = e.banco[r];
+      else { for (const id of quienes) pedido[id][r] = 0; registrar(e, null, 'bancoSinCartas', { recurso: r }); }
+    }
+    for (const id of quienes) {
+      const n = pedido[id][r];
+      if (!n) continue;
+      jugadorPorId(e, id).recursos[r] += n;
+      if (e.banco) e.banco[r] -= n;
+      (recibido[id] ||= vacio())[r] += n;
+    }
+  }
+  registrar(e, null, 'produccion', { suma, recibido });
+}
+
+function descartar(e, jug, { cartas }) {
+  const debe = e.descartes[jug.id];
+  if (debe == null) falla('No tienes que descartar');
+  const total = RECURSOS.reduce((s, r) => s + (cartas?.[r] || 0), 0);
+  if (total !== debe) falla(`Debes descartar exactamente ${debe} cartas`);
+  if (RECURSOS.some((r) => (cartas[r] || 0) < 0)) falla('Cantidad no válida');
+  pagarAlBanco(e, jug, Object.fromEntries(RECURSOS.map((r) => [r, cartas[r] || 0])));
+  delete e.descartes[jug.id];
+  registrar(e, jug.id, 'descarte', { cantidad: debe });
+  if (!Object.keys(e.descartes).length) e.fase = 'mapache';
+}
+
+export function hexesMapachePermitidos(e) {
+  const actualId = jugadorEnTurno(e);
+  const todos = e.tablero.ordenHexes.filter((h) => h !== e.mapache);
+  if (!e.config.mapacheAmistoso) return todos;
+  const protegidos = new Set(e.jugadores.filter((j) => j.id !== actualId && puntos(e, j.id, { incluirOcultos: false }) <= 2).map((j) => j.id));
+  const ok = todos.filter((h) => !e.tablero.hexes[h].vertices.some((v) => protegidos.has(e.edificios[v]?.jugador)));
+  return ok.length ? ok : todos;
+}
+
+export function victimasPosibles(e, hex = e.mapache) {
+  const actualId = jugadorEnTurno(e);
+  const ids = new Set();
+  for (const v of e.tablero.hexes[hex].vertices) {
+    const ed = e.edificios[v];
+    if (ed && ed.jugador !== actualId && totalCartas(jugadorPorId(e, ed.jugador).recursos) > 0) ids.add(ed.jugador);
+  }
+  return [...ids];
+}
+
+function moverMapache(e, jug, { hex }) {
+  if (!hexesMapachePermitidos(e).includes(hex)) falla('El mapache no puede ir a esa ficha');
+  e.mapache = hex;
+  registrar(e, jug.id, 'mapache', { hex });
+  if (victimasPosibles(e).length) e.fase = 'robar';
+  else { e.fase = e.volverA; e.volverA = null; }
+}
+
+function robar(e, jug, { victima }) {
+  const posibles = victimasPosibles(e);
+  if (!posibles.includes(victima)) falla('No le puedes robar a ese jugador');
+  const v = jugadorPorId(e, victima);
+  const azar = crearAzar(e.semilla);
+  const r = azar.elegir(RECURSOS.flatMap((x) => Array(v.recursos[x]).fill(x)));
+  e.semilla = azar.semilla;
+  v.recursos[r]--;
+  jug.recursos[r]++;
+  registrar(e, jug.id, 'robo', { victima, recurso: r }); // la vista oculta el recurso a los demás
+  e.fase = e.volverA;
+  e.volverA = null;
+}
+
+function construir(e, jug, { que, id, nombre }, { gratis = false } = {}) {
+  const tipo = que;
+  if (tipo === 'camino') {
+    if (jug.piezas.camino <= 0) falla('Ya no te quedan caminos');
+    if (!puedeCamino(e, jug.id, id)) falla('El camino debe conectar con tus caminos o edificios');
+    if (!gratis) pagarAlBanco(e, jug, COSTOS.camino);
+    e.caminos[id] = jug.id;
+    jug.piezas.camino--;
+    registrar(e, jug.id, 'construir', { tipo, id, gratis });
+    recalcularGranCamino(e);
+  } else if (tipo === 'poblado') {
+    if (jug.piezas.poblado <= 0) falla('Ya no te quedan poblados');
+    if (!puedePoblado(e, jug.id, id)) falla('Ahí no se puede poblar (distancia o sin camino propio)');
+    pagarAlBanco(e, jug, COSTOS.poblado);
+    e.edificios[id] = { jugador: jug.id, tipo: 'poblado', nombre: nombrePoblado(e, nombre) };
+    jug.piezas.poblado--;
+    registrar(e, jug.id, 'construir', { tipo, id, nombre: e.edificios[id].nombre });
+    recalcularGranCamino(e); // un poblado puede cortar el camino de otro
+  } else if (tipo === 'ciudad') {
+    const ed = e.edificios[id];
+    if (!ed || ed.jugador !== jug.id || ed.tipo !== 'poblado') falla('Solo puedes mejorar tus propios poblados');
+    if (jug.piezas.ciudad <= 0) falla('Ya no te quedan ciudades');
+    pagarAlBanco(e, jug, COSTOS.ciudad);
+    if (typeof nombre === 'string' && nombre.trim() && e.config.nombresPersonalizados) ed.nombre = nombre.trim().slice(0, 20);
+    ed.tipo = 'ciudad';
+    jug.piezas.ciudad--;
+    jug.piezas.poblado++;
+    registrar(e, jug.id, 'construir', { tipo, id, nombre: ed.nombre });
+  } else falla('Tipo de construcción no válido');
+}
+
+function comprarDesarrollo(e, jug) {
+  if (!e.mazo.length) falla('Ya no quedan cartas de desarrollo');
+  pagarAlBanco(e, jug, COSTOS.desarrollo);
+  const tipo = e.mazo.pop();
+  jug.desarrollo.push({ tipo, compradaEnTurno: e.turno });
+  registrar(e, jug.id, 'compraDesarrollo', { tipo }); // la vista lo oculta a los demás
+}
+
+function jugarDesarrollo(e, jug, { carta, recursos, recurso }) {
+  if (jug.jugoDesarrolloEsteTurno) falla('Solo puedes jugar una carta de desarrollo por turno');
+  if (carta === 'monumento') falla('El monumento no se juega: cuenta solo al ganar');
+  const i = jug.desarrollo.findIndex((c) => c.tipo === carta && c.compradaEnTurno < e.turno);
+  if (i < 0) falla('No tienes esa carta, o la compraste en este turno');
+  const volver = e.fase; // 'tirar' o 'principal'
+  if (carta === 'tesoro') {
+    if (!Array.isArray(recursos) || recursos.length !== 2 || !recursos.every((r) => RECURSOS.includes(r))) falla('Elige 2 recursos');
+    const c = vacio();
+    recursos.forEach((r) => c[r]++);
+    darDelBanco(e, jug, c);
+  } else if (carta === 'embargo') {
+    if (!RECURSOS.includes(recurso)) falla('Elige un recurso');
+    let total = 0;
+    for (const o of e.jugadores) {
+      if (o.id === jug.id) continue;
+      total += o.recursos[recurso];
+      jug.recursos[recurso] += o.recursos[recurso];
+      o.recursos[recurso] = 0;
+    }
+    registrar(e, jug.id, 'embargo', { recurso, total });
+  } else if (carta === 'obraPublica') {
+    const libres = Object.keys(e.tablero.aristas).filter((a) => puedeCamino(e, jug.id, a));
+    e.caminosGratis = Math.min(2, jug.piezas.camino);
+    if (!libres.length || !e.caminosGratis) e.caminosGratis = 0;
+  } else if (carta !== 'perroGuardian') falla('Carta no válida');
+  jug.desarrollo.splice(i, 1);
+  jug.jugoDesarrolloEsteTurno = true;
+  registrar(e, jug.id, 'jugarDesarrollo', { carta, recursos: recursos || null, recurso: recurso || null });
+  if (carta === 'perroGuardian') {
+    jug.perrosJugados++;
+    revisarJauria(e, jug);
+    e.volverA = volver;
+    e.fase = 'mapache';
+  } else if (carta === 'obraPublica' && e.caminosGratis > 0) {
+    e.volverA = volver;
+    e.fase = 'caminosGratis';
+  }
+}
+
+function caminoGratis(e, jug, { id }) {
+  construir(e, jug, { que: 'camino', id }, { gratis: true });
+  e.caminosGratis--;
+  const quedan = Object.keys(e.tablero.aristas).some((a) => puedeCamino(e, jug.id, a));
+  if (e.caminosGratis <= 0 || !quedan || jug.piezas.camino <= 0) {
+    e.caminosGratis = 0;
+    e.fase = e.volverA;
+    e.volverA = null;
+  }
+}
+
+function comerciarBanco(e, jug, { da, recibe, veces = 1 }) {
+  if (!RECURSOS.includes(da) || !RECURSOS.includes(recibe) || da === recibe) falla('Intercambio no válido');
+  const n = Math.max(1, Math.floor(veces));
+  const tasa = tasaBanco(e, jug.id, da);
+  pagarAlBanco(e, jug, { [da]: tasa * n });
+  darDelBanco(e, jug, { [recibe]: n });
+  registrar(e, jug.id, 'comercioBanco', { da, recibe, tasa, veces: n });
+}
+
+// ---- comercio entre jugadores (el reloj de 45 s lo lleva el servidor o la interfaz)
+
+function proponerOferta(e, jug, { para = 'todos', da, pide }) {
+  if (e.comercio) falla('Ya hay una oferta abierta');
+  if (e.ofertasTurno >= e.config.maxOfertasPorTurno) falla('Ya hiciste el máximo de ofertas de este turno');
+  const limpio = (o) => Object.fromEntries(RECURSOS.map((r) => [r, Math.max(0, Math.floor(o?.[r] || 0))]));
+  const d = limpio(da);
+  const p = limpio(pide);
+  if (!totalCartas(d) || !totalCartas(p)) falla('La oferta debe dar y pedir algo');
+  if (!alcanza(jug.recursos, d)) falla('No tienes lo que ofreces');
+  const destinos = (para === 'todos' ? e.jugadores.map((j) => j.id) : para).filter((id) => id !== jug.id);
+  if (!destinos.length) falla('Elige a quién ofrecer');
+  e.comercio = { de: jug.id, da: d, pide: p, respuestas: Object.fromEntries(destinos.map((id) => [id, 'pendiente'])) };
+  e.ofertasTurno++;
+  registrar(e, jug.id, 'oferta', { da: d, pide: p, para: destinos });
+}
+
+function responderOferta(e, jug, { acepta }) {
+  const c = e.comercio;
+  if (!c || c.respuestas[jug.id] == null) falla('No hay oferta para ti');
+  if (acepta && !alcanza(jug.recursos, c.pide)) falla('No tienes lo que te piden');
+  c.respuestas[jug.id] = acepta ? 'acepta' : 'rechaza';
+  registrar(e, jug.id, 'respuestaOferta', { acepta: !!acepta });
+}
+
+function cerrarOferta(e, jug, { con }) {
+  const c = e.comercio;
+  if (!c || c.de !== jug.id) falla('No tienes una oferta abierta');
+  if (c.respuestas[con] !== 'acepta') falla('Ese jugador no aceptó');
+  const otro = jugadorPorId(e, con);
+  if (!alcanza(jug.recursos, c.da) || !alcanza(otro.recursos, c.pide)) falla('Alguien ya no tiene las cartas');
+  for (const r of RECURSOS) {
+    jug.recursos[r] += c.pide[r] - c.da[r];
+    otro.recursos[r] += c.da[r] - c.pide[r];
+  }
+  registrar(e, jug.id, 'trato', { con, da: c.da, recibe: c.pide });
+  e.comercio = null;
+}
+
+function cancelarOferta(e, jug) {
+  if (!e.comercio || e.comercio.de !== jug.id) falla('No tienes una oferta abierta');
+  e.comercio = null;
+  registrar(e, jug.id, 'ofertaCancelada', {});
+}
+
+function terminarTurno(e, jug) {
+  e.comercio = null;
+  const especial = e.tipoTablero === 'grande' && e.config.construccionEspecial;
+  if (especial) {
+    const n = e.orden.length;
+    const pendientes = [];
+    for (let k = 1; k < n; k++) pendientes.push(e.orden[(e.actual + k) % n]);
+    e.especial = { pendientes };
+    e.fase = 'construccionEspecial';
+    registrar(e, jug.id, 'finTurno', {});
+    return;
+  }
+  registrar(e, jug.id, 'finTurno', {});
+  siguienteTurno(e);
+}
+
+function siguienteTurno(e) {
+  e.especial = null;
+  e.actual = (e.actual + 1) % e.orden.length;
+  e.turno++;
+  e.fase = 'tirar';
+  e.dados = null;
+  e.ofertasTurno = 0;
+  for (const j of e.jugadores) j.jugoDesarrolloEsteTurno = false;
+  revisarVictoria(e); // p. ej. puntos alcanzados en la construcción especial
+}
+
+function pasarEspecial(e, jug) {
+  e.especial.pendientes.shift();
+  registrar(e, jug.id, 'pasaEspecial', {});
+  if (!e.especial.pendientes.length) siguienteTurno(e);
+}
+
+// ---------------------------------------------------------------- entrada principal
+
+const FASES = {
+  armado: ['iniciarEspiral', 'colocarFicha', 'colocarAuto'],
+  colocacion: ['colocarInicial'],
+  tirar: ['tirarDados', 'jugarDesarrollo'],
+  descartar: ['descartar'],
+  mapache: ['moverMapache'],
+  robar: ['robar'],
+  principal: ['construir', 'comprarDesarrollo', 'jugarDesarrollo', 'comerciarBanco', 'proponerOferta', 'responderOferta', 'cerrarOferta', 'cancelarOferta', 'terminarTurno'],
+  caminosGratis: ['caminoGratis'],
+  construccionEspecial: ['construir', 'comprarDesarrollo', 'pasar'],
+  fin: [],
+};
+
+/**
+ * Aplica una acción. No modifica el estado recibido: devuelve uno nuevo.
+ * accion = { tipo, ...datos }
+ */
+export function aplicar(estado, jugadorId, accion) {
+  const e = structuredClone(estado);
+  const desde = e.bitacora.length;
+  const jug = jugadorPorId(e, jugadorId);
+  if (!jug) falla('Jugador desconocido');
+  const t = accion?.tipo;
+  if (!FASES[e.fase].includes(t)) falla('Esa acción no se puede hacer ahora');
+  if (!quienesActuan(e).includes(jugadorId)) falla('No es tu turno');
+  const enTurno = jugadorEnTurno(e) === jugadorId;
+  const soloEnTurno = ['tirarDados', 'jugarDesarrollo', 'moverMapache', 'robar', 'comerciarBanco', 'proponerOferta', 'cerrarOferta', 'cancelarOferta', 'terminarTurno', 'caminoGratis'];
+  if (soloEnTurno.includes(t) && e.fase !== 'construccionEspecial' && !enTurno) falla('No es tu turno');
+  if (t === 'responderOferta' && enTurno) falla('No puedes responder tu propia oferta');
+  if (e.fase === 'principal' && !enTurno && t !== 'responderOferta') falla('No es tu turno');
+  if (e.fase === 'principal' && e.comercio && enTurno && !['cerrarOferta', 'cancelarOferta', 'terminarTurno'].includes(t)) {
+    falla('Primero cierra o cancela tu oferta');
+  }
+
+  switch (t) {
+    case 'iniciarEspiral': armadoIniciarEspiral(e, jug, accion); break;
+    case 'colocarFicha': armadoColocar(e, jug, accion); break;
+    case 'colocarAuto': armadoColocar(e, jug, accion, true); break;
+    case 'colocarInicial': colocarInicial(e, jug, accion); break;
+    case 'tirarDados': tirarDados(e, jug); break;
+    case 'descartar': descartar(e, jug, accion); break;
+    case 'moverMapache': moverMapache(e, jug, accion); break;
+    case 'robar': robar(e, jug, accion); break;
+    case 'construir': construir(e, jug, accion); break;
+    case 'comprarDesarrollo': comprarDesarrollo(e, jug); break;
+    case 'jugarDesarrollo': jugarDesarrollo(e, jug, accion); break;
+    case 'caminoGratis': caminoGratis(e, jug, accion); break;
+    case 'comerciarBanco': comerciarBanco(e, jug, accion); break;
+    case 'proponerOferta': proponerOferta(e, jug, accion); break;
+    case 'responderOferta': responderOferta(e, jug, accion); break;
+    case 'cerrarOferta': cerrarOferta(e, jug, accion); break;
+    case 'cancelarOferta': cancelarOferta(e, jug); break;
+    case 'terminarTurno': terminarTurno(e, jug); break;
+    case 'pasar': pasarEspecial(e, jug); break;
+    default: falla('Acción desconocida');
+  }
+  if (e.fase !== 'construccionEspecial') revisarVictoria(e);
+  e.version++;
+  return { estado: e, eventos: e.bitacora.slice(desde) };
+}
+
+function registrar(e, jugador, tipo, datos) {
+  e.bitacora.push({ n: e.bitacora.length, turno: e.turno, jugador, tipo, datos });
+}
+
+// ---------------------------------------------------------------- acciones legales (bots e interfaz)
+
+export function accionesLegales(e, jugadorId) {
+  if (!quienesActuan(e).includes(jugadorId)) return [];
+  const jug = jugadorPorId(e, jugadorId);
+  const T = e.tablero;
+  const out = [];
+  const enTurno = jugadorEnTurno(e) === jugadorId;
+  const desarrolloJugable = () => {
+    if (!enTurno || jug.jugoDesarrolloEsteTurno) return;
+    const tipos = new Set(jug.desarrollo.filter((c) => c.compradaEnTurno < e.turno && c.tipo !== 'monumento').map((c) => c.tipo));
+    if (tipos.has('perroGuardian')) out.push({ tipo: 'jugarDesarrollo', carta: 'perroGuardian' });
+    if (tipos.has('obraPublica') && jug.piezas.camino > 0) out.push({ tipo: 'jugarDesarrollo', carta: 'obraPublica' });
+    if (tipos.has('embargo')) for (const r of RECURSOS) out.push({ tipo: 'jugarDesarrollo', carta: 'embargo', recurso: r });
+    if (tipos.has('tesoro')) {
+      for (let a = 0; a < 5; a++) for (let b = a; b < 5; b++) {
+        const c = vacio(); c[RECURSOS[a]]++; c[RECURSOS[b]]++;
+        if (!e.banco || alcanza(e.banco, c)) out.push({ tipo: 'jugarDesarrollo', carta: 'tesoro', recursos: [RECURSOS[a], RECURSOS[b]] });
+      }
+    }
+  };
+  const construcciones = () => {
+    if (jug.piezas.camino > 0 && alcanza(jug.recursos, COSTOS.camino)) {
+      for (const a of Object.keys(T.aristas)) if (puedeCamino(e, jug.id, a)) out.push({ tipo: 'construir', que: 'camino', id: a });
+    }
+    if (jug.piezas.poblado > 0 && alcanza(jug.recursos, COSTOS.poblado)) {
+      for (const v of Object.keys(T.vertices)) if (puedePoblado(e, jug.id, v)) out.push({ tipo: 'construir', que: 'poblado', id: v });
+    }
+    if (jug.piezas.ciudad > 0 && alcanza(jug.recursos, COSTOS.ciudad)) {
+      for (const [v, ed] of Object.entries(e.edificios)) if (ed.jugador === jug.id && ed.tipo === 'poblado') out.push({ tipo: 'construir', que: 'ciudad', id: v });
+    }
+    if (e.mazo.length && alcanza(jug.recursos, COSTOS.desarrollo)) out.push({ tipo: 'comprarDesarrollo' });
+  };
+
+  switch (e.fase) {
+    case 'armado': {
+      const a = e.armado;
+      if (!a.orden) {
+        for (const h of fichasDelBorde(T)) for (const s of ['horario', 'antihorario']) out.push({ tipo: 'iniciarEspiral', hex: h, sentido: s });
+      } else if (a.visibles) {
+        for (const f of fichasPermitidas(e)) out.push({ tipo: 'colocarFicha', ficha: f });
+      } else out.push({ tipo: 'colocarFicha' });
+      break;
+    }
+    case 'colocacion':
+      for (const v of Object.keys(T.vertices)) {
+        if (!puedePoblado(e, jug.id, v, true)) continue;
+        for (const a of T.vertices[v].aristas) if (!e.caminos[a]) out.push({ tipo: 'colocarInicial', vertice: v, arista: a });
+      }
+      break;
+    case 'tirar':
+      out.push({ tipo: 'tirarDados' });
+      desarrolloJugable();
+      break;
+    case 'descartar': {
+      // una sugerencia: descartar de los recursos que más tiene
+      const debe = e.descartes[jug.id];
+      const c = vacio();
+      const tmp = { ...jug.recursos };
+      for (let k = 0; k < debe; k++) {
+        const r = RECURSOS.reduce((m, x) => (tmp[x] > tmp[m] ? x : m), RECURSOS[0]);
+        tmp[r]--; c[r]++;
+      }
+      out.push({ tipo: 'descartar', cartas: c });
+      break;
+    }
+    case 'mapache':
+      for (const h of hexesMapachePermitidos(e)) out.push({ tipo: 'moverMapache', hex: h });
+      break;
+    case 'robar':
+      for (const v of victimasPosibles(e)) out.push({ tipo: 'robar', victima: v });
+      break;
+    case 'caminosGratis':
+      for (const a of Object.keys(T.aristas)) if (puedeCamino(e, jug.id, a)) out.push({ tipo: 'caminoGratis', id: a });
+      break;
+    case 'construccionEspecial':
+      construcciones();
+      out.push({ tipo: 'pasar' });
+      break;
+    case 'principal':
+      if (!enTurno) {
+        if (e.comercio?.respuestas[jug.id] === 'pendiente') {
+          out.push({ tipo: 'responderOferta', acepta: false });
+          if (alcanza(jug.recursos, e.comercio.pide)) out.push({ tipo: 'responderOferta', acepta: true });
+        }
+        break;
+      }
+      if (e.comercio) {
+        for (const [id, r] of Object.entries(e.comercio.respuestas)) if (r === 'acepta') out.push({ tipo: 'cerrarOferta', con: id });
+        out.push({ tipo: 'cancelarOferta' });
+        break;
+      }
+      construcciones();
+      desarrolloJugable();
+      for (const da of RECURSOS) {
+        const tasa = tasaBanco(e, jug.id, da);
+        if (jug.recursos[da] < tasa) continue;
+        for (const recibe of RECURSOS) if (recibe !== da && (!e.banco || e.banco[recibe] > 0)) out.push({ tipo: 'comerciarBanco', da, recibe });
+      }
+      out.push({ tipo: 'terminarTurno' });
+      break;
+    default:
+      break;
+  }
+  return out;
+}

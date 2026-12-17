@@ -1,0 +1,157 @@
+# Proyecto Isla · instrucciones del proyecto
+
+Juego web para jugar con amigos (sin fines de lucro): colonizar una isla hexagonal con
+recursos, estilo sonorense. 1 humano contra bots o varios humanos en línea, de 3 a 6
+jugadores. Nombre, arte y textos propios: **nunca usar el nombre "Catan", su logo, su arte
+ni el texto de su reglamento**.
+
+Plan completo y detallado: https://claude.ai/artifact/6mYWSpQi94LDDEoxBzUr7c
+Si este archivo y el plan no coinciden, manda el plan.
+
+## Reglas para trabajar en el código
+
+- JavaScript con módulos ES, sin frameworks. Nombres de variables, funciones y textos en español.
+- `motor/` son reglas puras: sin DOM, sin red, sin `Math.random` (el azar sale de `azar.js`
+  con la semilla del estado). Lo usan el navegador, el servidor y los bots.
+- Toda jugada pasa por `aplicar(estado, jugadorId, accion)`; nunca modificar el estado a mano.
+- El servidor es la autoridad en línea: dados, mazo y robos los decide él; a cada jugador
+  se le manda solo `vistaPara(estado, id)`.
+- Antes de terminar un cambio al motor: `npm test` debe pasar completo.
+- Fuentes de consulta: JSettlers2 (reglas) y Catanatron (IA), ambos GPL-3.0. El código es propio.
+
+## Componentes
+
+| | Base (3–4) | Grande (5–6) |
+| --- | --- | --- |
+| Fichas | 19 (filas 3-4-5-4-3) | 30 (filas 3-4-5-6-5-4-3), 2 desiertos |
+| Números | 18 | 28 |
+| Puertos | 9: cuatro 3:1 + uno 2:1 por recurso | 11: cinco 3:1 + seis 2:1 (lana doble) |
+| Cartas de recurso | 19 de cada una | 24 de cada una |
+| Desarrollo | 25 | 34 |
+| Piezas por jugador | 15 caminos, 5 poblados, 4 ciudades | igual |
+
+Recursos: **madera, arcilla, lana, heno, mineral** (heno, no cereal).
+Costos: camino = madera + arcilla · poblado = madera + arcilla + lana + heno ·
+ciudad = 2 heno + 3 mineral · desarrollo = lana + heno + mineral.
+
+## Nombres propios
+
+| Original | En este juego |
+| --- | --- |
+| Ladrón | Mapache (bandido, sin sombrero) |
+| Caballero | Perro guardián (corre al mapache a otra ficha y te quedas 1 carta de un vecino de ahí) |
+| Construcción de carreteras | Obra pública (2 caminos gratis) |
+| Descubrimiento | Tesoro (2 recursos del banco) |
+| Monopolio | Embargo (todos te dan un recurso que nombras) |
+| Punto de victoria | Monumento (1 punto oculto) |
+| Mayor ejército | La jauría (3+ perros guardianes, 2 puntos) |
+| Mayor ruta comercial | Gran camino (5+ caminos seguidos, 2 puntos) |
+| Poblado / ciudad | Casa de adobe / pueblo tipo misión |
+
+Nombre de la app: **pendiente**. Pueblos: lista de Cajeme primero (Ciudad Obregón, Cócorit,
+Esperanza, Pueblo Yaqui…), luego Sonora; está en `motor/datos.js`.
+
+## Sala y anfitrión
+
+- Un solo anfitrión por sala (quien la crea). Solo él elige y cambia reglas.
+- Invitación: código de 5 caracteres sin letras confusas o enlace `…/?sala=CODIGO`;
+  botón "Invitar" con el menú de compartir del teléfono.
+- Quien entra ve el resumen de reglas y tiene **90 s para aceptar**; si el anfitrión cambia
+  algo, se marca el cambio y los 90 s vuelven a empezar. Quien no acepta queda de espectador.
+- Si el anfitrión se va antes de empezar, el rol pasa al humano con más tiempo en la sala.
+- Llave personal por jugador para volver a su asiento si se cae la conexión.
+- Si no vuelve a tiempo, juega por él un **bot nivel Medio** (siempre Medio por defecto);
+  solo el anfitrión cambia ese nivel. Al volver, el jugador recupera el control.
+- Cambiar dificultad de un bot durante la partida: público (bitácora y aviso), entra en vigor
+  en la siguiente ronda, nunca durante el turno del anfitrión, máximo uno por bot por ronda.
+
+## Opciones de la sala (por defecto)
+
+Puntos para ganar 10 · quién coloca recursos y números: Sistema / anfitrión / otro jugador
+(defecto Sistema) · fichas visibles u ocultas para quien coloca (defecto ocultas) · 6 y 8
+juntos: bloqueados (el anfitrión decide) · puertos fijos · **banco ilimitado** (opción
+limitado) · nombres personalizados permitidos · reloj de comercio 45 s por oferta · reloj de
+turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · mapache amistoso apagado.
+
+## Armado del tablero
+
+- Primero todos los recursos, luego todos los números, en **espiral**: la primera ficha en
+  cualquier ficha del borde, sentido horario o antihorario, se llena el anillo exterior sin
+  saltar lugares y se sigue hacia adentro (base 12→6→1, grande 16→10→4).
+- Máximo 3 recursos iguales juntos. El desierto no lleva número y la espiral lo salta.
+- Quien coloca tiene 10 s por ficha; si no, el sistema pone una al azar respetando las reglas.
+
+## Inicio y turnos
+
+- Empieza quien saque la suma más alta con 2 dados; empates vuelven a tirar solo los empatados.
+- Sentido **horario** (el turno pasa al de la izquierda).
+- Colocación en serpiente: A, B, C, D, D, C, B, A. El segundo poblado da 1 recurso por ficha.
+- Con 7: quien tenga más de 7 cartas descarta la mitad; luego se mueve el mapache y se roba.
+- Una carta de desarrollo por turno; no la comprada ese turno. El monumento no se juega.
+- 5–6 jugadores: fase de construcción especial al final de cada turno.
+- Se gana solo en tu propio turno.
+
+## Comercio, chat y bitácora
+
+- Ofertas entre jugadores: 45 s por oferta, contraoferta suma 15 s (tope 60 s), máximo 5
+  ofertas por turno. El banco y los puertos no usan reloj (4:1, 3:1 o 2:1).
+- Frases rápidas con un toque (se mandan como código, no texto). Los bots también las usan.
+- Chat solo entre humanos. La **bitácora** (últimos 3 turnos) va en panel aparte del chat.
+
+## Bots
+
+Principiante (azar con pesos) · Medio (función de valor simple) · Difícil (valor completo +
+tácticas) · Diablo (Alpha-Beta / MCTS con información oculta). Los bots solo eligen entre
+`accionesLegales`, nunca ven cartas ajenas, y rechazan tratos con quien está a 1–2 puntos de ganar.
+
+## Arte decidido
+
+- **Fichas de terreno:** ilustraciones (arte/terrenos/*.webp) recortadas en hexágono, borde
+  dorado, nombre abajo en listón dorado. Desierto = atardecer sonorense.
+- **Fichas de número:** círculo crema con aro dorado, número en Cambria café oscuro, **6 y 8
+  en rojo**, puntitos de probabilidad debajo.
+- **Mapache:** arriba del número con brillo blanco; el número lleva círculo rojo sólido y raya
+  roja transparente mientras esté ahí. La ficha no se oscurece.
+- **Piezas:** SVG plano con el color del jugador. Colores provisionales: azul, rojo, naranja,
+  blanco, verde, morado.
+- **Camino:** empedrado; cada piedra del color del jugador, juntas oscuras.
+- **Mar:** un gran hexágono con marco dorado (lados planos arriba y abajo), olas, espuma en la costa.
+- **Puertos:** muelles de madera con 2 pasarelas a sus vértices, plataforma con pilotes,
+  lanchita; ficha 3:1 con "?" o recorte circular del recurso para 2:1.
+- **Cartas de recurso:** las mismas ilustraciones con borde dorado.
+- **Cartas de desarrollo:** marco azul; especiales (La jauría, Gran camino): marco guinda.
+- **Carta de costos:** fondo crema con marco dorado; cada fila es una suma de recursos = pieza
+  (piezas en dorado), con aire entre los signos. Está en `diseño/Carta de costos.png`.
+- **Dados:** 3D (Three.js), plástico, esquinas redondeadas. Dado 1 amarillo con puntos rojos,
+  dado 2 rojo con puntos amarillos. Resultado en la cara de arriba. Ruedan en una **charola
+  fija** del panel lateral; al caer brillan las fichas que producen; con 7 el mapache brinca.
+  Si no hay WebGL, dados planos del mismo estilo.
+- Paleta base en azules; tipografía Cambria para títulos.
+
+## Pantalla
+
+- **Solo horizontal.** En vertical, aviso "Gira tu teléfono" que bloquea el juego. En Android,
+  al tocar "Jugar": pantalla completa + `screen.orientation.lock('landscape')`. En PC, si la
+  ventana queda más alta que ancha: "Agranda la ventana para jugar".
+- PC y celular juegan en la misma sala. En PC: resaltado con el cursor y atajos (espacio =
+  tirar, Enter = terminar turno).
+- **Tablero acostado:** la isla va girada 90° (fichas con lado plano arriba) y el mar es un gran hexágono
+  con lados planos arriba y abajo, más ancho que alto; así llena mejor la pantalla horizontal.
+  Solo giran las posiciones (`dibujarTablero(estado, { horizontal: true })`, por defecto).
+- Textos y números siempre derechos.
+- **Revisión de encuadres:** todo diseño se mide antes de darse por bueno; ningún elemento puede
+  salirse de su recuadro ni quedar pegado a otro.
+
+## Servidor
+
+Interfaz en GitHub Pages. Contra bots todo corre en el navegador (bots en Web Worker).
+En línea: **Cloudflare Workers + Durable Objects**, un objeto por sala, estado guardado en
+SQLite después de cada jugada.
+
+## Fases
+
+1. Motor y tablero — **lista** (`npm test` pasa)
+2. Interfaz local: 1 humano contra bots — **siguiente**
+3. Bots Medio, Difícil y Diablo
+4. En línea (salas, reconexión, reloj de comercio y contraofertas)
+5. Chat, bitácora, PWA, pulido

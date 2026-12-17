@@ -1,0 +1,167 @@
+// Simula partidas completas entre bots Principiante y revisa las reglas en cada jugada.
+// Ejecutar: node --test pruebas/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { crearPartida, aplicar, quienesActuan, puntos, largoCamino, jugadorEnTurno } from '../motor/reglas.js';
+import { vistaPara } from '../motor/vista.js';
+import { TABLEROS, PIEZAS, RECURSOS } from '../motor/datos.js';
+import { crearAzar } from '../motor/azar.js';
+import { tamanoGrupo } from '../motor/tablero.js';
+import { elegirAccion } from '../ia/principiante.js';
+
+function jugadores(n) {
+  return Array.from({ length: n }, (_, i) => ({ id: `j${i + 1}`, nombre: `Jugador ${i + 1}`, tipo: 'bot', dificultad: 'principiante' }));
+}
+
+function revisar(e) {
+  const datos = TABLEROS[e.tipoTablero];
+  // cartas: nadie en negativo; con banco limitado, banco + manos = total de la caja
+  for (const j of e.jugadores) for (const r of RECURSOS) assert.ok(j.recursos[r] >= 0, `recurso negativo ${j.id} ${r}`);
+  if (e.banco) {
+    for (const r of RECURSOS) {
+      const suma = e.banco[r] + e.jugadores.reduce((s, j) => s + j.recursos[r], 0);
+      assert.equal(suma, datos.cartasPorRecurso, `se perdieron o crearon cartas de ${r}`);
+    }
+  }
+  // piezas: colocadas + restantes = caja
+  for (const j of e.jugadores) {
+    const pob = Object.values(e.edificios).filter((x) => x.jugador === j.id && x.tipo === 'poblado').length;
+    const ciu = Object.values(e.edificios).filter((x) => x.jugador === j.id && x.tipo === 'ciudad').length;
+    const cam = Object.values(e.caminos).filter((x) => x === j.id).length;
+    assert.equal(cam + j.piezas.camino, PIEZAS.camino);
+    assert.equal(ciu + j.piezas.ciudad, PIEZAS.ciudad);
+    assert.equal(pob + ciu + j.piezas.poblado, PIEZAS.poblado + ciu);
+  }
+  // regla de distancia
+  for (const v of Object.keys(e.edificios)) {
+    for (const x of e.tablero.vertices[v].vecinos) assert.ok(!e.edificios[x], `edificios pegados en ${v} y ${x}`);
+  }
+  // mazo de desarrollo: mazo + manos + jugadas = caja
+  const enManos = e.jugadores.reduce((s, j) => s + j.desarrollo.length, 0);
+  const jugadas = e.bitacora.filter((b) => b.tipo === 'jugarDesarrollo').length;
+  const caja = Object.values(datos.desarrollo).reduce((a, b) => a + b, 0);
+  assert.equal(e.mazo.length + enManos + jugadas, caja);
+  // gran camino: quien lo tiene tiene el camino más largo y de al menos 5
+  if (e.granCamino) {
+    const l = largoCamino(e, e.granCamino.jugador);
+    assert.ok(l >= 5);
+    for (const j of e.jugadores) assert.ok(largoCamino(e, j.id) <= l);
+  }
+}
+
+function jugarPartida(n, config, semilla, maxJugadas = 20000) {
+  let e = crearPartida({ jugadores: jugadores(n), config, semilla });
+  const azar = crearAzar(semilla + 99);
+  let jugadas = 0;
+  while (e.fase !== 'fin' && jugadas < maxJugadas) {
+    const quien = quienesActuan(e);
+    // en una oferta abierta responden primero los demás
+    const id = quien.length > 1 ? quien[1] : quien[0];
+    const acc = elegirAccion(e, id, azar.siguiente);
+    assert.ok(acc, `sin acciones para ${id} en fase ${e.fase}`);
+    e = aplicar(e, id, acc).estado;
+    revisar(e);
+    jugadas++;
+  }
+  return { e, jugadas };
+}
+
+test('partidas completas de 3 a 6 jugadores terminan con un ganador válido', () => {
+  const resumen = [];
+  let semilla = 1;
+  for (const n of [3, 4, 5, 6]) {
+    for (const bancoLimitado of [false, true]) {
+      for (let k = 0; k < 8; k++) {
+        const { e, jugadas } = jugarPartida(n, { bancoLimitado }, semilla++);
+        assert.equal(e.fase, 'fin', `partida sin terminar (${n} jugadores, semilla ${semilla - 1})`);
+        assert.ok(puntos(e, e.ganador) >= 10);
+        assert.equal(jugadorEnTurno(e), e.ganador, 'solo se gana en tu propio turno');
+        resumen.push({ n, turnos: e.turno, jugadas });
+      }
+    }
+  }
+  const prom = (n) => {
+    const r = resumen.filter((x) => x.n === n);
+    return Math.round(r.reduce((s, x) => s + x.turnos, 0) / r.length);
+  };
+  console.log(`  ${resumen.length} partidas · turnos promedio: 3j=${prom(3)} 4j=${prom(4)} 5j=${prom(5)} 6j=${prom(6)}`);
+});
+
+test('armado a mano: espiral, fichas visibles y ocultas, 6 y 8 bloqueados', () => {
+  for (const [visibles, sem] of [[true, 501], [false, 500], [true, 600], [false, 601], [true, 602], [false, 603]]) {
+    const config = { colocaRecursos: 'j2', recursosVisibles: visibles, colocaNumeros: 'j3', numerosVisibles: visibles };
+    const { e } = jugarPartida(6, config, sem, 400);
+    const H = e.tablero.hexes;
+    // desierto sin número, el resto con número
+    for (const id of e.tablero.ordenHexes) {
+      if (e.terrenos[id] === 'desierto') assert.equal(e.numeros[id], null);
+      else assert.ok(e.numeros[id] >= 2 && e.numeros[id] <= 12);
+    }
+    // ningún 6 u 8 pegado a otro 6 u 8
+    for (const id of e.tablero.ordenHexes) {
+      if (![6, 8].includes(e.numeros[id])) continue;
+      for (const v of H[id].vecinos) assert.ok(![6, 8].includes(e.numeros[v]), '6 u 8 juntos');
+    }
+    // nunca más de 3 recursos iguales juntos
+    for (const id of e.tablero.ordenHexes) {
+      const t = e.terrenos[id];
+      if (t !== 'desierto') assert.ok(tamanoGrupo(e.tablero, e.terrenos, id, t) <= 3, 'grumo de 4 o más');
+    }
+    const espirales = e.bitacora.filter((b) => b.tipo === 'espiral').length;
+    assert.equal(espirales, 2, 'una espiral para recursos y otra para números');
+  }
+});
+
+test('la vista de un jugador no muestra cartas ajenas ni el mazo', () => {
+  const { e } = jugarPartida(4, {}, 777, 400);
+  const v = vistaPara(e, 'j1');
+  assert.equal(typeof v.mazo.quedan, 'number');
+  assert.equal(v.semilla, undefined);
+  for (const j of v.jugadores) {
+    if (j.id === 'j1') assert.ok('madera' in j.recursos);
+    else { assert.deepEqual(Object.keys(j.recursos), ['total']); assert.deepEqual(Object.keys(j.desarrollo), ['total']); }
+  }
+  for (const ev of v.bitacora) {
+    if (ev.tipo === 'compraDesarrollo' && ev.jugador !== 'j1') assert.equal(ev.datos.tipo, undefined);
+  }
+});
+
+test('jugadas inválidas se rechazan sin cambiar el estado', () => {
+  const e = crearPartida({ jugadores: jugadores(4), semilla: 3 });
+  const primero = quienesActuan(e)[0];
+  const otro = e.jugadores.find((j) => j.id !== primero).id;
+  assert.throws(() => aplicar(e, otro, { tipo: 'colocarInicial', vertice: 'v0', arista: 'a0' }), /No es tu turno/);
+  assert.throws(() => aplicar(e, primero, { tipo: 'tirarDados' }), /no se puede hacer ahora/);
+  const r = aplicar(e, primero, { tipo: 'colocarInicial', vertice: 'v0', arista: e.tablero.vertices.v0.aristas[0], nombre: 'Mi rancho' });
+  assert.equal(r.estado.edificios.v0.nombre, 'Mi rancho');
+  assert.equal(e.edificios.v0, undefined, 'el estado original no cambia');
+  const vecino = e.tablero.vertices.v0.vecinos[0];
+  const siguiente = quienesActuan(r.estado)[0];
+  assert.throws(() => aplicar(r.estado, siguiente, { tipo: 'colocarInicial', vertice: vecino, arista: e.tablero.vertices[vecino].aristas[0] }), /distancia/);
+});
+
+test('comercio entre jugadores: oferta, respuestas y trato', () => {
+  let { e } = jugarPartida(4, {}, 31, 0);
+  // terminar la colocación con el bot
+  const azar = crearAzar(5);
+  while (e.fase !== 'tirar') { const id = quienesActuan(e)[0]; e = aplicar(e, id, elegirAccion(e, id, azar.siguiente)).estado; }
+  e = aplicar(e, jugadorEnTurno(e), { tipo: 'tirarDados' }).estado;
+  while (e.fase !== 'principal') { const id = quienesActuan(e)[0]; e = aplicar(e, id, elegirAccion(e, id, azar.siguiente)).estado; }
+  const yo = jugadorEnTurno(e);
+  const otro = e.orden.find((id) => id !== yo);
+  // dar cartas conocidas para la prueba
+  const J = (id) => e.jugadores.find((j) => j.id === id);
+  J(yo).recursos.madera = 2; J(otro).recursos.mineral = 1;
+  e = aplicar(e, yo, { tipo: 'proponerOferta', para: [otro], da: { madera: 2 }, pide: { mineral: 1 } }).estado;
+  assert.throws(() => aplicar(e, yo, { tipo: 'construir', que: 'camino', id: 'a0' }), /cierra o cancela/);
+  assert.throws(() => aplicar(e, otro, { tipo: 'construir', que: 'camino', id: 'a0' }), /No es tu turno/);
+  e = aplicar(e, otro, { tipo: 'responderOferta', acepta: true }).estado;
+  const antesYo = { ...J(yo).recursos }; const antesOtro = { ...J(otro).recursos };
+  e = aplicar(e, yo, { tipo: 'cerrarOferta', con: otro }).estado;
+  const K = (id) => e.jugadores.find((j) => j.id === id);
+  assert.equal(K(yo).recursos.madera, antesYo.madera - 2);
+  assert.equal(K(yo).recursos.mineral, antesYo.mineral + 1);
+  assert.equal(K(otro).recursos.madera, antesOtro.madera + 2);
+  assert.equal(K(otro).recursos.mineral, antesOtro.mineral - 1);
+  assert.equal(e.comercio, null);
+});

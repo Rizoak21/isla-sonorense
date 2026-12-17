@@ -1,0 +1,88 @@
+# Proyecto Isla · versión sonorense
+
+Juego web para jugar con amigos o contra bots: colonizar una isla con madera, arcilla,
+lana, heno y mineral. Tablero de 3–4 y de 5–6 jugadores, mapache bandido, perros
+guardianes y nombres de pueblos de Cajeme y Sonora. Sin fines de lucro; nombre, arte y
+textos propios.
+
+## Estado
+
+**Fase 1 lista: motor de reglas y tablero.** Todavía no hay interfaz para jugar como
+humano; `index.html` arma tableros y deja ver una partida completa entre bots.
+
+| Fase | Contenido | Estado |
+| --- | --- | --- |
+| 1 | Motor de reglas, tablero, pruebas | Lista |
+| 2 | Interfaz local: 1 humano contra bots | Siguiente |
+| 3 | Bots Medio, Difícil y Diablo | Pendiente |
+| 4 | En línea (Cloudflare Durable Objects) | Pendiente |
+| 5 | Chat, bitácora, PWA, pulido | Pendiente |
+
+## Estructura
+
+```text
+index.html            página de prueba: tableros y partida entre bots
+motor/                reglas puras, sin interfaz ni red (las comparten navegador, servidor y bots)
+  datos.js            cantidades de base y 5–6, costos, nombres de pueblos, opciones de sala
+  azar.js             azar con semilla (el servidor decide los dados en línea)
+  tablero.js          coordenadas, vértices, aristas, puertos, espiral, anti-grumos, 6 y 8
+  reglas.js           crearPartida, aplicar(estado, jugador, acción), accionesLegales, puntos
+  vista.js            lo que puede ver cada jugador (oculta cartas ajenas y el mazo)
+ia/principiante.js    bot que juega al azar entre las jugadas legales
+web/                  dibujo del tablero en SVG y piezas con los colores de jugador
+arte/                 ilustraciones en WebP (terrenos y cartas)
+pruebas/              pruebas automáticas
+```
+
+## Probarlo
+
+Los módulos de JavaScript necesitan un servidor (no abren con doble clic):
+
+```bash
+python -m http.server 8000      # o: npx serve
+# abrir http://localhost:8000
+```
+
+En GitHub Pages funciona directo: Settings > Pages > Deploy from branch > `main` / raíz.
+
+Pruebas (Node 20 o más nuevo):
+
+```bash
+npm test
+```
+
+Simulan decenas de partidas completas de 3 a 6 jugadores y revisan en cada jugada que no
+se pierdan ni se creen cartas, que las piezas cuadren, la regla de distancia, el Gran
+camino, el armado a mano (espiral, máximo 3 iguales juntos, 6 y 8 separados), la vista
+oculta y el comercio entre jugadores.
+
+## Cómo usar el motor
+
+```js
+import { crearPartida, aplicar, accionesLegales, quienesActuan } from './motor/reglas.js';
+
+let estado = crearPartida({
+  jugadores: [
+    { id: 'j1', nombre: 'Rizo', tipo: 'humano' },
+    { id: 'j2', nombre: 'Bot 1', tipo: 'bot', dificultad: 'principiante' },
+    { id: 'j3', nombre: 'Bot 2', tipo: 'bot', dificultad: 'principiante' },
+  ],
+  config: { bancoLimitado: false, seisYOchoJuntos: false },
+});
+
+quienesActuan(estado);                 // ['j1'] — quién debe jugar
+accionesLegales(estado, 'j1');         // jugadas válidas, para resaltar en pantalla
+estado = aplicar(estado, 'j1', { tipo: 'colocarInicial', vertice: 'v12', arista: 'a20' }).estado;
+```
+
+Acciones: `iniciarEspiral`, `colocarFicha`, `colocarAuto`, `colocarInicial`, `tirarDados`,
+`descartar`, `moverMapache`, `robar`, `construir` (`que`: camino, poblado, ciudad),
+`comprarDesarrollo`, `jugarDesarrollo` (perroGuardian, obraPublica, tesoro, embargo),
+`caminoGratis`, `comerciarBanco`, `proponerOferta`, `responderOferta`, `cerrarOferta`,
+`cancelarOferta`, `terminarTurno`, `pasar` (construcción especial de 5–6).
+
+## Fuentes
+
+Reglas consultadas en [JSettlers2](https://github.com/jdmonin/JSettlers2) (GPLv3) y modelo
+de tablero inspirado en [Catanatron](https://github.com/bcollazo/catanatron) (GPL-3.0).
+El código de este proyecto es propio.
