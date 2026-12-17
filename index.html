@@ -2,145 +2,97 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Isla · prueba del motor</title>
-<meta name="claude:search" content="Prueba del motor de un juego de mesa de colonizar una isla hexagonal, con estilo sonorense. Genera tableros de 3 a 6 jugadores con mar, muelles y fichas ilustradas, y muestra una partida completa entre bots con marcador y bitácora. Parecido a un juego de comercio y construcción con dados.">
-<style>
-  :root { --oro: #C9A227; --tinta: #EAF2FB; --suave: #B5D4F4; --fondo: #0B2F4D; --panel: #123E66; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--fondo); color: var(--tinta); font-family: Cambria, Georgia, serif; }
-  header { padding: 12px 16px 4px; text-align: center; }
-  h1 { margin: 0; font-size: 22px; font-weight: 600; }
-  header p { margin: 2px 0 0; color: var(--suave); font-size: 14px; }
-  .controles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 10px; }
-  button, select { font-family: inherit; font-size: 15px; border-radius: 8px; border: 1px solid #5C4210; padding: 8px 14px; cursor: pointer;
-    background: linear-gradient(135deg, #F7E08A, #C9A227 50%, #8A6A12); color: #3A2A12; font-weight: 700; }
-  select { background: #FBF3DF; }
-  button.sec { background: #FBF3DF; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; padding: 0 12px 16px; max-width: 1400px; margin: 0 auto; }
-  @media (orientation: portrait), (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  #tablero { display: flex; justify-content: center; }
-  #tablero svg { width: 100%; height: auto; max-height: calc(100vh - 140px); display: block; }
-  aside { background: var(--panel); border: 1px solid var(--oro); border-radius: 12px; padding: 12px; align-self: start; }
-  aside h2 { font-size: 16px; font-weight: 600; margin: 4px 0 8px; color: #F7E08A; }
-  .jug { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; padding: 6px 4px; border-bottom: 1px solid rgba(201,162,39,.25); font-size: 14px; }
-  .jug.turno { background: rgba(247,224,138,.12); border-radius: 6px; }
-  .punto { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #000; }
-  .pts { font-weight: 700; font-size: 16px; }
-  .detalle { color: var(--suave); font-size: 12px; }
-  #bitacora { font-size: 13px; line-height: 1.4; max-height: 40vh; overflow: auto; margin: 0; padding-left: 2.6em; }
-  #bitacora li { margin-bottom: 3px; }
-  .estado { color: var(--suave); font-size: 13px; margin: 6px 0 10px; }
-</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B2F4D">
+<title>Isla sonorense</title>
+<meta name="claude:search" content="Juego de mesa web, sin fines de lucro, de colonizar una isla hexagonal con estilo sonorense: un humano contra bots, de 3 a 6 jugadores, con dados 3D, comercio, mapache y cartas de desarrollo propias.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Cpolygon points=%2250,4 90,27 90,73 50,96 10,73 10,27%22 fill=%22%23C9A227%22/%3E%3Cpolygon points=%2250,16 80,33 80,67 50,84 20,67 20,33%22 fill=%22%232E8FCF%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="web/estilos.css">
 </head>
 <body>
-<header>
-  <h1>Isla sonorense · prueba del motor</h1>
-  <p>Fase 1: el tablero y las reglas funcionan. Aquí juegan solo bots Principiante.</p>
-</header>
-<div class="controles">
-  <select id="numJug" aria-label="Jugadores">
-    <option value="3">3 jugadores</option><option value="4" selected>4 jugadores</option>
-    <option value="5">5 jugadores</option><option value="6">6 jugadores</option>
-  </select>
-  <button id="nuevo">Nuevo tablero</button>
-  <button id="jugar" class="sec">Ver partida de bots</button>
-  <select id="velocidad" aria-label="Velocidad">
-    <option value="400">Lenta</option><option value="120" selected>Normal</option><option value="20">Rápida</option>
-  </select>
+
+<!-- Aviso de orientación: el juego es solo horizontal -->
+<div id="girar" role="alert">
+  <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="32" y="14" width="36" height="62" rx="6" fill="none" stroke="#F7E08A" stroke-width="5"/><path d="M20 84 Q50 100 80 84" fill="none" stroke="#C9A227" stroke-width="5" stroke-linecap="round"/><path d="M74 78 L80 84 L72 88" fill="none" stroke="#C9A227" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <p class="tactil">Gira tu teléfono</p>
+  <p class="raton">Agranda la ventana para jugar</p>
+  <small>El juego es solo en horizontal.</small>
 </div>
-<main>
-  <div id="tablero"></div>
-  <aside>
-    <h2>Jugadores</h2>
-    <div id="jugadores"></div>
-    <div class="estado" id="estado"></div>
-    <h2>Bitácora</h2>
-    <ol id="bitacora" reversed></ol>
-  </aside>
+
+<!-- Pantalla de inicio -->
+<main id="inicio">
+  <div class="inicio-caja">
+    <h1>Isla sonorense</h1>
+    <p class="lema">Coloniza la isla con madera, arcilla, lana, heno y mineral.</p>
+    <div class="inicio-grid">
+      <section>
+        <label class="campo">Tu nombre <input id="inicio-nombre" maxlength="14" autocomplete="off"></label>
+        <div class="campo">Tu color <div id="inicio-color" class="colores"></div></div>
+        <div class="campo">Jugadores <div id="inicio-num" class="segmentos"><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button><button type="button" data-n="5">5</button><button type="button" data-n="6">6</button></div></div>
+        <label class="campo">Puntos para ganar <input id="inicio-puntos" type="number" min="8" max="15" inputmode="numeric"></label>
+      </section>
+      <section>
+        <div class="campo">Bots <div id="inicio-bots"></div></div>
+        <label class="campo">Velocidad de los bots <select id="inicio-velocidad"><option value="lenta">Lenta</option><option value="normal">Normal</option><option value="rapida">Instantánea</option></select></label>
+      </section>
+      <section class="opciones">
+        <div class="campo">Reglas</div>
+        <label class="check"><input type="checkbox" id="inicio-nombrar"> Ponerle nombre a mis poblados</label>
+        <label class="check"><input type="checkbox" id="inicio-mapache"> Mapache amistoso</label>
+        <label class="check"><input type="checkbox" id="inicio-banco"> Banco limitado</label>
+        <label class="check"><input type="checkbox" id="inicio-68"> 6 y 8 pueden quedar juntos</label>
+        <div class="botones inicio-btns"><button id="continuar" class="sec grande" hidden>Continuar partida</button><button id="jugar" class="oro grande">Jugar</button></div>
+      </section>
+    </div>
+  </div>
 </main>
 
+<!-- Juego -->
+<div id="juego" hidden>
+  <aside id="jugadores" aria-label="Jugadores en orden de turno"></aside>
+
+  <section id="zona-tablero">
+    <svg id="tablero" xmlns="http://www.w3.org/2000/svg" style="font-family:Cambria,Georgia,serif" aria-label="Tablero"><g id="capa-fondo"></g><g id="capa-piezas"></g></svg>
+    <button id="btn-zoom" class="flotante" hidden aria-label="Ver todo el tablero">Ver todo</button>
+    <div id="avisos" aria-live="polite"></div>
+  </section>
+
+  <section id="mano" aria-label="Tu mano">
+    <div id="mano-recursos"></div>
+    <div id="mano-desarrollo"></div>
+    <div id="mano-piezas"></div>
+  </section>
+
+  <aside id="panel">
+    <div class="panel-cab"><div id="indicacion" aria-live="polite"></div><button id="btn-menu" class="icono-btn" aria-label="Menú">☰</button></div>
+    <div class="charola">
+      <div id="charola-dados"></div>
+      <div class="charola-btns">
+        <button id="btn-tirar" class="oro">Tirar<kbd>espacio</kbd></button>
+        <button id="btn-fin" class="sec">Terminar<span class="largo"> turno</span><kbd>Enter</kbd></button>
+      </div>
+    </div>
+    <div class="construir">
+      <button id="btn-camino" class="cons"><span class="cn">Camino</span><span class="cc" id="cc-camino"></span></button>
+      <button id="btn-poblado" class="cons"><span class="cn">Poblado</span><span class="cc" id="cc-poblado"></span></button>
+      <button id="btn-ciudad" class="cons"><span class="cn">Ciudad</span><span class="cc" id="cc-ciudad"></span></button>
+      <button id="btn-carta" class="cons"><span class="cn">Carta <small id="mazo"></small></span><span class="cc" id="cc-desarrollo"></span></button>
+    </div>
+    <div class="fila-btns"><button id="btn-comerciar" class="sec">Comerciar</button><button id="btn-costos" class="sec">Costos</button></div>
+    <div class="bit-cab"><span>Bitácora</span><button id="ver-todo" class="enlace">Ver todo</button></div>
+    <ol id="bitacora"></ol>
+  </aside>
+</div>
+
+<div id="sorteo" class="modal" hidden><div id="sorteo-caja" class="modal-caja"></div></div>
+<div id="modal" class="modal" hidden><div class="modal-marco"><button id="modal-cerrar" class="icono-btn" aria-label="Cerrar">✕</button><div id="modal-caja" class="modal-caja"></div></div></div>
+
+<script src="web/vendor/three.min.js"></script>
 <script type="module">
-import { crearPartida, aplicar, quienesActuan, puntos, jugadorPorId, jugadorEnTurno } from './motor/reglas.js';
-import { RECURSOS } from './motor/datos.js';
-import { elegirAccion } from './ia/principiante.js';
-import { dibujarTablero } from './web/tablero-svg.js';
-import { COLORES_JUGADOR } from './web/piezas.js';
-
-const $ = (id) => document.getElementById(id);
-const NOMBRE_COLOR = { azul: 'Azul', rojo: 'Rojo', naranja: 'Naranja', blanco: 'Blanco', verde: 'Verde', morado: 'Morado' };
-const TERRENO = { madera: 'al bosque', arcilla: 'al cerro', lana: 'al pasto', heno: 'al henar', mineral: 'a la montaña', desierto: 'al desierto' };
-const CARTA = { perroGuardian: 'el Perro guardián', obraPublica: 'Obra pública', tesoro: 'Tesoro', embargo: 'Embargo' };
-let e = null;
-let reloj = null;
-
-function nueva() {
-  parar();
-  const n = Number($('numJug').value);
-  const colores = Object.keys(COLORES_JUGADOR);
-  const jugadores = Array.from({ length: n }, (_, i) => ({ id: `j${i + 1}`, nombre: NOMBRE_COLOR[colores[i]], color: colores[i], tipo: 'bot', dificultad: 'principiante' }));
-  e = crearPartida({ jugadores, semilla: Math.floor(Math.random() * 1e9) });
-  pintar();
-}
-
-function texto(ev) {
-  const n = (id) => (id ? jugadorPorId(e, id).nombre : '');
-  const d = ev.datos;
-  switch (ev.tipo) {
-    case 'sorteo': return `Sorteo con dados: empieza ${n(d.primero)}`;
-    case 'colocacionInicial': return `${n(ev.jugador)} fundó ${d.nombre}`;
-    case 'dados': return `${n(ev.jugador)} tiró ${d.dados[0]} + ${d.dados[1]} = ${d.suma}`;
-    case 'construir': return d.tipo === 'camino' ? `${n(ev.jugador)} hizo un camino${d.gratis ? ' gratis' : ''}` : d.tipo === 'poblado' ? `${n(ev.jugador)} fundó ${d.nombre}` : `${d.nombre} ahora es ciudad`;
-    case 'compraDesarrollo': return `${n(ev.jugador)} compró una carta de desarrollo`;
-    case 'jugarDesarrollo': return `${n(ev.jugador)} jugó ${CARTA[d.carta]}`;
-    case 'embargo': return `Embargo de ${d.recurso}: se llevó ${d.total} cartas`;
-    case 'mapache': return `El mapache se metió ${TERRENO[e.terrenos[d.hex]]}`;
-    case 'robo': return `${n(ev.jugador)} le quitó una carta a ${n(d.victima)}`;
-    case 'descarte': return `${n(ev.jugador)} descartó ${d.cantidad} cartas`;
-    case 'comercioBanco': return `${n(ev.jugador)} cambió ${d.tasa * d.veces} de ${d.da} por ${d.veces} de ${d.recibe}`;
-    case 'granCamino': return d.a ? `${n(d.a)} ganó el Gran camino (${d.largo})` : 'Nadie tiene el Gran camino';
-    case 'jauria': return `${n(d.a)} ganó La jauría`;
-    case 'victoria': return `¡${n(ev.jugador)} ganó con ${d.puntos} puntos!`;
-    default: return null;
-  }
-}
-
-function pintar() {
-  $('tablero').innerHTML = dibujarTablero(e, { arte: 'arte' });
-  const enTurno = e.fase === 'colocacion' ? quienesActuan(e)[0] : jugadorEnTurno(e);
-  $('jugadores').innerHTML = e.orden.map((id) => {
-    const j = jugadorPorId(e, id);
-    const cartas = RECURSOS.reduce((s, r) => s + j.recursos[r], 0);
-    const extra = [e.granCamino?.jugador === id ? 'Gran camino' : '', e.jauria?.jugador === id ? 'La jauría' : ''].filter(Boolean).join(' · ');
-    return `<div class="jug ${id === enTurno ? 'turno' : ''}"><span class="punto" style="background:${COLORES_JUGADOR[j.color][0]}"></span>
-      <span>${j.nombre}<br><span class="detalle">${cartas} cartas · ${j.desarrollo.length} de desarrollo${extra ? ' · ' + extra : ''}</span></span>
-      <span class="pts">${puntos(e, id)}</span></div>`;
-  }).join('');
-  const fases = { colocacion: 'Colocación inicial', tirar: 'Por tirar dados', principal: 'Construyendo y comerciando', descartar: 'Descartando por el 7', mapache: 'Moviendo al mapache', robar: 'Robando', caminosGratis: 'Obra pública', construccionEspecial: 'Construcción especial', fin: 'Partida terminada' };
-  $('estado').textContent = `Turno ${e.turno} · ${fases[e.fase] || e.fase}`;
-  const lineas = e.bitacora.map(texto).filter(Boolean).slice(-40).reverse();
-  $('bitacora').innerHTML = lineas.map((t) => `<li>${t}</li>`).join('');
-}
-
-function paso() {
-  if (!e || e.fase === 'fin') return parar();
-  const quien = quienesActuan(e);
-  const id = quien.length > 1 ? quien[1] : quien[0];
-  const acc = elegirAccion(e, id);
-  e = aplicar(e, id, acc).estado;
-  pintar();
-}
-function parar() { clearInterval(reloj); reloj = null; $('jugar').textContent = 'Ver partida de bots'; }
-$('nuevo').onclick = nueva;
-$('numJug').onchange = nueva;
-$('jugar').onclick = () => {
-  if (reloj) return parar();
-  if (!e || e.fase === 'fin') nueva();
-  reloj = setInterval(paso, Number($('velocidad').value));
-  $('jugar').textContent = 'Pausar';
-};
-$('velocidad').onchange = () => { if (reloj) { parar(); $('jugar').click(); } };
-nueva();
+  import { costo } from './web/ui.js';
+  import { COSTOS } from './motor/datos.js';
+  for (const k of Object.keys(COSTOS)) document.getElementById(`cc-${k}`).innerHTML = costo(COSTOS[k]);
 </script>
+<script type="module" src="web/app.js"></script>
 </body>
 </html>

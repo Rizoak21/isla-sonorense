@@ -13,7 +13,9 @@ export class ErrorDeJugada extends Error {}
 const falla = (msg) => { throw new ErrorDeJugada(msg); };
 
 const vacio = () => Object.fromEntries(RECURSOS.map((r) => [r, 0]));
-const totalCartas = (rec) => RECURSOS.reduce((s, r) => s + rec[r], 0);
+// En una vista (vistaPara) las cartas ajenas llegan como { total } y el mazo como { quedan }.
+export const totalCartas = (rec) => (typeof rec.total === 'number' ? rec.total : RECURSOS.reduce((s, r) => s + rec[r], 0));
+export const quedanMazo = (e) => (Array.isArray(e.mazo) ? e.mazo.length : e.mazo.quedan);
 const alcanza = (rec, costo) => Object.entries(costo).every(([r, n]) => rec[r] >= n);
 
 // ---------------------------------------------------------------- crear partida
@@ -302,7 +304,7 @@ function colocarInicial(e, jug, { vertice, arista, nombre }) {
 
 // ---------------------------------------------------------------- utilidades de tablero
 
-function puedePoblado(e, jugId, v, inicial = false) {
+export function puedePoblado(e, jugId, v, inicial = false) {
   const V = e.tablero.vertices[v];
   if (!V || e.edificios[v]) return false;
   if (V.vecinos.some((x) => e.edificios[x])) return false;
@@ -310,7 +312,7 @@ function puedePoblado(e, jugId, v, inicial = false) {
   return V.aristas.some((a) => e.caminos[a] === jugId);
 }
 
-function puedeCamino(e, jugId, a) {
+export function puedeCamino(e, jugId, a) {
   const A = e.tablero.aristas[a];
   if (!A || e.caminos[a]) return false;
   return A.vertices.some((x) => {
@@ -372,7 +374,8 @@ export function puntos(e, jugId, { incluirOcultos = true } = {}) {
   for (const ed of Object.values(e.edificios)) if (ed.jugador === jugId) p += ed.tipo === 'ciudad' ? 2 : 1;
   if (e.granCamino?.jugador === jugId) p += 2;
   if (e.jauria?.jugador === jugId) p += 2;
-  if (incluirOcultos) p += jugadorPorId(e, jugId).desarrollo.filter((c) => c.tipo === 'monumento').length;
+  const des = jugadorPorId(e, jugId).desarrollo;
+  if (incluirOcultos && Array.isArray(des)) p += des.filter((c) => c.tipo === 'monumento').length; // en una vista, los ajenos no se ven
   return p;
 }
 
@@ -836,7 +839,7 @@ export function accionesLegales(e, jugadorId) {
     if (jug.piezas.ciudad > 0 && alcanza(jug.recursos, COSTOS.ciudad)) {
       for (const [v, ed] of Object.entries(e.edificios)) if (ed.jugador === jug.id && ed.tipo === 'poblado') out.push({ tipo: 'construir', que: 'ciudad', id: v });
     }
-    if (e.mazo.length && alcanza(jug.recursos, COSTOS.desarrollo)) out.push({ tipo: 'comprarDesarrollo' });
+    if (quedanMazo(e) && alcanza(jug.recursos, COSTOS.desarrollo)) out.push({ tipo: 'comprarDesarrollo' });
   };
 
   switch (e.fase) {

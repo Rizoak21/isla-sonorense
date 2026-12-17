@@ -7,13 +7,13 @@ textos propios.
 
 ## Estado
 
-**Fase 1 lista: motor de reglas y tablero.** Todavía no hay interfaz para jugar como
-humano; `index.html` arma tableros y deja ver una partida completa entre bots.
+**Fase 2 hecha: ya se juega 1 humano contra bots (Principiante o Medio), de 3 a 6 jugadores.**
+`index.html` es el juego; `prueba-motor.html` deja ver una partida completa entre bots.
 
 | Fase | Contenido | Estado |
 | --- | --- | --- |
 | 1 | Motor de reglas, tablero, pruebas | Lista |
-| 2 | Interfaz local: 1 humano contra bots | Siguiente |
+| 2 | Interfaz local: 1 humano contra bots | Hecha (falta probarla en celular) |
 | 3 | Bots Medio, Difícil y Diablo | Pendiente |
 | 4 | En línea (Cloudflare Durable Objects) | Pendiente |
 | 5 | Chat, bitácora, PWA, pulido | Pendiente |
@@ -21,15 +21,26 @@ humano; `index.html` arma tableros y deja ver una partida completa entre bots.
 ## Estructura
 
 ```text
-index.html            página de prueba: tableros y partida entre bots
+index.html            el juego: inicio, tablero, mano, dados, comercio, cartas y bitácora
+prueba-motor.html     página de prueba: tableros y partida entre bots
 motor/                reglas puras, sin interfaz ni red (las comparten navegador, servidor y bots)
   datos.js            cantidades de base y 5–6, costos, nombres de pueblos, opciones de sala
   azar.js             azar con semilla (el servidor decide los dados en línea)
   tablero.js          coordenadas, vértices, aristas, puertos, espiral, anti-grumos, 6 y 8
   reglas.js           crearPartida, aplicar(estado, jugador, acción), accionesLegales, puntos
   vista.js            lo que puede ver cada jugador (oculta cartas ajenas y el mazo)
-ia/principiante.js    bot que juega al azar entre las jugadas legales
-web/                  dibujo del tablero en SVG y piezas con los colores de jugador
+ia/                   bots: solo reciben su vista (vistaPara), nunca cartas ajenas
+  principiante.js     azar con pesos
+  medio.js            función de valor simple (pesos en valor.js)
+  bots.js             elige el bot según la dificultad
+  worker.js           Web Worker para que la pantalla no se congele mientras piensan
+web/                  interfaz
+  app.js              ciclo de juego, toques en el tablero, ventanas, comercio, guardado
+  tablero-svg.js      tablero en dos capas: fondo fijo y piezas/resaltados
+  dados.js            dados 3D (Three.js) o planos si no hay WebGL
+  ui.js, textos.js    iconos, cartas y textos de la bitácora
+  estilos.css         rejilla horizontal para celular y PC
+  vendor/             Three.js r128 (licencia MIT)
 arte/                 ilustraciones en WebP (terrenos y cartas)
 pruebas/              pruebas automáticas
 ```
@@ -51,7 +62,8 @@ Pruebas (Node 20 o más nuevo):
 npm test
 ```
 
-Simulan decenas de partidas completas de 3 a 6 jugadores y revisan en cada jugada que no
+Simulan decenas de partidas completas de 3 a 6 jugadores (también Medio contra Principiante,
+con los bots viendo solo su vista) y revisan en cada jugada que no
 se pierdan ni se creen cartas, que las piezas cuadren, la regla de distancia, el Gran
 camino, el armado a mano (espiral, máximo 3 iguales juntos, 6 y 8 separados), la vista
 oculta y el comercio entre jugadores.

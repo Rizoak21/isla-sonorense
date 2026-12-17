@@ -16,7 +16,9 @@ Si este archivo y el plan no coinciden, manda el plan.
 - Toda jugada pasa por `aplicar(estado, jugadorId, accion)`; nunca modificar el estado a mano.
 - El servidor es la autoridad en línea: dados, mazo y robos los decide él; a cada jugador
   se le manda solo `vistaPara(estado, id)`.
-- Antes de terminar un cambio al motor: `npm test` debe pasar completo.
+- Antes de terminar un cambio al motor o a los bots: `npm test` debe pasar completo.
+- Los bots solo reciben `vistaPara(estado, id)`; `accionesLegales` y `puntos` funcionan sobre esa vista
+  (cartas ajenas como `{ total }`, mazo como `{ quedan }`).
 - Fuentes de consulta: JSettlers2 (reglas) y Catanatron (IA), ambos GPL-3.0. El código es propio.
 
 ## Componentes
@@ -103,6 +105,8 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
 Principiante (azar con pesos) · Medio (función de valor simple) · Difícil (valor completo +
 tácticas) · Diablo (Alpha-Beta / MCTS con información oculta). Los bots solo eligen entre
 `accionesLegales`, nunca ven cartas ajenas, y rechazan tratos con quien está a 1–2 puntos de ganar.
+Hechos: Principiante y Medio (`ia/medio.js` + pesos en `ia/valor.js`); Medio le gana a Principiante
+24 de 24 en la prueba. En el navegador piensan en un Web Worker (`ia/worker.js`).
 
 ## Arte decidido
 
@@ -122,7 +126,7 @@ tácticas) · Diablo (Alpha-Beta / MCTS con información oculta). Los bots solo 
 - **Cartas de desarrollo:** marco azul; especiales (La jauría, Gran camino): marco guinda.
 - **Carta de costos:** fondo crema con marco dorado; cada fila es una suma de recursos = pieza
   (piezas en dorado), con aire entre los signos. Está en `diseño/Carta de costos.png`.
-- **Dados:** 3D (Three.js), plástico, esquinas redondeadas. Dado 1 amarillo con puntos rojos,
+- **Dados:** 3D (Three.js r128, copiado en `web/vendor/`, sin CDN), plástico, esquinas redondeadas. Dado 1 amarillo con puntos rojos,
   dado 2 rojo con puntos amarillos. Resultado en la cara de arriba. Ruedan en una **charola
   fija** del panel lateral; al caer brillan las fichas que producen; con 7 el mapache brinca.
   Si no hay WebGL, dados planos del mismo estilo.
@@ -139,6 +143,13 @@ tácticas) · Diablo (Alpha-Beta / MCTS con información oculta). Los bots solo 
   con lados planos arriba y abajo, más ancho que alto; así llena mejor la pantalla horizontal.
   Solo giran las posiciones (`dibujarTablero(estado, { horizontal: true })`, por defecto).
 - Textos y números siempre derechos.
+- **Pantalla de juego (Fase 2):** columna de jugadores a la izquierda (en orden de turno), tablero al
+  centro con zoom (pellizco o rueda) y arrastre, tu mano abajo (5 recursos, cartas de desarrollo,
+  piezas que te quedan) y panel a la derecha: indicación, charola de dados con Tirar/Terminar,
+  construir (con su costo), Comerciar, Costos y bitácora de los últimos 3 turnos. Los lugares
+  donde se puede jugar se resaltan y nunca quedan más chicos que un dedo; tocar cerca basta.
+- `index.html` es el juego; `prueba-motor.html` es la página vieja de bots contra bots.
+- La partida se guarda sola en el aparato (localStorage) después de cada jugada: "Continuar partida".
 - **Revisión de encuadres:** todo diseño se mide antes de darse por bueno; ningún elemento puede
   salirse de su recuadro ni quedar pegado a otro.
 
@@ -162,7 +173,10 @@ SQLite después de cada jugada.
 ## Fases
 
 1. Motor y tablero — **lista** (`npm test` pasa; publicada en GitHub Pages)
-2. Interfaz local: 1 humano contra bots — **siguiente**
+2. Interfaz local: 1 humano contra bots — **hecha; falta el criterio: jugar una partida de 6 completa
+   en tu celular**. Probada con partidas completas de 6 tocando la pantalla en 640×360 y 780×360, y
+   encuadres medidos sin problemas de 640×360 a 1920×1080. Pendiente para después: armado del
+   tablero a mano (hoy siempre Sistema), contraofertas, y que los bots propongan tratos.
 3. Bots Medio, Difícil y Diablo
 4. En línea (salas, reconexión, reloj de comercio y contraofertas)
 5. Chat, bitácora, PWA, pulido

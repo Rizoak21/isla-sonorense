@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Isla · prueba del motor</title>
+<link rel="icon" href="data:,">
+<meta name="claude:search" content="Prueba del motor de un juego de mesa de colonizar una isla hexagonal, con estilo sonorense. Genera tableros de 3 a 6 jugadores con mar, muelles y fichas ilustradas, y muestra una partida completa entre bots con marcador y bitácora. Parecido a un juego de comercio y construcción con dados.">
+<style>
+  :root { --oro: #C9A227; --tinta: #EAF2FB; --suave: #B5D4F4; --fondo: #0B2F4D; --panel: #123E66; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--tinta); font-family: Cambria, Georgia, serif; }
+  header { padding: 12px 16px 4px; text-align: center; }
+  h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header p { margin: 2px 0 0; color: var(--suave); font-size: 14px; }
+  .controles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 10px; }
+  button, select { font-family: inherit; font-size: 15px; border-radius: 8px; border: 1px solid #5C4210; padding: 8px 14px; cursor: pointer;
+    background: linear-gradient(135deg, #F7E08A, #C9A227 50%, #8A6A12); color: #3A2A12; font-weight: 700; }
+  select { background: #FBF3DF; }
+  button.sec { background: #FBF3DF; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; padding: 0 12px 16px; max-width: 1400px; margin: 0 auto; }
+  @media (orientation: portrait), (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  #tablero { display: flex; justify-content: center; }
+  #tablero svg { width: 100%; height: auto; max-height: calc(100vh - 140px); display: block; }
+  aside { background: var(--panel); border: 1px solid var(--oro); border-radius: 12px; padding: 12px; align-self: start; }
+  aside h2 { font-size: 16px; font-weight: 600; margin: 4px 0 8px; color: #F7E08A; }
+  .jug { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; padding: 6px 4px; border-bottom: 1px solid rgba(201,162,39,.25); font-size: 14px; }
+  .jug.turno { background: rgba(247,224,138,.12); border-radius: 6px; }
+  .punto { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #000; }
+  .pts { font-weight: 700; font-size: 16px; }
+  .detalle { color: var(--suave); font-size: 12px; }
+  #bitacora { font-size: 13px; line-height: 1.4; max-height: 40vh; overflow: auto; margin: 0; padding-left: 2.6em; }
+  #bitacora li { margin-bottom: 3px; }
+  .estado { color: var(--suave); font-size: 13px; margin: 6px 0 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Isla sonorense · prueba del motor</h1>
+  <p>Fase 1: el tablero y las reglas funcionan. Aquí juegan solo bots Principiante.</p>
+</header>
+<div class="controles">
+  <select id="numJug" aria-label="Jugadores">
+    <option value="3">3 jugadores</option><option value="4" selected>4 jugadores</option>
+    <option value="5">5 jugadores</option><option value="6">6 jugadores</option>
+  </select>
+  <button id="nuevo">Nuevo tablero</button>
+  <button id="jugar" class="sec">Ver partida de bots</button>
+  <select id="velocidad" aria-label="Velocidad">
+    <option value="400">Lenta</option><option value="120" selected>Normal</option><option value="20">Rápida</option>
+  </select>
+</div>
+<main>
+  <div id="tablero"></div>
+  <aside>
+    <h2>Jugadores</h2>
+    <div id="jugadores"></div>
+    <div class="estado" id="estado"></div>
+    <h2>Bitácora</h2>
+    <ol id="bitacora" reversed></ol>
+  </aside>
+</main>
+
+<script type="module">
+import { crearPartida, aplicar, quienesActuan, puntos, jugadorPorId, jugadorEnTurno } from './motor/reglas.js';
+import { RECURSOS } from './motor/datos.js';
+import { elegirAccion } from './ia/principiante.js';
+import { dibujarTablero } from './web/tablero-svg.js';
+import { COLORES_JUGADOR } from './web/piezas.js';
+
+const $ = (id) => document.getElementById(id);
+const NOMBRE_COLOR = { azul: 'Azul', rojo: 'Rojo', naranja: 'Naranja', blanco: 'Blanco', verde: 'Verde', morado: 'Morado' };
+const TERRENO = { madera: 'al bosque', arcilla: 'al cerro', lana: 'al pasto', heno: 'al henar', mineral: 'a la montaña', desierto: 'al desierto' };
+const CARTA = { perroGuardian: 'el Perro guardián', obraPublica: 'Obra pública', tesoro: 'Tesoro', embargo: 'Embargo' };
+let e = null;
+let reloj = null;
+
+function nueva() {
+  parar();
+  const n = Number($('numJug').value);
+  const colores = Object.keys(COLORES_JUGADOR);
+  const jugadores = Array.from({ length: n }, (_, i) => ({ id: `j${i + 1}`, nombre: NOMBRE_COLOR[colores[i]], color: colores[i], tipo: 'bot', dificultad: 'principiante' }));
+  e = crearPartida({ jugadores, semilla: Math.floor(Math.random() * 1e9) });
+  pintar();
+}
+
+function texto(ev) {
+  const n = (id) => (id ? jugadorPorId(e, id).nombre : '');
+  const d = ev.datos;
+  switch (ev.tipo) {
+    case 'sorteo': return `Sorteo con dados: empieza ${n(d.primero)}`;
+    case 'colocacionInicial': return `${n(ev.jugador)} fundó ${d.nombre}`;
+    case 'dados': return `${n(ev.jugador)} tiró ${d.dados[0]} + ${d.dados[1]} = ${d.suma}`;
+    case 'construir': return d.tipo === 'camino' ? `${n(ev.jugador)} hizo un camino${d.gratis ? ' gratis' : ''}` : d.tipo === 'poblado' ? `${n(ev.jugador)} fundó ${d.nombre}` : `${d.nombre} ahora es ciudad`;
+    case 'compraDesarrollo': return `${n(ev.jugador)} compró una carta de desarrollo`;
+    case 'jugarDesarrollo': return `${n(ev.jugador)} jugó ${CARTA[d.carta]}`;
+    case 'embargo': return `Embargo de ${d.recurso}: se llevó ${d.total} cartas`;
+    case 'mapache': return `El mapache se metió ${TERRENO[e.terrenos[d.hex]]}`;
+    case 'robo': return `${n(ev.jugador)} le quitó una carta a ${n(d.victima)}`;
+    case 'descarte': return `${n(ev.jugador)} descartó ${d.cantidad} cartas`;
+    case 'comercioBanco': return `${n(ev.jugador)} cambió ${d.tasa * d.veces} de ${d.da} por ${d.veces} de ${d.recibe}`;
+    case 'granCamino': return d.a ? `${n(d.a)} ganó el Gran camino (${d.largo})` : 'Nadie tiene el Gran camino';
+    case 'jauria': return `${n(d.a)} ganó La jauría`;
+    case 'victoria': return `¡${n(ev.jugador)} ganó con ${d.puntos} puntos!`;
+    default: return null;
+  }
+}
+
+function pintar() {
+  $('tablero').innerHTML = dibujarTablero(e, { arte: 'arte' });
+  const enTurno = e.fase === 'colocacion' ? quienesActuan(e)[0] : jugadorEnTurno(e);
+  $('jugadores').innerHTML = e.orden.map((id) => {
+    const j = jugadorPorId(e, id);
+    const cartas = RECURSOS.reduce((s, r) => s + j.recursos[r], 0);
+    const extra = [e.granCamino?.jugador === id ? 'Gran camino' : '', e.jauria?.jugador === id ? 'La jauría' : ''].filter(Boolean).join(' · ');
+    return `<div class="jug ${id === enTurno ? 'turno' : ''}"><span class="punto" style="background:${COLORES_JUGADOR[j.color][0]}"></span>
+      <span>${j.nombre}<br><span class="detalle">${cartas} cartas · ${j.desarrollo.length} de desarrollo${extra ? ' · ' + extra : ''}</span></span>
+      <span class="pts">${puntos(e, id)}</span></div>`;
+  }).join('');
+  const fases = { colocacion: 'Colocación inicial', tirar: 'Por tirar dados', principal: 'Construyendo y comerciando', descartar: 'Descartando por el 7', mapache: 'Moviendo al mapache', robar: 'Robando', caminosGratis: 'Obra pública', construccionEspecial: 'Construcción especial', fin: 'Partida terminada' };
+  $('estado').textContent = `Turno ${e.turno} · ${fases[e.fase] || e.fase}`;
+  const lineas = e.bitacora.map(texto).filter(Boolean).slice(-40).reverse();
+  $('bitacora').innerHTML = lineas.map((t) => `<li>${t}</li>`).join('');
+}
+
+function paso() {
+  if (!e || e.fase === 'fin') return parar();
+  const quien = quienesActuan(e);
+  const id = quien.length > 1 ? quien[1] : quien[0];
+  const acc = elegirAccion(e, id);
+  e = aplicar(e, id, acc).estado;
+  pintar();
+}
+function parar() { clearInterval(reloj); reloj = null; $('jugar').textContent = 'Ver partida de bots'; }
+$('nuevo').onclick = nueva;
+$('numJug').onchange = nueva;
+$('jugar').onclick = () => {
+  if (reloj) return parar();
+  if (!e || e.fase === 'fin') nueva();
+  reloj = setInterval(paso, Number($('velocidad').value));
+  $('jugar').textContent = 'Pausar';
+};
+$('velocidad').onchange = () => { if (reloj) { parar(); $('jugar').click(); } };
+nueva();
+</script>
+</body>
+</html>

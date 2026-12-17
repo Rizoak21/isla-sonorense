@@ -1,0 +1,55 @@
+// Textos de la interfaz: nombres, cartas y líneas de la bitácora.
+import { RECURSOS } from '../motor/datos.js';
+
+export const NOMBRE_RECURSO = { madera: 'Madera', arcilla: 'Arcilla', lana: 'Lana', heno: 'Heno', mineral: 'Mineral' };
+export const NOMBRE_COLOR = { azul: 'Azul', rojo: 'Rojo', naranja: 'Naranja', blanco: 'Blanco', verde: 'Verde', morado: 'Morado' };
+const TERRENO = { madera: 'al bosque', arcilla: 'al cerro', lana: 'al pasto', heno: 'al henar', mineral: 'a la montaña', desierto: 'al desierto' };
+
+export const CARTAS = {
+  perroGuardian: { titulo: 'Perro guardián', arte: 'perro-guardian', tag: 'Desarrollo', texto: 'Corre al mapache a otra ficha y quédate con 1 carta al azar de un jugador que viva ahí. Cuenta para La jauría.' },
+  obraPublica: { titulo: 'Obra pública', arte: 'obra-publica', tag: 'Desarrollo', texto: 'Construye 2 caminos sin pagar recursos.' },
+  tesoro: { titulo: 'Tesoro', arte: 'tesoro', tag: 'Desarrollo', texto: 'Toma del banco 2 cartas de recurso, las que tú elijas.' },
+  embargo: { titulo: 'Embargo', arte: 'embargo', tag: 'Desarrollo', texto: 'Nombra un recurso: todos los jugadores te entregan todas sus cartas de ese tipo.' },
+  monumento: { titulo: 'Monumento', arte: 'monumento', tag: 'Desarrollo · 1 punto', texto: 'Vale 1 punto. Guárdala en secreto: cuenta sola cuando te dé la victoria.' },
+  jauria: { titulo: 'La jauría', arte: 'la-jauria', tag: 'Especial · 2 puntos', texto: 'Para el primero que juegue 3 perros guardianes. Si otro juega más, se la queda.', especial: true },
+  granCamino: { titulo: 'Gran camino', arte: 'gran-camino', tag: 'Especial · 2 puntos', texto: 'Para el primero con 5 caminos seguidos. Si otro hace uno más largo, se la queda.', especial: true },
+};
+
+export const FRASES = { trato: 'Trato hecho', niLoco: 'Ni loco', gracias: 'Gracias', noTengo: 'No tengo' };
+
+export const listaCartas = (c) => RECURSOS.filter((r) => c[r]).map((r) => `${c[r]} ${NOMBRE_RECURSO[r].toLowerCase()}`).join(', ');
+
+/** Línea de bitácora para un evento (ya filtrado con la vista del jugador). null = no se muestra. */
+export function textoEvento(e, ev, yo) {
+  const n = (id) => (id === yo ? 'Tú' : id ? e.jugadores.find((j) => j.id === id)?.nombre : '');
+  const d = ev.datos || {};
+  switch (ev.tipo) {
+    case 'sorteo': return `Sorteo con dados: empieza ${n(d.primero)}`;
+    case 'colocacionInicial': return `${n(ev.jugador)} fundó ${d.nombre}${d.recibe && Object.values(d.recibe).some(Boolean) ? ` y recibió ${listaCartas(d.recibe)}` : ''}`;
+    case 'dados': return `${n(ev.jugador)} tiró ${d.dados[0]} + ${d.dados[1]} = ${d.suma}`;
+    case 'produccion': {
+      const partes = Object.entries(d.recibido || {}).map(([id, c]) => `${n(id)}: ${listaCartas(c)}`);
+      return partes.length ? `Reparto · ${partes.join(' · ')}` : 'Nadie recibe nada';
+    }
+    case 'construir': return d.tipo === 'camino' ? `${n(ev.jugador)} hizo un camino${d.gratis ? ' gratis' : ''}` : d.tipo === 'poblado' ? `${n(ev.jugador)} fundó ${d.nombre}` : `${d.nombre} ahora es ciudad`;
+    case 'compraDesarrollo': return d.tipo ? `${n(ev.jugador)} compró ${CARTAS[d.tipo].titulo}` : `${n(ev.jugador)} compró una carta de desarrollo`;
+    case 'jugarDesarrollo': {
+      const extra = d.carta === 'tesoro' && d.recursos ? `: ${d.recursos.map((r) => NOMBRE_RECURSO[r].toLowerCase()).join(' y ')}` : '';
+      return `${n(ev.jugador)} jugó ${CARTAS[d.carta].titulo}${extra}`;
+    }
+    case 'embargo': return `Embargo de ${NOMBRE_RECURSO[d.recurso].toLowerCase()}: se llevó ${d.total} cartas`;
+    case 'mapache': return `El mapache se metió ${TERRENO[e.terrenos[d.hex]]}`;
+    case 'robo': return d.recurso ? `${n(ev.jugador)} le quitó 1 ${NOMBRE_RECURSO[d.recurso].toLowerCase()} a ${n(d.victima)}` : `${n(ev.jugador)} le quitó una carta a ${n(d.victima)}`;
+    case 'descarte': return `${n(ev.jugador)} descartó ${d.cantidad} cartas`;
+    case 'comercioBanco': return `${n(ev.jugador)} cambió ${d.tasa * d.veces} ${NOMBRE_RECURSO[d.da].toLowerCase()} por ${d.veces} ${NOMBRE_RECURSO[d.recibe].toLowerCase()} (${d.tasa}:1)`;
+    case 'oferta': return `${n(ev.jugador)} ofrece ${listaCartas(d.da)} por ${listaCartas(d.pide)}`;
+    case 'respuestaOferta': return `${n(ev.jugador)}: ${d.acepta ? FRASES.trato : FRASES.niLoco}`;
+    case 'trato': return `${n(ev.jugador)} cerró trato con ${n(d.con)}`;
+    case 'ofertaCancelada': return `${n(ev.jugador)} retiró su oferta`;
+    case 'granCamino': return d.a ? `${n(d.a)} ganó el Gran camino (${d.largo})` : 'Nadie tiene el Gran camino';
+    case 'jauria': return `${n(d.a)} ganó La jauría`;
+    case 'bancoSinCartas': return `El banco no alcanza: nadie recibe ${NOMBRE_RECURSO[d.recurso].toLowerCase()}`;
+    case 'victoria': return `¡${n(ev.jugador)} ganó con ${d.puntos} puntos!`;
+    default: return null;
+  }
+}

@@ -6,7 +6,7 @@ import { poblado, ciudad, camino, MAPACHE } from './piezas.js';
 
 const S = 100; // radio de ficha en unidades SVG
 const NOMBRES = { madera: 'Madera', arcilla: 'Arcilla', lana: 'Lana', heno: 'Heno', mineral: 'Mineral', desierto: 'Desierto' };
-const ENFOQUE = { madera: [0.3, 0.3, 2.2], arcilla: [0.47, 0.52, 2.6], lana: [0.15, 0.47, 3.6], heno: [0.5, 0.46, 2.8], mineral: [0.37, 0.33, 2.4] };
+export const ENFOQUE = { madera: [0.3, 0.3, 2.2], arcilla: [0.47, 0.52, 2.6], lana: [0.15, 0.47, 3.6], heno: [0.5, 0.46, 2.8], mineral: [0.37, 0.33, 2.4] };
 const formaHex = (angulos) => angulos.map((a) => `${(S * Math.cos((a * Math.PI) / 180)).toFixed(1)},${(S * Math.sin((a * Math.PI) / 180)).toFixed(1)}`).join(' ');
 const HEX_PUNTA = formaHex([-90, -30, 30, 90, 150, 210]); // tablero vertical
 const HEX_PLANO = formaHex([0, 60, 120, 180, 240, 300]);    // tablero acostado (horizontal)
@@ -53,17 +53,32 @@ function muelle(p, T, arte, i, P) {
     + `<g transform="translate(${px.toFixed(1)},${py.toFixed(1)})"><circle r="24" fill="#FBF3DF" stroke="url(#oro)" stroke-width="3.5"/>${ficha}</g>`;
 }
 
-/**
- * Devuelve el SVG completo del tablero.
- * opciones.arte: ruta a la carpeta de arte. opciones.resaltar: { vertices:[], aristas:[], hexes:[] } para jugadas posibles.
- * opciones.horizontal (por defecto true): la isla acostada, más ancha que alta. Solo giran las posiciones;
- * ilustraciones, números y nombres siempre quedan derechos.
- */
-export function dibujarTablero(e, { arte = 'arte', resaltar = {}, horizontal = true } = {}) {
+const proyectar = (horizontal) => (horizontal ? (o) => ({ x: -o.y * S, y: o.x * S }) : (o) => ({ x: o.x * S, y: o.y * S }));
+const DEFS = `<defs>${ORO}<radialGradient id="mar" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="900"><stop offset=".55" stop-color="#2E8FCF"/><stop offset=".8" stop-color="#1E6BA8"/><stop offset="1" stop-color="#12477A"/></radialGradient></defs>`;
+
+/** Posiciones en unidades SVG de fichas, vértices y aristas (para tocar el tablero). */
+export function posiciones(e, { horizontal = true } = {}) {
   const T = e.tablero;
-  const P = horizontal ? (o) => ({ x: -o.y * S, y: o.x * S }) : (o) => ({ x: o.x * S, y: o.y * S });
+  const P = proyectar(horizontal);
+  const hexes = {}, vertices = {}, aristas = {};
+  for (const [id, h] of Object.entries(T.hexes)) hexes[id] = P(h);
+  for (const [id, v] of Object.entries(T.vertices)) vertices[id] = P(v);
+  for (const [id, a] of Object.entries(T.aristas)) {
+    const [p, q] = a.vertices.map((x) => vertices[x]);
+    aristas[id] = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+  }
+  return { hexes, vertices, aristas };
+}
+
+/**
+ * Capa fija del tablero: mar, olas, espuma, fichas con número, muelles y marco.
+ * No cambia durante la partida (después del armado), así que se dibuja una sola vez.
+ * Devuelve { viewBox, svg } con el contenido interno (sin la etiqueta <svg>).
+ */
+export function dibujarFondo(e, { arte = 'arte', horizontal = true } = {}) {
+  const T = e.tablero;
+  const P = proyectar(horizontal);
   const HEX = horizontal ? HEX_PLANO : HEX_PUNTA;
-  const colorDe = Object.fromEntries(e.jugadores.map((j) => [j.id, j.color]));
   const out = [];
 
   // mar: gran hexágono con lados planos arriba y abajo
@@ -84,12 +99,14 @@ export function dibujarTablero(e, { arte = 'arte', resaltar = {}, horizontal = t
   let semilla = 12345;
   const azar = () => ((semilla = (semilla * 1103515245 + 12345) % 2147483648) / 2147483648);
   const centros = Object.values(T.hexes).map((h) => { const p = P(h); return [p.x, p.y]; });
+  const muelles = Object.values(T.puertos).map((p) => { const q = P(p); return [q.x, q.y]; });
   const xs = grande.map((p) => p[0]), ys = grande.map((p) => p[1]);
   for (let k = 0, n = 0; k < 4000 && n < 70; k++) {
     const x = Math.min(...xs) + azar() * (Math.max(...xs) - Math.min(...xs));
     const y = Math.min(...ys) + azar() * (Math.max(...ys) - Math.min(...ys));
     const dentro = normales.every((t, i) => x * Math.cos(t) + y * Math.sin(t) <= sup[i] - 25);
     if (!dentro || centros.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < S * 1.25)) continue;
+    if (muelles.some(([mx, my]) => Math.hypot(x - mx, y - my) < 75)) continue; // que no queden olas pegadas a los muelles
     const s = (0.8 + azar() * 0.45).toFixed(2);
     out.push(`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${s})"><path d="M-22 4 Q-14 -6 -6 2 Q0 -8 8 0 Q14 -5 22 3" fill="none" stroke="#0E4A78" stroke-width="5" stroke-linecap="round" opacity=".35"/><path d="M-22 2 Q-14 -8 -6 0 Q0 -10 8 -2 Q14 -7 22 1" fill="none" stroke="#CFE8F7" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></g>`);
     n++;
@@ -113,30 +130,63 @@ export function dibujarTablero(e, { arte = 'arte', resaltar = {}, horizontal = t
       continue;
     }
     const n = e.numeros[id];
-    const bloq = e.mapache === id;
-    const res = resaltar.hexes?.includes(id) ? `<polygon points="${HEX}" fill="#FFF7C2" opacity=".35"/>` : '';
-    out.push(`<g transform="translate(${x},${y})" data-hex="${id}"><clipPath id="c${id}"><polygon points="${HEX}"/></clipPath>`
-      + `<image href="${arte}/terrenos/${t}.webp" x="-100" y="-100" width="200" height="200" preserveAspectRatio="xMidYMid slice" clip-path="url(#c${id})"/>${res}`
+    out.push(`<g transform="translate(${x},${y})" data-hex="${id}" class="ficha"><clipPath id="c${id}"><polygon points="${HEX}"/></clipPath>`
+      + `<image href="${arte}/terrenos/${t}.webp" x="-100" y="-100" width="200" height="200" preserveAspectRatio="xMidYMid slice" clip-path="url(#c${id})"/>`
+      + `<polygon class="brillo" points="${HEX}" fill="#FFF3B0" opacity="0"/>`
       + `<polygon points="${HEX}" fill="none" stroke="url(#oro)" stroke-width="6" stroke-linejoin="round"/>`
-      + (n ? fichaNumero(n, bloq) : '')
+      + (n ? fichaNumero(n, false) : '')
       + `<rect x="-40" y="50" width="80" height="20" rx="5" fill="url(#oro)" stroke="#5C4210" stroke-width="0.8"/><text y="64" text-anchor="middle" font-size="12.5" font-weight="700" fill="#3A2A12">${NOMBRES[t]}</text>`
-      + (bloq ? `<g transform="translate(0,-56) scale(0.44)" style="filter:drop-shadow(0 0 2px rgba(255,255,255,.95))">${MAPACHE}</g>` : '')
       + '</g>');
   }
 
   // muelles
   Object.values(T.puertos).forEach((p, i) => out.push(muelle(p, T, arte, i, P)));
 
+  // marco dorado
+  out.push(`<polygon points="${puntosMar}" fill="none" stroke="url(#oro)" stroke-width="16" stroke-linejoin="round"/><polygon points="${puntosMar}" fill="none" stroke="#5C4210" stroke-width="2"/>`);
+
+  const vb = [Math.min(...xs) - 14, Math.min(...ys) - 14, Math.max(...xs) - Math.min(...xs) + 28, Math.max(...ys) - Math.min(...ys) + 28].map((n) => Number(n.toFixed(0)));
+  return { viewBox: vb, svg: DEFS + out.join('') };
+}
+
+/**
+ * Capa que cambia con cada jugada: caminos, edificios, mapache y resaltados.
+ * resaltar: { vertices:[], aristas:[], hexes:[] } jugadas posibles; elegido: vértice ya escogido.
+ */
+export function dibujarPiezas(e, { resaltar = {}, horizontal = true, elegido = null, escala = 1 } = {}) {
+  // escala = unidades SVG por pixel de pantalla: los resaltados nunca quedan más chicos que un dedo
+  const rV = Math.max(13, 7 * escala), gA = Math.max(10, 5 * escala), gH = Math.max(7, 3 * escala);
+  const T = e.tablero;
+  const P = proyectar(horizontal);
+  const HEX = horizontal ? HEX_PLANO : HEX_PUNTA;
+  const colorDe = Object.fromEntries(e.jugadores.map((j) => [j.id, j.color]));
+  const out = [];
+
+  // fichas que se pueden elegir (mapache)
+  for (const id of resaltar.hexes || []) {
+    const p = P(T.hexes[id]);
+    out.push(`<polygon transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) scale(.9)" points="${HEX}" fill="#FFF7C2" fill-opacity=".32" stroke="#FFF7C2" stroke-width="${gH.toFixed(1)}" stroke-dasharray="${(gH * 2.4).toFixed(1)} ${(gH * 1.4).toFixed(1)}" class="toque-hex"/>`);
+  }
+  // mapache: señal de prohibido sobre el número y el mapache arriba
+  if (e.mapache && e.terrenos[e.mapache]) {
+    const p = P(T.hexes[e.mapache]);
+    const n = e.numeros[e.mapache];
+    const x = p.x.toFixed(1), y = p.y.toFixed(1);
+    if (n) out.push(`<g transform="translate(${x},${y})">${fichaNumero(n, true)}</g>`);
+    out.push(`<g transform="translate(${x},${y})"><g class="mapache" transform="translate(0,-56) scale(0.44)" style="filter:drop-shadow(0 0 2px rgba(255,255,255,.95))">${MAPACHE}</g></g>`);
+  }
   // caminos
   for (const [aid, jug] of Object.entries(e.caminos)) {
     const [p, q] = T.aristas[aid].vertices.map((id) => P(T.vertices[id]));
     const ang = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
     out.push(`<g transform="translate(${((p.x + q.x) / 2).toFixed(1)},${((p.y + q.y) / 2).toFixed(1)}) rotate(${ang.toFixed(1)}) scale(1.15)">${camino(colorDe[jug])}</g>`);
   }
-  // jugadas posibles: aristas y vértices resaltados
+  // jugadas posibles: aristas
   for (const aid of resaltar.aristas || []) {
     const [p, q] = T.aristas[aid].vertices.map((id) => P(T.vertices[id]));
-    out.push(`<line data-arista="${aid}" x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${q.x.toFixed(1)}" y2="${q.y.toFixed(1)}" stroke="#FFF7C2" stroke-width="12" stroke-linecap="round" opacity=".8" class="toque"/>`);
+    const k = 0.18; // acortadas para que no tapen los vértices
+    const x1 = p.x + (q.x - p.x) * k, y1 = p.y + (q.y - p.y) * k, x2 = q.x - (q.x - p.x) * k, y2 = q.y - (q.y - p.y) * k;
+    out.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#3A2A12" stroke-width="${(gA * 1.5).toFixed(1)}" stroke-linecap="round" opacity=".55"/><line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#FFF7C2" stroke-width="${gA.toFixed(1)}" stroke-linecap="round" class="toque"/>`);
   }
   // edificios
   for (const [vid, ed] of Object.entries(e.edificios)) {
@@ -144,14 +194,26 @@ export function dibujarTablero(e, { arte = 'arte', resaltar = {}, horizontal = t
     const pieza = ed.tipo === 'ciudad' ? ciudad(colorDe[ed.jugador]) : poblado(colorDe[ed.jugador]);
     out.push(`<g transform="translate(${v.x.toFixed(1)},${v.y.toFixed(1)}) scale(${ed.tipo === 'ciudad' ? 0.9 : 1})" style="filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))"><title>${ed.nombre}</title>${pieza}</g>`);
   }
+  // jugadas posibles: vértices (y mejoras a ciudad, encima del poblado)
   for (const vid of resaltar.vertices || []) {
     const v = P(T.vertices[vid]);
-    out.push(`<circle data-vertice="${vid}" cx="${v.x.toFixed(1)}" cy="${v.y.toFixed(1)}" r="13" fill="#FFF7C2" stroke="#8A6A12" stroke-width="2" opacity=".9" class="toque"/>`);
+    const r = e.edificios[vid] ? Math.max(22, rV * 1.5) : rV;
+    out.push(`<circle cx="${v.x.toFixed(1)}" cy="${v.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${e.edificios[vid] ? 'none' : '#FFF7C2'}" stroke="${e.edificios[vid] ? '#FFF7C2' : '#8A6A12'}" stroke-width="${(e.edificios[vid] ? r * 0.25 : r * 0.2).toFixed(1)}" class="toque"/>`);
   }
+  if (elegido) {
+    const v = P(T.vertices[elegido]);
+    out.push(`<circle cx="${v.x.toFixed(1)}" cy="${v.y.toFixed(1)}" r="${(rV * 1.2).toFixed(1)}" fill="#F7E08A" stroke="#3A2A12" stroke-width="${(rV * 0.22).toFixed(1)}"/>`);
+  }
+  return out.join('');
+}
 
-  // marco dorado
-  out.push(`<polygon points="${puntosMar}" fill="none" stroke="url(#oro)" stroke-width="16" stroke-linejoin="round"/><polygon points="${puntosMar}" fill="none" stroke="#5C4210" stroke-width="2"/>`);
-
-  const vb = [Math.min(...xs) - 14, Math.min(...ys) - 14, Math.max(...xs) - Math.min(...xs) + 28, Math.max(...ys) - Math.min(...ys) + 28].map((n) => n.toFixed(0)).join(' ');
-  return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" style="font-family:Cambria,Georgia,serif"><defs>${ORO}<radialGradient id="mar" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="900"><stop offset=".55" stop-color="#2E8FCF"/><stop offset=".8" stop-color="#1E6BA8"/><stop offset="1" stop-color="#12477A"/></radialGradient></defs>${out.join('')}</svg>`;
+/**
+ * Devuelve el SVG completo del tablero (fondo + piezas).
+ * opciones.arte: ruta a la carpeta de arte. opciones.resaltar: { vertices:[], aristas:[], hexes:[] } para jugadas posibles.
+ * opciones.horizontal (por defecto true): la isla acostada, más ancha que alta. Solo giran las posiciones;
+ * ilustraciones, números y nombres siempre quedan derechos.
+ */
+export function dibujarTablero(e, { arte = 'arte', resaltar = {}, horizontal = true } = {}) {
+  const f = dibujarFondo(e, { arte, horizontal });
+  return `<svg viewBox="${f.viewBox.join(' ')}" xmlns="http://www.w3.org/2000/svg" style="font-family:Cambria,Georgia,serif">${f.svg}${dibujarPiezas(e, { resaltar, horizontal })}</svg>`;
 }

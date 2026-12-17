@@ -1,0 +1,935 @@
+// Interfaz local: 1 humano contra bots. Todo corre en el navegador; los bots piensan en un Web Worker.
+// Toda jugada pasa por aplicar(); la pantalla se dibuja con la vista del humano (vistaPara).
+
+import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId, puntos, tasaBanco, ErrorDeJugada } from '../motor/reglas.js';
+import { vistaPara } from '../motor/vista.js';
+import { RECURSOS, COSTOS, COLORES, CONFIG_DEFECTO } from '../motor/datos.js';
+import { dibujarFondo, dibujarPiezas, posiciones } from './tablero-svg.js';
+import { COLORES_JUGADOR } from './piezas.js';
+import { crearDados } from './dados.js';
+import { textoEvento, NOMBRE_RECURSO, NOMBRE_COLOR, CARTAS, FRASES, listaCartas } from './textos.js';
+import { icono, costo, cartaRecurso, cartaGrande, cartaMini, pieza, selectorCantidades, eleccionRecurso } from './ui.js';
+import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const GUARDADO = 'isla-sonorense:partida';
+const PREFS = 'isla-sonorense:preferencias';
+const VELOCIDAD = { lenta: { paso: 1300, dados: 1300, respuesta: [2000, 3500] }, normal: { paso: 650, dados: 1100, respuesta: [1000, 3000] }, rapida: { paso: 120, dados: 600, respuesta: [300, 800] } };
+const RELOJ_OFERTA = 45; // segundos por oferta
+const MAX_JUGADAS_BOT_POR_TURNO = 80;
+const vacio = () => Object.fromEntries(RECURSOS.map((r) => [r, 0]));
+
+const app = {
+  e: null, yo: 'j1', prefs: null,
+  modo: null,              // { tipo: 'camino'|'poblado'|'ciudad' } mientras el humano elige dónde construir
+  elegido: null,           // vértice elegido en la colocación inicial
+  ocupado: false,          // animación de dados en curso
+  programado: null,        // temporizador del siguiente bot
+  jugadasBot: { turno: -1, n: 0 },
+  pos: null, base: null, vb: null,
+  oferta: null,            // { vence, reloj, respuestas programadas }
+  verTodo: false,
+  dados: null,
+};
+
+// ---------------------------------------------------------------- bots en Web Worker (con respaldo en el hilo principal)
+
+let worker = null, pedidos = 0;
+const esperando = new Map();
+try {
+  worker = new Worker(new URL('../ia/worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = ({ data }) => { const r = esperando.get(data.pedido); if (r) { esperando.delete(data.pedido); r(data); } };
+  worker.onerror = () => { worker = null; };
+} catch { worker = null; }
+
+function pedirJugada(jugador) {
+  const vista = vistaPara(app.e, jugador);
+  const dificultad = jugadorPorId(app.e, jugador).dificultad;
+  if (!worker) {
+    try { return Promise.resolve({ accion: elegirJugada(vista, jugador, dificultad) }); } catch (err) { return Promise.resolve({ error: String(err) }); }
+  }
+  const pedido = ++pedidos;
+  return new Promise((listo) => {
+    esperando.set(pedido, listo);
+    worker.postMessage({ pedido, vista, jugador, dificultad });
+    setTimeout(() => { // si el worker no contesta, piensa aquí
+      if (esperando.has(pedido)) { esperando.delete(pedido); worker = null; listo({ accion: elegirJugada(vista, jugador, dificultad) }); }
+    }, 4000);
+  });
+}
+
+// ---------------------------------------------------------------- inicio
+
+function cargarPrefs() {
+  try { return { ...prefsDefecto(), ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch { return prefsDefecto(); }
+}
+function prefsDefecto() {
+  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true };
+}
+
+function pintarInicio() {
+  const p = app.prefs;
+  const n = p.jugadores;
+  const libres = COLORES.filter((c) => c !== p.color);
+  $('#inicio-bots').innerHTML = Array.from({ length: n - 1 }, (_, i) => `
+    <label class="bot-fila"><span class="punto" style="background:${COLORES_JUGADOR[libres[i]][0]}"></span><span class="bot-nombre">Bot ${NOMBRE_COLOR[libres[i]]}</span>
+      <select data-bot="${i}">${Object.entries(DIFICULTADES).map(([k, v]) => `<option value="${k}" ${p.dificultades[i] === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`).join('');
+  $('#inicio-color').innerHTML = COLORES.map((c) => `<button type="button" class="color ${c === p.color ? 'sel' : ''}" data-color="${c}" style="background:${COLORES_JUGADOR[c][0]}" aria-label="${NOMBRE_COLOR[c]}"></button>`).join('');
+  $$('#inicio-num button').forEach((b) => b.classList.toggle('sel', Number(b.dataset.n) === n));
+  $('#inicio-nombre').value = p.nombre;
+  $('#inicio-puntos').value = p.puntos;
+  $('#inicio-velocidad').value = p.velocidad;
+  $('#inicio-mapache').checked = p.mapacheAmistoso;
+  $('#inicio-banco').checked = p.bancoLimitado;
+  $('#inicio-68').checked = p.seisYOcho;
+  $('#inicio-nombrar').checked = p.nombrar;
+  const g = leerGuardado();
+  $('#continuar').hidden = !g;
+}
+
+function leerPrefsDelFormulario() {
+  const p = app.prefs;
+  p.nombre = $('#inicio-nombre').value.trim().slice(0, 14) || 'Tú';
+  p.puntos = Math.max(8, Math.min(15, Number($('#inicio-puntos').value) || 10));
+  p.velocidad = $('#inicio-velocidad').value;
+  p.mapacheAmistoso = $('#inicio-mapache').checked;
+  p.bancoLimitado = $('#inicio-banco').checked;
+  p.seisYOcho = $('#inicio-68').checked;
+  p.nombrar = $('#inicio-nombrar').checked;
+  $$('#inicio-bots select').forEach((s) => (p.dificultades[Number(s.dataset.bot)] = s.value));
+  localStorage.setItem(PREFS, JSON.stringify(p));
+}
+
+function enlazarInicio() {
+  $('#inicio-num').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; leerPrefsDelFormulario(); app.prefs.jugadores = Number(b.dataset.n); pintarInicio(); });
+  $('#inicio-color').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; leerPrefsDelFormulario(); app.prefs.color = b.dataset.color; pintarInicio(); });
+  $('#jugar').addEventListener('click', () => { leerPrefsDelFormulario(); pantallaCompleta(); nuevaPartida(); });
+  $('#continuar').addEventListener('click', () => { const g = leerGuardado(); if (!g) return; pantallaCompleta(); app.e = g.e; app.yo = g.yo; app.prefs.velocidad = g.velocidad || app.prefs.velocidad; empezarJuego(false); });
+}
+
+function pantallaCompleta() {
+  // Android: pantalla completa y horizontal fijo. En iPhone no se puede: queda el aviso de girar.
+  const el = document.documentElement;
+  if (!matchMedia('(pointer: coarse)').matches || !el.requestFullscreen) return;
+  el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+}
+
+function nuevaPartida() {
+  const p = app.prefs;
+  const libres = COLORES.filter((c) => c !== p.color);
+  const jugadores = [{ id: 'j1', nombre: p.nombre, color: p.color, tipo: 'humano' }];
+  for (let i = 0; i < p.jugadores - 1; i++) jugadores.push({ id: `j${i + 2}`, nombre: `Bot ${NOMBRE_COLOR[libres[i]]}`, color: libres[i], tipo: 'bot', dificultad: p.dificultades[i] || 'medio' });
+  app.e = crearPartida({
+    jugadores,
+    semilla: Math.floor(Math.random() * 2 ** 31),
+    config: { puntosParaGanar: p.puntos, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOchoJuntos: p.seisYOcho },
+  });
+  app.yo = 'j1';
+  empezarJuego(true);
+}
+
+function empezarJuego(mostrarSorteo) {
+  $('#inicio').hidden = true;
+  $('#juego').hidden = false;
+  app.modo = null; app.elegido = null; app.ocupado = false; app.verTodo = false;
+  cancelarProgramado();
+  const f = dibujarFondo(app.e, { arte: 'arte' });
+  app.base = f.viewBox.slice();
+  app.vb = f.viewBox.slice();
+  app.pos = posiciones(app.e);
+  $('#capa-fondo').innerHTML = f.svg;
+  aplicarViewBox();
+  if (!app.dados) app.dados = crearDados($('#charola-dados'));
+  app.dados.mostrar(app.e.dados || [3, 4]);
+  pintar();
+  if (mostrarSorteo) sorteo(); else avanzar();
+}
+
+// ---------------------------------------------------------------- guardado
+
+function guardar() {
+  try { localStorage.setItem(GUARDADO, JSON.stringify({ e: app.e, yo: app.yo, velocidad: app.prefs.velocidad })); } catch { /* sin espacio: se sigue jugando */ }
+}
+function leerGuardado() {
+  try { const g = JSON.parse(localStorage.getItem(GUARDADO) || 'null'); return g?.e && g.e.fase !== 'fin' ? g : null; } catch { return null; }
+}
+
+// ---------------------------------------------------------------- ciclo de juego
+
+const vista = () => vistaPara(app.e, app.yo);
+const legales = () => accionesLegales(app.e, app.yo);
+const esBot = (id) => jugadorPorId(app.e, id)?.tipo === 'bot';
+const nombre = (id) => (id === app.yo ? 'Tú' : jugadorPorId(app.e, id).nombre);
+const vel = () => VELOCIDAD[app.prefs.velocidad] || VELOCIDAD.normal;
+
+function cancelarProgramado() { clearTimeout(app.programado); app.programado = null; }
+
+/** Decide quién actúa ahora y, si es un bot, lo pone a pensar. */
+function avanzar() {
+  cancelarProgramado();
+  guardar();
+  pintar();
+  const e = app.e;
+  if (e.fase === 'fin') return victoria();
+  if (app.ocupado || $('#sorteo:not([hidden])')) return;
+  if (e.fase === 'principal' && e.comercio) return; // la oferta la llevan sus propios relojes
+  const quien = quienesActuan(e);
+  const bots = quien.filter(esBot);
+  if (!bots.length) return; // le toca al humano
+  const id = bots[0];
+  const version = e.version;
+  app.programado = setTimeout(async () => {
+    const r = await pedirJugada(id);
+    if (app.e.version !== version) return; // el estado cambió mientras pensaba
+    jugarBot(id, r.accion);
+  }, e.fase === 'descartar' ? 250 : vel().paso);
+}
+
+function jugarBot(id, accion) {
+  const e = app.e;
+  if (app.jugadasBot.turno !== e.turno) app.jugadasBot = { turno: e.turno, n: 0 };
+  // seguro: un bot que da vueltas en su turno termina
+  if (++app.jugadasBot.n > MAX_JUGADAS_BOT_POR_TURNO && id === jugadorEnTurno(e) && e.fase === 'principal') accion = { tipo: 'terminarTurno' };
+  if (!accion) {
+    const l = accionesLegales(e, id);
+    accion = l.find((a) => ['terminarTurno', 'pasar', 'tirarDados'].includes(a.tipo)) || l[0];
+  }
+  if (!accion) return;
+  ejecutar(id, accion);
+}
+
+/** Aplica una jugada de cualquiera y anima lo que pasó. */
+async function ejecutar(id, accion) {
+  let r;
+  try {
+    r = aplicar(app.e, id, accion);
+  } catch (err) {
+    if (err instanceof ErrorDeJugada) {
+      if (id === app.yo) aviso(err.message, 'error');
+      else { // un bot eligió mal: que juegue cualquier cosa legal para no trabar la partida
+        const l = accionesLegales(app.e, id);
+        const otra = l.find((a) => ['terminarTurno', 'pasar'].includes(a.tipo)) || l[0];
+        if (otra && JSON.stringify(otra) !== JSON.stringify(accion)) return ejecutar(id, otra);
+      }
+      return avanzar();
+    }
+    throw err;
+  }
+  app.e = r.estado;
+  const yo = app.yo;
+  const vistos = vistaPara(app.e, yo).bitacora.slice(-r.eventos.length);
+  for (const ev of vistos) {
+    if (ev.tipo === 'dados') {
+      app.ocupado = true;
+      pintar();
+      await app.dados.tirar(ev.datos.dados, vel().dados);
+      app.ocupado = false;
+      if (ev.datos.suma === 7) brincaMapache();
+      else brillarNumero(ev.datos.suma);
+    }
+    if (ev.tipo === 'produccion') for (const [jid, c] of Object.entries(ev.datos.recibido || {})) ganancia(jid, c);
+    if (ev.tipo === 'colocacionInicial' && ev.datos.recibe) ganancia(ev.jugador, ev.datos.recibe);
+    if (ev.tipo === 'robo') {
+      if (ev.datos.victima === yo) aviso(`${nombre(ev.jugador)} te quitó 1 ${NOMBRE_RECURSO[ev.datos.recurso].toLowerCase()}`);
+      else if (ev.jugador === yo) aviso(`Le quitaste 1 ${NOMBRE_RECURSO[ev.datos.recurso].toLowerCase()} a ${nombre(ev.datos.victima)}`);
+    }
+    if (ev.tipo === 'respuestaOferta' && esBot(ev.jugador)) frase(ev.jugador, ev.datos.acepta ? FRASES.trato : FRASES.niLoco);
+    if (ev.tipo === 'trato' && esBot(ev.datos.con)) frase(ev.datos.con, FRASES.gracias);
+    if (ev.tipo === 'embargo' && ev.jugador !== yo) aviso(`${nombre(ev.jugador)} jugó Embargo de ${NOMBRE_RECURSO[ev.datos.recurso].toLowerCase()}`);
+    if (ev.tipo === 'granCamino' && ev.datos.a) aviso(`${nombre(ev.datos.a)} ${ev.datos.a === yo ? 'ganaste' : 'ganó'} el Gran camino`);
+    if (ev.tipo === 'jauria') aviso(`${nombre(ev.datos.a)} ${ev.datos.a === yo ? 'ganaste' : 'ganó'} La jauría`);
+  }
+  // el modo de construir sigue mientras se pueda; se limpia si ya no aplica
+  if (app.modo && !resaltado().total) app.modo = null;
+  if (app.e.fase !== 'colocacion' || accion.tipo === 'colocarInicial') app.elegido = null;
+  if (app.e.fase === 'principal' && app.e.comercio && app.e.comercio.de === yo && !app.oferta) iniciarRelojOferta();
+  if (!app.e.comercio) detenerRelojOferta();
+  avanzar();
+}
+
+const jugar = (accion) => { if (!app.ocupado) ejecutar(app.yo, accion); };
+
+// ---------------------------------------------------------------- qué puede tocar el humano
+
+/** Lugares del tablero que el humano puede tocar ahora. */
+function resaltado() {
+  const e = app.e;
+  const out = { vertices: [], aristas: [], hexes: [], total: 0 };
+  if (app.ocupado || e.fase === 'fin') return out;
+  const l = legales();
+  if (e.fase === 'colocacion' && l.length) {
+    if (app.elegido && !l.some((a) => a.vertice === app.elegido)) app.elegido = null;
+    if (!app.elegido) out.vertices = [...new Set(l.map((a) => a.vertice))];
+    else out.aristas = l.filter((a) => a.vertice === app.elegido).map((a) => a.arista);
+  } else if (e.fase === 'mapache' && l.length) out.hexes = l.map((a) => a.hex);
+  else if (e.fase === 'caminosGratis' && l.length) out.aristas = l.map((a) => a.id);
+  else if (app.modo) {
+    const c = l.filter((a) => a.tipo === 'construir' && a.que === app.modo.tipo);
+    if (app.modo.tipo === 'camino') out.aristas = c.map((a) => a.id);
+    else out.vertices = c.map((a) => a.id);
+  }
+  out.total = out.vertices.length + out.aristas.length + out.hexes.length;
+  return out;
+}
+
+function tocarTablero(x, y) {
+  const r = resaltado();
+  if (!r.total) return;
+  const cerca = (lista, mapa, max) => {
+    let mejor = null, d = max;
+    for (const id of lista) { const p = mapa[id]; const dd = Math.hypot(p.x - x, p.y - y); if (dd < d) { d = dd; mejor = id; } }
+    return mejor;
+  };
+  // distancia máxima: generosa para dedos en el celular
+  const max = Math.max(38, 22 * unidadesPorPx());
+  const e = app.e;
+  if (r.hexes.length) {
+    const h = cerca(r.hexes, app.pos.hexes, 95);
+    if (h) jugar({ tipo: 'moverMapache', hex: h });
+    return;
+  }
+  if (r.vertices.length) {
+    const v = cerca(r.vertices, app.pos.vertices, max);
+    if (!v) return;
+    if (e.fase === 'colocacion') { app.elegido = v; pintar(); return; }
+    if (app.modo?.tipo === 'poblado') return pedirNombre((n) => jugar({ tipo: 'construir', que: 'poblado', id: v, nombre: n }));
+    if (app.modo?.tipo === 'ciudad') return jugar({ tipo: 'construir', que: 'ciudad', id: v });
+  }
+  if (r.aristas.length) {
+    const a = cerca(r.aristas, app.pos.aristas, max);
+    if (!a) {
+      // en la colocación, tocar otro vértice cambia la elección
+      if (e.fase === 'colocacion') {
+        const v = cerca([...new Set(legales().map((x) => x.vertice))], app.pos.vertices, max);
+        if (v) { app.elegido = v; pintar(); }
+      }
+      return;
+    }
+    if (e.fase === 'colocacion') {
+      const v = app.elegido;
+      return pedirNombre((n) => jugar({ tipo: 'colocarInicial', vertice: v, arista: a, nombre: n }), () => { app.elegido = null; pintar(); });
+    }
+    if (e.fase === 'caminosGratis') return jugar({ tipo: 'caminoGratis', id: a });
+    if (app.modo?.tipo === 'camino') return jugar({ tipo: 'construir', que: 'camino', id: a });
+  }
+}
+
+// ---------------------------------------------------------------- dibujo
+
+function indicacion() {
+  const e = app.e, yo = app.yo;
+  if (e.fase === 'fin') return `¡${nombre(e.ganador)} ${e.ganador === yo ? 'ganaste' : 'ganó'}!`;
+  if (app.ocupado) return 'Rodando los dados…';
+  const quien = quienesActuan(e);
+  const mio = quien.includes(yo);
+  const enTurno = jugadorEnTurno(e) === yo;
+  switch (e.fase) {
+    case 'colocacion':
+      if (!mio) return `${nombre(quien[0])} está colocando…`;
+      return app.elegido ? 'Ahora toca dónde va tu camino' : `Toca dónde va tu ${e.colocacion.paso >= e.orden.length ? 'segundo' : 'primer'} poblado`;
+    case 'tirar': return enTurno ? 'Te toca: tira los dados' : `Turno de ${nombre(jugadorEnTurno(e))}`;
+    case 'descartar': return e.descartes[yo] != null ? `Salió 7: descarta ${e.descartes[yo]} cartas` : 'Salió 7: los demás descartan…';
+    case 'mapache': return enTurno ? 'Toca la ficha a donde corres al mapache' : `${nombre(jugadorEnTurno(e))} mueve al mapache…`;
+    case 'robar': return enTurno ? 'Elige a quién robarle' : `${nombre(jugadorEnTurno(e))} está robando…`;
+    case 'caminosGratis': return `Obra pública: toca dónde va el camino (${e.caminosGratis} más)`;
+    case 'construccionEspecial': return quien[0] === yo ? 'Construcción especial: construye o pasa' : `Construcción especial de ${nombre(quien[0])}`;
+    case 'principal':
+      if (!enTurno) return e.comercio ? `${nombre(e.comercio.de)} ofrece un trato` : `Turno de ${nombre(jugadorEnTurno(e))}`;
+      if (app.modo) return { camino: 'Toca dónde va tu camino', poblado: 'Toca dónde fundas tu poblado', ciudad: 'Toca el poblado que mejoras' }[app.modo.tipo];
+      return 'Construye, comercia o termina tu turno';
+    default: return '';
+  }
+}
+
+function pintar() {
+  if (!app.e) return;
+  const e = app.e, yo = app.yo, v = vista();
+  const r = resaltado();
+  $('#capa-piezas').innerHTML = dibujarPiezas(v, { resaltar: r, elegido: app.elegido, escala: unidadesPorPx() });
+  $('#tablero').classList.toggle('con-toque', r.total > 0);
+  pintarJugadores(v);
+  pintarMano(v);
+  pintarPanel(v);
+  pintarBitacora(v);
+  if (e.fase === 'descartar' && e.descartes[yo] != null && !app.ocupado) abrirDescarte();
+  else if (e.fase === 'robar' && jugadorEnTurno(e) === yo && !app.ocupado) elegirVictima();
+  if (app.oferta) pintarOferta();
+}
+
+function pintarJugadores(v) {
+  const e = app.e, yo = app.yo;
+  const enTurno = e.fase === 'colocacion' ? quienesActuan(e)[0] : e.fase === 'construccionEspecial' ? e.especial.pendientes[0] : jugadorEnTurno(e);
+  const html = e.orden.map((id) => {
+    const j = v.jugadores.find((x) => x.id === id);
+    const mio = id === yo;
+    const cartas = mio ? RECURSOS.reduce((s, r) => s + j.recursos[r], 0) : j.recursos.total;
+    const des = mio ? j.desarrollo.length : j.desarrollo.total;
+    const pts = puntos(v, id, { incluirOcultos: mio });
+    const ocultos = mio ? j.desarrollo.filter((c) => c.tipo === 'monumento').length : 0;
+    const premios = [e.granCamino?.jugador === id ? `<span class="premio" title="Gran camino (${e.granCamino.largo})">GC</span>` : '', e.jauria?.jugador === id ? '<span class="premio" title="La jauría">LJ</span>' : ''].join('');
+    const descarta = e.fase === 'descartar' && e.descartes[id] != null ? 'descarta' : '';
+    return `<div class="jug ${id === enTurno ? 'turno' : ''} ${mio ? 'yo' : ''} ${descarta}" title="${descarta ? 'Tiene que descartar' : ''}" data-jug="${id}" style="--color:${COLORES_JUGADOR[j.color][0]};--borde:${COLORES_JUGADOR[j.color][2]}">
+      <div class="jug-cab">${pieza('poblado', j.color)}<span class="jug-nombre">${mio ? `${j.nombre}` : j.nombre}</span><span class="jug-pts" title="Puntos${ocultos ? ' (incluye monumentos ocultos)' : ''}">${pts}</span></div>
+      <div class="jug-det"><span title="Cartas de recurso">${cartas} <i class="ic-carta"></i></span><span title="Cartas de desarrollo">${des} <i class="ic-des"></i></span>${j.perrosJugados ? `<span title="Perros guardianes jugados">${j.perrosJugados} <i class="ic-perro"></i></span>` : ''}${premios}</div>
+      ${j.tipo === 'bot' ? `<div class="jug-nivel">${DIFICULTADES[j.dificultad] || ''}</div>` : ''}
+      <div class="globo" hidden></div><div class="ganancia" hidden></div>
+    </div>`;
+  }).join('');
+  const cont = $('#jugadores');
+  // conservar globos y ganancias que se están mostrando
+  const vivos = {};
+  $$('.jug', cont).forEach((el) => { vivos[el.dataset.jug] = { g: el.querySelector('.globo'), m: el.querySelector('.ganancia') }; });
+  cont.innerHTML = html;
+  for (const [id, x] of Object.entries(vivos)) {
+    const el = $(`.jug[data-jug="${id}"]`, cont);
+    if (!el) continue;
+    if (!x.g.hidden) el.querySelector('.globo').replaceWith(x.g);
+    if (!x.m.hidden) el.querySelector('.ganancia').replaceWith(x.m);
+  }
+}
+
+function pintarMano(v) {
+  const j = v.jugadores.find((x) => x.id === app.yo);
+  $('#mano-recursos').innerHTML = RECURSOS.map((r) => cartaRecurso(r, j.recursos[r])).join('');
+  const grupos = {};
+  for (const c of j.desarrollo) {
+    const g = (grupos[c.tipo] ||= { n: 0, nueva: 0 });
+    g.n++;
+    if (c.compradaEnTurno >= app.e.turno) g.nueva++;
+  }
+  const orden = ['perroGuardian', 'obraPublica', 'tesoro', 'embargo', 'monumento'];
+  const especiales = [app.e.jauria?.jugador === app.yo ? 'jauria' : null, app.e.granCamino?.jugador === app.yo ? 'granCamino' : null].filter(Boolean);
+  const des = orden.filter((t) => grupos[t]).map((t) => cartaMini(t, grupos[t].n, { nueva: grupos[t].nueva === grupos[t].n })).join('') + especiales.map((t) => cartaMini(t, 1)).join('');
+  const cont = $('#mano-desarrollo');
+  cont.innerHTML = des || '<span class="sin-cartas">Sin cartas de desarrollo</span>';
+  ajustarCartasMini();
+  $('#mano-piezas').innerHTML = `<span title="Caminos que te quedan">${pieza('camino', j.color)}<b>${j.piezas.camino}</b></span><span title="Poblados que te quedan">${pieza('poblado', j.color)}<b>${j.piezas.poblado}</b></span><span title="Ciudades que te quedan">${pieza('ciudad', j.color)}<b>${j.piezas.ciudad}</b></span>`;
+}
+
+/** Que las cartas de desarrollo quepan a lo ancho sin encimarse: si no caben, se hacen más chicas. */
+function ajustarCartasMini() {
+  const cont = $('#mano-desarrollo');
+  const cartas = $$('.carta-mini', cont);
+  if (!cartas.length) return;
+  const cs = getComputedStyle(cont);
+  const ancho = cont.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const alto = cont.clientHeight;
+  const porCarta = (ancho - 4 * (cartas.length - 1)) / cartas.length;
+  const h = Math.max(20, Math.min(alto, Math.floor((porCarta * 7.4) / 5)));
+  for (const c of cartas) c.style.height = `${h}px`;
+}
+
+function pintarPanel(v) {
+  const e = app.e, yo = app.yo;
+  $('#indicacion').textContent = indicacion();
+  const l = app.ocupado ? [] : legales();
+  const puede = (t, f = () => true) => l.some((a) => a.tipo === t && f(a));
+  const btnTirar = $('#btn-tirar'), btnFin = $('#btn-fin');
+  btnTirar.disabled = !puede('tirarDados');
+  btnTirar.hidden = e.fase === 'construccionEspecial' && quienesActuan(e)[0] === yo;
+  const especial = e.fase === 'construccionEspecial' && quienesActuan(e)[0] === yo;
+  const html = especial ? 'Pasar<kbd>Enter</kbd>' : 'Terminar<span class="largo"> turno</span><kbd>Enter</kbd>';
+  if (btnFin.innerHTML !== html) btnFin.innerHTML = html;
+  btnFin.disabled = !(puede('terminarTurno') || puede('pasar')) || !!e.comercio;
+  for (const que of ['camino', 'poblado', 'ciudad']) {
+    const b = $(`#btn-${que}`);
+    b.disabled = !puede('construir', (a) => a.que === que);
+    b.classList.toggle('activo', app.modo?.tipo === que);
+  }
+  $('#btn-carta').disabled = !puede('comprarDesarrollo');
+  const enTurnoPrincipal = e.fase === 'principal' && jugadorEnTurno(e) === yo;
+  $('#btn-comerciar').disabled = !enTurnoPrincipal;
+  $('#mazo').textContent = `Quedan ${v.mazo.quedan}`;
+}
+
+function pintarBitacora(v) {
+  const e = app.e;
+  const desde = app.verTodo ? 0 : Math.max(0, e.turno - 2); // los últimos 3 turnos
+  const grupos = new Map();
+  for (const ev of v.bitacora) {
+    if (ev.turno < desde) continue;
+    const t = textoEvento(v, ev, app.yo);
+    if (!t) continue;
+    if (!grupos.has(ev.turno)) grupos.set(ev.turno, []);
+    grupos.get(ev.turno).push({ t, ev });
+  }
+  const html = [...grupos.entries()].reverse().map(([turno, lineas]) => {
+    const quien = turno === 0 ? 'Inicio' : `Turno ${turno}`;
+    return `<li class="turno-bit"><div class="t">${quien}</div><ul>${lineas.reverse().map(({ t, ev }) => `<li class="ev-${ev.tipo}">${t}</li>`).join('')}</ul></li>`;
+  }).join('');
+  $('#bitacora').innerHTML = html;
+  $('#ver-todo').textContent = app.verTodo ? 'Últimos 3 turnos' : 'Ver todo';
+}
+
+// ---------------------------------------------------------------- efectos
+
+function brillarNumero(suma) {
+  const e = app.e;
+  for (const h of e.tablero.ordenHexes) {
+    if (e.numeros[h] !== suma) continue;
+    const g = $(`#capa-fondo [data-hex="${h}"]`);
+    if (!g) continue;
+    g.classList.remove('brilla'); void g.getBoundingClientRect(); g.classList.add('brilla');
+    setTimeout(() => g.classList.remove('brilla'), 1600);
+  }
+}
+function brincaMapache() {
+  pintar();
+  const m = $('#capa-piezas .mapache');
+  if (m) { m.classList.add('brinca'); setTimeout(() => m.classList.remove('brinca'), 1400); }
+}
+function ganancia(jid, cartas) {
+  const el = $(`.jug[data-jug="${jid}"] .ganancia`);
+  if (!el) return;
+  const items = RECURSOS.filter((r) => cartas[r]).map((r) => `<span>+${cartas[r]}${icono(r, 'chico')}</span>`).join('');
+  if (!items) return;
+  el.innerHTML = items;
+  el.hidden = false;
+  el.classList.remove('sale'); void el.offsetWidth; el.classList.add('sale');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.hidden = true; }, 2200);
+}
+function frase(jid, texto) {
+  const el = $(`.jug[data-jug="${jid}"] .globo`);
+  if (!el) return;
+  el.textContent = texto;
+  el.hidden = false;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.hidden = true; }, 2200);
+}
+function aviso(texto, tipo = '') {
+  const el = document.createElement('div');
+  el.className = `aviso ${tipo}`;
+  el.textContent = texto;
+  $('#avisos').appendChild(el);
+  while ($('#avisos').children.length > 3) $('#avisos').firstChild.remove();
+  setTimeout(() => el.classList.add('fuera'), 2600);
+  setTimeout(() => el.remove(), 3100);
+}
+
+// ---------------------------------------------------------------- ventanas (modales)
+
+function abrirModal(html, { cerrable = true, clase = '' } = {}) {
+  const m = $('#modal');
+  m.className = `modal ${clase}`;
+  $('#modal-caja').innerHTML = html;
+  m.hidden = false;
+  m.dataset.cerrable = cerrable ? '1' : '';
+  const x = $('#modal-cerrar');
+  x.hidden = !cerrable;
+  return $('#modal-caja');
+}
+function cerrarModal() { $('#modal').hidden = true; $('#modal-caja').innerHTML = ''; $('#modal').dataset.tipo = ''; }
+const modalAbierto = (tipo) => !$('#modal').hidden && $('#modal').dataset.tipo === tipo;
+
+function sorteo() {
+  const e = app.e;
+  const filas = e.tiradasSorteo.map((ronda, i) => `<div class="ronda"><div class="ronda-t">${i ? 'Desempate' : 'Tiradas'}</div>${ronda.map((t) => `<div class="tirada"><span class="punto" style="background:${COLORES_JUGADOR[jugadorPorId(e, t.jugador).color][0]}"></span><span class="tn">${nombre(t.jugador)}</span><span class="tv">${t.dados[0]} + ${t.dados[1]} = <b>${t.suma}</b></span></div>`).join('')}</div>`).join('');
+  const s = $('#sorteo');
+  $('#sorteo-caja').innerHTML = `<h2>¿Quién empieza?</h2><div class="rondas">${filas}</div><p class="empieza">Empieza <b>${nombre(e.orden[0])}</b> y el turno sigue en sentido horario.</p><button class="oro grande" id="sorteo-ok">¡A jugar!</button>`;
+  s.hidden = false;
+  $('#sorteo-ok').onclick = () => { s.hidden = true; avanzar(); };
+}
+
+function victoria() {
+  if (modalAbierto('victoria')) return;
+  const e = app.e;
+  const filas = e.orden.map((id) => ({ id, p: puntos(e, id), mon: jugadorPorId(e, id).desarrollo.filter((c) => c.tipo === 'monumento').length }))
+    .sort((a, b) => b.p - a.p)
+    .map((x) => `<div class="tirada ${x.id === e.ganador ? 'gana' : ''}"><span class="punto" style="background:${COLORES_JUGADOR[jugadorPorId(e, x.id).color][0]}"></span><span class="tn">${nombre(x.id)}</span><span class="tv"><b>${x.p}</b> puntos${x.mon ? ` · ${x.mon} monumento${x.mon > 1 ? 's' : ''}` : ''}</span></div>`).join('');
+  abrirModal(`<h2>${e.ganador === app.yo ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</h2><div class="rondas">${filas}</div><div class="botones"><button class="sec" id="v-tablero">Ver el tablero</button><button class="oro" id="v-nueva">Nueva partida</button></div>`, { cerrable: true });
+  $('#modal').dataset.tipo = 'victoria';
+  $('#v-tablero').onclick = cerrarModal;
+  $('#v-nueva').onclick = () => { cerrarModal(); localStorage.removeItem(GUARDADO); salirAlInicio(); };
+}
+
+function pedirNombre(listo, cancelado = () => {}) {
+  if (!app.prefs.nombrar) return listo('');
+  const caja = abrirModal(`<h2>Nombre del poblado</h2><p class="nota">Opcional. Si lo dejas vacío, le toca un pueblo de Cajeme.</p><input id="nombre-pob" maxlength="20" placeholder="Por ejemplo: Cócorit" autocomplete="off"><div class="botones"><button class="sec" id="np-no">Cancelar</button><button class="oro" id="np-si">Fundar</button></div>`);
+  $('#modal').dataset.tipo = 'nombre';
+  const input = $('#nombre-pob', caja);
+  const ok = () => { const n = input.value.trim(); cerrarModal(); listo(n); };
+  $('#np-si').onclick = ok;
+  $('#np-no').onclick = () => { cerrarModal(); cancelado(); };
+  input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ok(); });
+  $('#modal')._alCerrar = cancelado;
+  if (matchMedia('(pointer: fine)').matches) input.focus();
+}
+
+function abrirDescarte() {
+  if (modalAbierto('descarte')) return;
+  const j = jugadorPorId(app.e, app.yo);
+  const debe = app.e.descartes[app.yo];
+  const sel = vacio();
+  const dibujar = () => {
+    const total = RECURSOS.reduce((s, r) => s + sel[r], 0);
+    const caja = $('#modal-caja');
+    caja.innerHTML = `<h2>Salió 7: descarta ${debe}</h2><p class="nota">Tienes más de 7 cartas. Elige ${debe}; ${total === debe ? 'listo.' : `te faltan ${debe - total}.`}</p>${selectorCantidades('desc', sel, Object.fromEntries(RECURSOS.map((r) => [r, total >= debe ? sel[r] : j.recursos[r]])), Object.fromEntries(RECURSOS.map((r) => [r, `tienes ${j.recursos[r]}`])))}<div class="botones"><button class="oro" id="d-ok" ${total === debe ? '' : 'disabled'}>Descartar ${debe}</button></div>`;
+    enlazarSelector(caja, sel, dibujar);
+    $('#d-ok').onclick = () => { cerrarModal(); jugar({ tipo: 'descartar', cartas: { ...sel } }); };
+  };
+  abrirModal('', { cerrable: false });
+  $('#modal').dataset.tipo = 'descarte';
+  dibujar();
+}
+
+function enlazarSelector(caja, sel, redibujar) {
+  $$('.fila-sel', caja).forEach((f) => {
+    const r = f.dataset.r;
+    f.querySelector('.menos').onclick = () => { sel[r]--; redibujar(); };
+    f.querySelector('.mas').onclick = () => { sel[r]++; redibujar(); };
+  });
+}
+
+function elegirVictima() {
+  if (modalAbierto('robo')) return;
+  const opciones = legales().filter((a) => a.tipo === 'robar');
+  if (opciones.length === 1) return jugar(opciones[0]);
+  const v = vista();
+  const caja = abrirModal(`<h2>¿A quién le robas?</h2><p class="nota">Te quedas con 1 carta al azar.</p><div class="victimas">${opciones.map((a) => {
+    const j = v.jugadores.find((x) => x.id === a.victima);
+    return `<button class="victima" data-v="${a.victima}"><span class="punto" style="background:${COLORES_JUGADOR[j.color][0]}"></span><span>${j.nombre}</span><small>${j.recursos.total} cartas</small></button>`;
+  }).join('')}</div>`, { cerrable: false });
+  $('#modal').dataset.tipo = 'robo';
+  $$('.victima', caja).forEach((b) => (b.onclick = () => { cerrarModal(); jugar({ tipo: 'robar', victima: b.dataset.v }); }));
+}
+
+function verCarta(tipo) {
+  const e = app.e;
+  const l = legales();
+  const opciones = l.filter((a) => a.tipo === 'jugarDesarrollo' && a.carta === tipo);
+  const j = jugadorPorId(e, app.yo);
+  let motivo = '';
+  if (tipo === 'monumento') motivo = 'El monumento no se juega: cuenta solo, en secreto.';
+  else if (tipo === 'jauria' || tipo === 'granCamino') motivo = 'Es tuya mientras nadie te supere.';
+  else if (!opciones.length) {
+    if (jugadorEnTurno(e) !== app.yo || !['tirar', 'principal'].includes(e.fase)) motivo = 'Se juega en tu turno.';
+    else if (j.jugoDesarrolloEsteTurno) motivo = 'Ya jugaste una carta de desarrollo este turno.';
+    else if (j.desarrollo.filter((c) => c.tipo === tipo).every((c) => c.compradaEnTurno >= e.turno)) motivo = 'La compraste en este turno: se juega en otro.';
+    else if (e.comercio) motivo = 'Primero cierra o cancela tu oferta.';
+    else motivo = 'Ahora no se puede jugar.';
+  }
+  let eleccion = tipo === 'tesoro' ? [] : null;
+  const dibujar = () => {
+    let extra = '';
+    if (opciones.length && tipo === 'tesoro') {
+      const sel = vacio(); eleccion.forEach((r) => sel[r]++);
+      extra = `<p class="nota">Elige 2 recursos (${eleccion.length} de 2).</p>${selectorCantidades('tesoro', sel, Object.fromEntries(RECURSOS.map((r) => [r, eleccion.length >= 2 ? sel[r] : 2])))}`;
+    }
+    if (opciones.length && tipo === 'embargo') extra = `<p class="nota">¿Qué recurso embargas?</p>${eleccionRecurso('embargo', eleccion)}`;
+    const listo = !opciones.length ? false : tipo === 'tesoro' ? eleccion.length === 2 : tipo === 'embargo' ? !!eleccion : true;
+    const caja = $('#modal-caja');
+    caja.innerHTML = `<div class="detalle-carta">${cartaGrande(tipo)}<div class="detalle-lado">${motivo ? `<p class="nota">${motivo}</p>` : extra}${opciones.length ? `<div class="botones"><button class="oro" id="c-jugar" ${listo ? '' : 'disabled'}>Jugar ${CARTAS[tipo].titulo}</button></div>` : ''}</div></div>`;
+    if (tipo === 'tesoro') {
+      const sel = vacio(); eleccion.forEach((r) => sel[r]++);
+      enlazarSelector(caja, sel, () => { eleccion = RECURSOS.flatMap((r) => Array(sel[r]).fill(r)); dibujar(); });
+    }
+    $$('[data-ele="embargo"] button', caja).forEach((b) => (b.onclick = () => { eleccion = b.dataset.r; dibujar(); }));
+    const bj = $('#c-jugar', caja);
+    if (bj) bj.onclick = () => {
+      cerrarModal();
+      const acc = { tipo: 'jugarDesarrollo', carta: tipo };
+      if (tipo === 'tesoro') acc.recursos = eleccion;
+      if (tipo === 'embargo') acc.recurso = eleccion;
+      app.modo = null;
+      jugar(acc);
+    };
+  };
+  abrirModal('', { clase: 'ancho' });
+  $('#modal').dataset.tipo = 'carta';
+  dibujar();
+}
+
+// ---------------------------------------------------------------- comercio
+
+let pestanaComercio = 'banco';
+const tratoNuevo = () => ({ da: vacio(), pide: vacio(), para: app.e.orden.filter((id) => id !== app.yo) });
+let trato = null;
+let cambio = { da: null, recibe: null };
+
+function abrirComercio() {
+  if (!trato) trato = tratoNuevo();
+  abrirModal('', { clase: 'ancho' });
+  $('#modal').dataset.tipo = 'comercio';
+  pintarComercio();
+}
+
+function pintarComercio() {
+  if (!modalAbierto('comercio')) return;
+  const e = app.e, yo = app.yo;
+  const j = jugadorPorId(e, yo);
+  const caja = $('#modal-caja');
+  const tabs = `<div class="pestanas"><button data-p="banco" class="${pestanaComercio === 'banco' ? 'sel' : ''}">Banco y puertos</button><button data-p="jug" class="${pestanaComercio === 'jug' ? 'sel' : ''}">Con jugadores</button></div>`;
+  let cuerpo;
+  if (pestanaComercio === 'banco') {
+    const tasas = Object.fromEntries(RECURSOS.map((r) => [r, tasaBanco(e, yo, r)]));
+    const sinBanco = Object.fromEntries(RECURSOS.map((r) => [r, e.banco ? e.banco[r] < 1 : false]));
+    if (cambio.da && j.recursos[cambio.da] < tasas[cambio.da]) cambio.da = null;
+    const ok = cambio.da && cambio.recibe && cambio.da !== cambio.recibe;
+    cuerpo = `<div class="banco"><div><div class="sub">Doy</div>${eleccionRecurso('da', cambio.da, Object.fromEntries(RECURSOS.map((r) => [r, j.recursos[r] < tasas[r]])), Object.fromEntries(RECURSOS.map((r) => [r, `${tasas[r]}:1`])))}</div>
+      <div><div class="sub">Recibo</div>${eleccionRecurso('recibe', cambio.recibe, { ...sinBanco, ...(cambio.da ? { [cambio.da]: true } : {}) })}</div>
+      <p class="nota">El banco cambia 4 iguales por 1. Con un poblado en un puerto: 3:1, o 2:1 del recurso del puerto.</p>
+      <div class="botones"><button class="oro" id="b-cambiar" ${ok ? '' : 'disabled'}>${ok ? `Cambiar ${tasas[cambio.da]} ${NOMBRE_RECURSO[cambio.da].toLowerCase()} por 1 ${NOMBRE_RECURSO[cambio.recibe].toLowerCase()}` : 'Elige qué das y qué recibes'}</button></div></div>`;
+  } else if (e.comercio) {
+    cuerpo = '<div id="oferta-viva"></div>';
+  } else {
+    const quedan = e.config.maxOfertasPorTurno - e.ofertasTurno;
+    const t = trato;
+    const totalDa = RECURSOS.reduce((s, r) => s + t.da[r], 0), totalPide = RECURSOS.reduce((s, r) => s + t.pide[r], 0);
+    const rivales = e.orden.filter((id) => id !== yo);
+    const ok = totalDa && totalPide && t.para.length && quedan > 0 && !RECURSOS.some((r) => t.da[r] && t.pide[r]);
+    cuerpo = `<div class="trato"><div class="col"><div class="sub">Doy</div>${selectorCantidades('da', t.da, j.recursos, Object.fromEntries(RECURSOS.map((r) => [r, `tienes ${j.recursos[r]}`])))}</div>
+      <div class="col"><div class="sub">Pido</div>${selectorCantidades('pide', t.pide, Object.fromEntries(RECURSOS.map((r) => [r, 9])))}</div>
+      <div class="col para"><div class="sub">A quién</div>${rivales.map((id) => `<button class="quien ${t.para.includes(id) ? 'sel' : ''}" data-id="${id}"><span class="punto" style="background:${COLORES_JUGADOR[jugadorPorId(e, id).color][0]}"></span>${nombre(id)}</button>`).join('')}
+      <p class="nota">Ofertas que te quedan: ${quedan} de ${e.config.maxOfertasPorTurno}. Cada una dura ${RELOJ_OFERTA} s.</p></div></div>
+      <div class="botones"><button class="oro" id="t-ofrecer" ${ok ? '' : 'disabled'}>${quedan > 0 ? 'Ofrecer trato' : 'Ya no te quedan ofertas'}</button></div>`;
+  }
+  caja.innerHTML = `<h2>Comerciar</h2>${tabs}${cuerpo}`;
+  $$('.pestanas button', caja).forEach((b) => (b.onclick = () => { pestanaComercio = b.dataset.p; pintarComercio(); }));
+  $$('[data-ele="da"] button', caja).forEach((b) => (b.onclick = () => { cambio.da = b.dataset.r; if (cambio.recibe === cambio.da) cambio.recibe = null; pintarComercio(); }));
+  $$('[data-ele="recibe"] button', caja).forEach((b) => (b.onclick = () => { cambio.recibe = b.dataset.r; pintarComercio(); }));
+  const bc = $('#b-cambiar', caja);
+  if (bc) bc.onclick = () => { jugar({ tipo: 'comerciarBanco', da: cambio.da, recibe: cambio.recibe }); setTimeout(pintarComercio, 0); };
+  if (pestanaComercio === 'jug' && !e.comercio) {
+    $$('[data-sel="da"] .fila-sel', caja).forEach((f) => {
+      const r = f.dataset.r;
+      f.querySelector('.menos').onclick = () => { trato.da[r]--; pintarComercio(); };
+      f.querySelector('.mas').onclick = () => { trato.da[r]++; trato.pide[r] = 0; pintarComercio(); };
+    });
+    $$('[data-sel="pide"] .fila-sel', caja).forEach((f) => {
+      const r = f.dataset.r;
+      f.querySelector('.menos').onclick = () => { trato.pide[r]--; pintarComercio(); };
+      f.querySelector('.mas').onclick = () => { trato.pide[r]++; trato.da[r] = 0; pintarComercio(); };
+    });
+    $$('.quien', caja).forEach((b) => (b.onclick = () => {
+      const id = b.dataset.id;
+      trato.para = trato.para.includes(id) ? trato.para.filter((x) => x !== id) : [...trato.para, id];
+      pintarComercio();
+    }));
+    const bo = $('#t-ofrecer', caja);
+    if (bo) bo.onclick = () => jugar({ tipo: 'proponerOferta', para: trato.para.slice(), da: { ...trato.da }, pide: { ...trato.pide } });
+  }
+  if (e.comercio) pintarOferta();
+}
+
+function iniciarRelojOferta() {
+  const e = app.e;
+  const version = e.ofertasTurno;
+  app.oferta = { vence: Date.now() + RELOJ_OFERTA * 1000, reloj: setInterval(() => {
+    if (!app.e.comercio || app.e.ofertasTurno !== version) return detenerRelojOferta();
+    if (Date.now() >= app.oferta.vence) { aviso('Se acabó el tiempo de la oferta'); jugar({ tipo: 'cancelarOferta' }); return; }
+    pintarOferta();
+  }, 250), respuestas: [] };
+  // cada bot contesta con un retraso de 1 a 3 s y una frase rápida
+  const [a, b] = vel().respuesta;
+  for (const id of Object.keys(e.comercio.respuestas)) {
+    if (!esBot(id)) continue;
+    app.oferta.respuestas.push(setTimeout(async () => {
+      if (!app.e.comercio || app.e.ofertasTurno !== version || app.e.comercio.respuestas[id] !== 'pendiente') return;
+      const r = await pedirJugada(id);
+      if (!app.e.comercio || app.e.ofertasTurno !== version) return;
+      const acc = r.accion?.tipo === 'responderOferta' ? r.accion : { tipo: 'responderOferta', acepta: false };
+      ejecutar(id, acc);
+    }, a + Math.random() * (b - a)));
+  }
+  pestanaComercio = 'jug';
+  if (!modalAbierto('comercio')) abrirComercio(); else pintarComercio();
+}
+
+function detenerRelojOferta() {
+  if (!app.oferta) return;
+  clearInterval(app.oferta.reloj);
+  app.oferta.respuestas.forEach(clearTimeout);
+  app.oferta = null;
+  if (modalAbierto('comercio')) { trato = tratoNuevo(); pintarComercio(); }
+}
+
+function pintarOferta() {
+  const cont = $('#oferta-viva');
+  const c = app.e.comercio;
+  if (!cont || !c || !app.oferta) return;
+  const seg = Math.max(0, Math.ceil((app.oferta.vence - Date.now()) / 1000));
+  // las filas solo se rehacen cuando cambia una respuesta; el reloj se actualiza aparte
+  // (así un toque nunca cae en un botón que se está rehaciendo)
+  const clave = JSON.stringify(c);
+  if (cont.dataset.clave !== clave) {
+    cont.dataset.clave = clave;
+    const filas = Object.entries(c.respuestas).map(([id, r]) => `<div class="resp"><span class="punto" style="background:${COLORES_JUGADOR[jugadorPorId(app.e, id).color][0]}"></span><span class="rn">${nombre(id)}</span><span class="rr ${r}">${r === 'pendiente' ? 'Pensando…' : r === 'acepta' ? FRASES.trato : FRASES.niLoco}</span>${r === 'acepta' ? `<button class="oro chico" data-con="${id}">Cerrar trato</button>` : ''}</div>`).join('');
+    cont.innerHTML = `<div class="oferta"><div class="oferta-res"><span>Das</span>${costo(c.da)}<span>Pides</span>${costo(c.pide)}</div>
+      <div class="reloj"><div class="barra"></div><span></span></div>${filas}
+      <div class="botones"><button class="sec" id="o-cancelar">Retirar oferta</button></div></div>`;
+    $$('[data-con]', cont).forEach((b) => (b.onclick = () => jugar({ tipo: 'cerrarOferta', con: b.dataset.con })));
+    $('#o-cancelar', cont).onclick = () => jugar({ tipo: 'cancelarOferta' });
+  }
+  $('.reloj .barra', cont).style.width = `${(seg / RELOJ_OFERTA) * 100}%`;
+  const txt = `${seg} s`;
+  if ($('.reloj span', cont).textContent !== txt) $('.reloj span', cont).textContent = txt;
+}
+
+// ---------------------------------------------------------------- zoom y arrastre del tablero
+
+/** Unidades del tablero por pixel de pantalla (el SVG se ajusta sin deformar, por el lado más justo). */
+function unidadesPorPx() {
+  const svg = $('#tablero');
+  return svg.clientWidth && svg.clientHeight ? Math.max(app.vb[2] / svg.clientWidth, app.vb[3] / svg.clientHeight) : 1;
+}
+
+function aplicarViewBox() {
+  $('#tablero').setAttribute('viewBox', app.vb.map((n) => n.toFixed(1)).join(' '));
+  const zoom = app.base[2] / app.vb[2];
+  $('#btn-zoom').hidden = zoom < 1.02;
+}
+
+function puntoSVG(cx, cy) {
+  const svg = $('#tablero');
+  const pt = svg.createSVGPoint();
+  pt.x = cx; pt.y = cy;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+function zoomEn(cx, cy, factor) {
+  const p = puntoSVG(cx, cy);
+  const [x, y, w, h] = app.vb;
+  const nw = Math.min(app.base[2], Math.max(app.base[2] / 3.5, w / factor));
+  const nh = nw * (h / w);
+  let nx = p.x - (p.x - x) * (nw / w), ny = p.y - (p.y - y) * (nh / h);
+  app.vb = limitar([nx, ny, nw, nh]);
+  aplicarViewBox();
+  repintarResaltados();
+}
+// al acercar, los resaltados se recalculan para seguir del tamaño de un dedo
+let repintarPendiente = null;
+function repintarResaltados() { clearTimeout(repintarPendiente); repintarPendiente = setTimeout(() => { if (app.e && resaltado().total) pintar(); }, 120); }
+function limitar([x, y, w, h]) {
+  const [bx, by, bw, bh] = app.base;
+  x = Math.min(Math.max(x, bx), bx + bw - w);
+  y = Math.min(Math.max(y, by), by + bh - h);
+  return [x, y, w, h];
+}
+
+function enlazarTablero() {
+  const svg = $('#tablero');
+  const punteros = new Map();
+  let inicio = null, movio = false, pinza = null;
+  svg.addEventListener('pointerdown', (ev) => {
+    svg.setPointerCapture(ev.pointerId);
+    punteros.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (punteros.size === 1) { inicio = { x: ev.clientX, y: ev.clientY, vb: app.vb.slice() }; movio = false; }
+    if (punteros.size === 2) {
+      const [a, b] = [...punteros.values()];
+      pinza = { d: Math.hypot(a.x - b.x, a.y - b.y), vb: app.vb.slice() };
+      movio = true;
+    }
+  });
+  svg.addEventListener('pointermove', (ev) => {
+    if (!punteros.has(ev.pointerId)) return;
+    punteros.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (punteros.size === 2 && pinza) {
+      const [a, b] = [...punteros.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      app.vb = pinza.vb.slice();
+      zoomEn((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinza.d);
+      return;
+    }
+    if (!inicio) return;
+    const dx = ev.clientX - inicio.x, dy = ev.clientY - inicio.y;
+    if (Math.hypot(dx, dy) > 8) movio = true;
+    if (movio && app.vb[2] < app.base[2] - 1) {
+      const escala = unidadesPorPx();
+      const [, , w, h] = inicio.vb;
+      app.vb = limitar([inicio.vb[0] - dx * escala, inicio.vb[1] - dy * escala, w, h]);
+      aplicarViewBox();
+    }
+  });
+  const fin = (ev) => {
+    if (!punteros.has(ev.pointerId)) return;
+    punteros.delete(ev.pointerId);
+    if (punteros.size < 2) pinza = null;
+    if (punteros.size === 0) {
+      if (!movio && ev.type === 'pointerup') { const p = puntoSVG(ev.clientX, ev.clientY); tocarTablero(p.x, p.y); }
+      inicio = null;
+    }
+  };
+  svg.addEventListener('pointerup', fin);
+  svg.addEventListener('pointercancel', fin);
+  svg.addEventListener('wheel', (ev) => { ev.preventDefault(); zoomEn(ev.clientX, ev.clientY, ev.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+  $('#btn-zoom').onclick = () => { app.vb = app.base.slice(); aplicarViewBox(); repintarResaltados(); };
+}
+
+// ---------------------------------------------------------------- botones y teclado
+
+function salirAlInicio() {
+  cancelarProgramado();
+  detenerRelojOferta();
+  app.e = null;
+  $('#juego').hidden = true;
+  $('#inicio').hidden = false;
+  pintarInicio();
+}
+
+function menu() {
+  const caja = abrirModal(`<h2>Menú</h2><label class="campo">Velocidad de los bots <select id="m-vel"><option value="lenta">Lenta</option><option value="normal">Normal</option><option value="rapida">Instantánea</option></select></label>
+    <button class="sec ancho" id="m-costos">Ver la carta de costos</button>
+    <p class="nota">La partida se guarda sola en este aparato después de cada jugada.</p>
+    <div class="botones"><button class="sec" id="m-salir">Salir al inicio</button><button class="oro" id="m-seguir">Seguir jugando</button></div>`);
+  $('#modal').dataset.tipo = 'menu';
+  $('#m-vel', caja).value = app.prefs.velocidad;
+  $('#m-vel', caja).onchange = (ev) => { app.prefs.velocidad = ev.target.value; localStorage.setItem(PREFS, JSON.stringify(app.prefs)); };
+  $('#m-costos', caja).onclick = costos;
+  $('#m-salir', caja).onclick = () => { cerrarModal(); salirAlInicio(); };
+  $('#m-seguir', caja).onclick = cerrarModal;
+}
+
+function costos() {
+  abrirModal('<img class="img-costos" src="diseño/Carta de costos.png" alt="Costos de construcción: camino = madera + arcilla; poblado = madera + arcilla + lana + heno; ciudad = 2 heno + 3 mineral; carta de desarrollo = lana + heno + mineral.">', { clase: 'costos' });
+  $('#modal').dataset.tipo = 'costos';
+}
+
+function enlazarJuego() {
+  $('#btn-tirar').onclick = () => jugar({ tipo: 'tirarDados' });
+  $('#btn-fin').onclick = () => {
+    app.modo = null;
+    const l = legales();
+    jugar(l.find((a) => a.tipo === 'pasar') || { tipo: 'terminarTurno' });
+  };
+  for (const que of ['camino', 'poblado', 'ciudad']) {
+    $(`#btn-${que}`).onclick = () => { app.modo = app.modo?.tipo === que ? null : { tipo: que }; pintar(); };
+  }
+  $('#btn-carta').onclick = () => { app.modo = null; jugar({ tipo: 'comprarDesarrollo' }); };
+  $('#btn-comerciar').onclick = () => { app.modo = null; abrirComercio(); };
+  $('#btn-menu').onclick = menu;
+  $('#btn-costos').onclick = costos;
+  $('#ver-todo').onclick = () => { app.verTodo = !app.verTodo; pintarBitacora(vista()); };
+  $('#mano-desarrollo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-carta]'); if (b) verCarta(b.dataset.carta); });
+  $('#modal-cerrar').onclick = () => intentarCerrarModal();
+  $('#modal').addEventListener('click', (ev) => { if (ev.target.id === 'modal') intentarCerrarModal(); });
+  document.addEventListener('keydown', (ev) => {
+    if ($('#juego').hidden || ev.target.matches('input, select, textarea')) return;
+    if (ev.key === 'Escape') { if (!$('#modal').hidden) intentarCerrarModal(); else if (app.modo) { app.modo = null; pintar(); } return; }
+    if (!$('#modal').hidden || !$('#sorteo').hidden) return;
+    if (ev.key === ' ' && !$('#btn-tirar').disabled) { ev.preventDefault(); $('#btn-tirar').click(); }
+    if (ev.key === 'Enter' && !$('#btn-fin').disabled) { ev.preventDefault(); $('#btn-fin').click(); }
+  });
+}
+
+function intentarCerrarModal() {
+  const m = $('#modal');
+  if (!m.dataset.cerrable) return;
+  if (m.dataset.tipo === 'comercio' && app.e?.comercio) return aviso('Primero retira o cierra tu oferta');
+  const alCerrar = m._alCerrar; m._alCerrar = null;
+  cerrarModal();
+  if (alCerrar) alCerrar();
+}
+
+// ---------------------------------------------------------------- arranque
+
+app.prefs = cargarPrefs();
+enlazarInicio();
+enlazarTablero();
+enlazarJuego();
+pintarInicio();
+window.addEventListener('resize', () => { if (app.e) pintar(); });
+new ResizeObserver(() => { if (app.e) ajustarCartasMini(); }).observe(document.getElementById('mano-desarrollo'));
+// para pruebas desde la consola
+window.isla = Object.assign(app, { legales, vistaHumana: vista, jugarHumano: jugar, workerActivo: () => !!worker });

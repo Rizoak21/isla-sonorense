@@ -1,5 +1,7 @@
 // Bot Principiante: elige al azar entre las jugadas legales, con preferencia por construir.
+// Recibe la vista del bot (vistaPara): no ve cartas ajenas.
 import { accionesLegales } from '../motor/reglas.js';
+import { cercaDeGanar, gananciaOferta } from './valor.js';
 
 const PESOS = {
   colocarInicial: 1, iniciarEspiral: 1, colocarFicha: 1, tirarDados: 1, descartar: 1, moverMapache: 1, robar: 1,
@@ -11,6 +13,13 @@ const PESO_CONSTRUIR = { ciudad: 4, poblado: 3, camino: 1 };
 export function elegirAccion(estado, jugadorId, azar = Math.random) {
   const opciones = accionesLegales(estado, jugadorId);
   if (!opciones.length) return null;
+  // ofertas: nunca con quien está a 1–2 puntos de ganar; si no, acepta a veces aunque le convenga poco
+  if (opciones.some((o) => o.tipo === 'responderOferta')) {
+    const puede = opciones.some((o) => o.tipo === 'responderOferta' && o.acepta);
+    if (!puede || cercaDeGanar(estado, estado.comercio.de)) return { tipo: 'responderOferta', acepta: false };
+    const g = gananciaOferta(estado, jugadorId);
+    return { tipo: 'responderOferta', acepta: azar() < (g > 0 ? 0.75 : g > -0.6 ? 0.35 : 0.08) };
+  }
   // agrupar por tipo para que 100 caminos posibles no pesen más que terminar el turno
   const grupos = {};
   for (const o of opciones) {
