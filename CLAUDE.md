@@ -148,9 +148,20 @@ Interfaz en GitHub Pages. Contra bots todo corre en el navegador (bots en Web Wo
 En línea: **Cloudflare Workers + Durable Objects**, un objeto por sala, estado guardado en
 SQLite después de cada jugada.
 
+## Repositorio y flujo de trabajo
+
+- Carpeta en la PC: `C:\Users\thali\Documents\Catan` (abrirla con "Agregar carpeta" en la app de Claude de escritorio).
+- GitHub: https://github.com/Rizoak21/isla-sonorense (rama `main`).
+- Página publicada (GitHub Pages): https://rizoak21.github.io/isla-sonorense/
+- Para subir cambios, en Git Bash dentro de la carpeta: `git add .` → `git commit -m "..."` → `git push`.
+- **Mantener este archivo al día:** cada vez que cambie una regla, decisión de diseño o el avance de
+  una fase, actualizar `CLAUDE.md` en la carpeta (y el plan si aplica) y recordarle a Rizo que copie
+  el texto nuevo a las instrucciones del Proyecto en Claude y lo suba a GitHub.
+- El zip con el arte original en alta resolución no va en el repositorio (`diseño/*.zip` en `.gitignore`).
+
 ## Fases
 
-1. Motor y tablero — **lista** (`npm test` pasa)
+1. Motor y tablero — **lista** (`npm test` pasa; publicada en GitHub Pages)
 2. Interfaz local: 1 humano contra bots — **siguiente**
 3. Bots Medio, Difícil y Diablo
 4. En línea (salas, reconexión, reloj de comercio y contraofertas)
