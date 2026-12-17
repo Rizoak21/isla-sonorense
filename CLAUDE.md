@@ -157,6 +157,8 @@ Hechos: Principiante y Medio (`ia/medio.js` + pesos en `ia/valor.js`); Medio le 
   piezas que te quedan) y panel a la derecha: indicación, charola de dados con Tirar/Terminar,
   construir (con su costo), Comerciar, Costos y bitácora de los últimos 3 turnos. Los lugares
   donde se puede jugar se resaltan y nunca quedan más chicos que un dedo; tocar cerca basta.
+- **Modo automático:** botón con robot junto al menú; el bot Medio juega por ti (también descartes y robos)
+  hasta que lo vuelves a tocar. Se apaga solo al empezar o continuar una partida.
 - `index.html` es el juego; `prueba-motor.html` es la página vieja de bots contra bots.
 - La partida se guarda sola en el aparato (localStorage) después de cada jugada: "Continuar partida".
 - **Revisión de encuadres:** todo diseño se mide antes de darse por bueno; ningún elemento puede

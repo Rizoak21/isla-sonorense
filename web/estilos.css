@@ -170,6 +170,9 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 /* panel lateral */
 #panel { grid-area: panel; display: flex; flex-direction: column; gap: var(--hueco); min-height: 0; min-width: 0; background: var(--panel); border: 1px solid var(--oro); border-radius: var(--radio); padding: var(--hueco); }
 .panel-cab { display: flex; gap: 6px; align-items: center; flex: none; }
+#btn-auto svg { width: 20px; height: 20px; display: block; }
+#btn-auto.activo { background: var(--gradiente-oro); color: var(--cafe); border-color: var(--oro-claro); animation: latido-auto 1.6s ease-in-out infinite; }
+@keyframes latido-auto { 50% { box-shadow: 0 0 0 4px rgba(247, 224, 138, 0.35); } }
 #indicacion { flex: 1; min-width: 0; font-weight: 700; color: var(--oro-claro); line-height: 1.2; min-height: 2.4em; display: flex; align-items: center; overflow: hidden; }
 .charola { flex: none; display: flex; gap: 6px; padding: 5px !important; height: clamp(84px, 19vh, 128px); background: radial-gradient(ellipse at 50% 40%, #1E5A8C, #0E3355 75%); border: 2px solid var(--oro); border-radius: 10px; padding: 3px; box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5); }
 #charola-dados { flex: 1; min-width: 0; height: 100%; position: relative; }

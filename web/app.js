@@ -22,6 +22,7 @@ const vacio = () => Object.fromEntries(RECURSOS.map((r) => [r, 0]));
 
 const app = {
   e: null, yo: 'j1', prefs: null,
+  auto: false,             // modo automático: el bot Medio juega por el humano
   modo: null,              // { tipo: 'camino'|'poblado'|'ciudad' } mientras el humano elige dónde construir
   elegido: null,           // vértice elegido en la colocación inicial
   ocupado: false,          // animación de dados en curso
@@ -45,7 +46,8 @@ try {
 
 function pedirJugada(jugador) {
   const vista = vistaPara(app.e, jugador);
-  const dificultad = jugadorPorId(app.e, jugador).dificultad;
+  const j = jugadorPorId(app.e, jugador);
+  const dificultad = j.tipo === 'bot' ? j.dificultad : 'medio'; // modo automático: siempre Medio
   if (!worker) {
     try { return Promise.resolve({ accion: elegirJugada(vista, jugador, dificultad) }); } catch (err) { return Promise.resolve({ error: String(err) }); }
   }
@@ -159,7 +161,7 @@ function nuevaPartida() {
 function empezarJuego(mostrarSorteo) {
   $('#inicio').hidden = true;
   $('#juego').hidden = false;
-  app.modo = null; app.elegido = null; app.ocupado = false; app.verTodo = false;
+  app.modo = null; app.elegido = null; app.ocupado = false; app.verTodo = false; app.auto = false;
   cancelarProgramado();
   const f = dibujarFondo(app.e, { arte: 'arte' });
   app.base = f.viewBox.slice();
@@ -187,6 +189,8 @@ function leerGuardado() {
 const vista = () => vistaPara(app.e, app.yo);
 const legales = () => accionesLegales(app.e, app.yo);
 const esBot = (id) => jugadorPorId(app.e, id)?.tipo === 'bot';
+/** Quién juega solo: los bots y, en modo automático, también el humano. */
+const juegaSolo = (id) => esBot(id) || (app.auto && id === app.yo);
 const nombre = (id) => (id === app.yo ? 'Tú' : jugadorPorId(app.e, id).nombre);
 const vel = () => VELOCIDAD[app.prefs.velocidad] || VELOCIDAD.normal;
 
@@ -202,13 +206,13 @@ function avanzar() {
   if (app.ocupado || $('#sorteo:not([hidden])')) return;
   if (e.fase === 'principal' && e.comercio) return; // la oferta la llevan sus propios relojes
   const quien = quienesActuan(e);
-  const bots = quien.filter(esBot);
+  const bots = quien.filter(juegaSolo);
   if (!bots.length) return; // le toca al humano
   const id = bots[0];
   const version = e.version;
   app.programado = setTimeout(async () => {
     const r = await pedirJugada(id);
-    if (app.e.version !== version) return; // el estado cambió mientras pensaba
+    if (app.e.version !== version || !juegaSolo(id)) return; // el estado cambió mientras pensaba
     jugarBot(id, r.accion);
   }, e.fase === 'descartar' ? 250 : vel().paso);
 }
@@ -233,7 +237,7 @@ async function ejecutar(id, accion) {
     r = aplicar(app.e, id, accion);
   } catch (err) {
     if (err instanceof ErrorDeJugada) {
-      if (id === app.yo) aviso(err.message, 'error');
+      if (id === app.yo && !app.auto) aviso(err.message, 'error');
       else { // un bot eligió mal: que juegue cualquier cosa legal para no trabar la partida
         const l = accionesLegales(app.e, id);
         const otra = l.find((a) => ['terminarTurno', 'pasar'].includes(a.tipo)) || l[0];
@@ -275,7 +279,16 @@ async function ejecutar(id, accion) {
   avanzar();
 }
 
-const jugar = (accion) => { if (!app.ocupado) ejecutar(app.yo, accion); };
+const jugar = (accion) => { if (!app.ocupado && !app.auto) ejecutar(app.yo, accion); };
+
+/** Enciende o apaga el modo automático (el bot Medio juega por ti). */
+function ponerAuto(si) {
+  app.auto = si;
+  app.modo = null; app.elegido = null;
+  if (si && ['descarte', 'robo', 'carta', 'comercio', 'nombre'].includes($('#modal').dataset.tipo) && !$('#modal').hidden) cerrarModal();
+  aviso(si ? 'Modo automático: el bot Medio juega por ti' : 'Retomaste el control');
+  avanzar();
+}
 
 // ---------------------------------------------------------------- qué puede tocar el humano
 
@@ -283,7 +296,7 @@ const jugar = (accion) => { if (!app.ocupado) ejecutar(app.yo, accion); };
 function resaltado() {
   const e = app.e;
   const out = { vertices: [], aristas: [], hexes: [], total: 0 };
-  if (app.ocupado || e.fase === 'fin') return out;
+  if (app.ocupado || app.auto || e.fase === 'fin') return out;
   const l = legales();
   if (e.fase === 'colocacion' && l.length) {
     if (app.elegido && !l.some((a) => a.vertice === app.elegido)) app.elegido = null;
@@ -379,7 +392,8 @@ function pintar() {
   pintarMano(v);
   pintarPanel(v);
   pintarBitacora(v);
-  if (e.fase === 'descartar' && e.descartes[yo] != null && !app.ocupado) abrirDescarte();
+  if (app.auto) { /* el bot decide descartes y robos */ }
+  else if (e.fase === 'descartar' && e.descartes[yo] != null && !app.ocupado) abrirDescarte();
   else if (e.fase === 'robar' && jugadorEnTurno(e) === yo && !app.ocupado) elegirVictima();
   if (app.oferta) pintarOferta();
 }
@@ -466,8 +480,12 @@ function ajustarCartasMini() {
 
 function pintarPanel(v) {
   const e = app.e, yo = app.yo;
-  $('#indicacion').textContent = indicacion();
-  const l = app.ocupado ? [] : legales();
+  $('#indicacion').textContent = app.auto ? 'Automático: juega el bot Medio' : indicacion();
+  const ba = $('#btn-auto');
+  ba.classList.toggle('activo', app.auto);
+  ba.setAttribute('aria-pressed', String(app.auto));
+  ba.title = app.auto ? 'Tomar el control' : 'Modo automático (el bot Medio juega por ti)';
+  const l = app.ocupado || app.auto ? [] : legales();
   const puede = (t, f = () => true) => l.some((a) => a.tipo === t && f(a));
   const btnTirar = $('#btn-tirar'), btnFin = $('#btn-fin');
   btnTirar.disabled = !puede('tirarDados');
@@ -483,7 +501,7 @@ function pintarPanel(v) {
   }
   $('#btn-carta').disabled = !puede('comprarDesarrollo');
   const enTurnoPrincipal = e.fase === 'principal' && jugadorEnTurno(e) === yo;
-  $('#btn-comerciar').disabled = !enTurnoPrincipal;
+  $('#btn-comerciar').disabled = !enTurnoPrincipal || app.auto;
   $('#mazo').textContent = `Quedan ${v.mazo.quedan}`;
 }
 
@@ -943,6 +961,7 @@ function enlazarJuego() {
   $('#btn-carta').onclick = () => { app.modo = null; jugar({ tipo: 'comprarDesarrollo' }); };
   $('#btn-comerciar').onclick = () => { app.modo = null; abrirComercio(); };
   $('#btn-menu').onclick = menu;
+  $('#btn-auto').onclick = () => ponerAuto(!app.auto);
   $('#btn-costos').onclick = costos;
   $('#ver-todo').onclick = () => { app.verTodo = !app.verTodo; pintarBitacora(vista()); };
   $('#mano-desarrollo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-carta]'); if (b) verCarta(b.dataset.carta); });
