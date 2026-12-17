@@ -280,8 +280,8 @@ function colocarInicial(e, jug, { vertice, arista, nombre }) {
   if (!ar || !ar.vertices.includes(vertice) || e.caminos[arista]) falla('El camino debe salir de tu nuevo poblado');
   e.edificios[vertice] = { jugador: jug.id, tipo: 'poblado', nombre: nombrePoblado(e, nombre) };
   e.caminos[arista] = jug.id;
-  jug.piezas.poblado--;
-  jug.piezas.camino--;
+  gastarPieza(e, jug, 'poblado', -1);
+  gastarPieza(e, jug, 'camino', -1);
   const segunda = c.paso >= e.orden.length;
   const reparte = segunda || e.config.repartoDoble;
   const ganados = vacio();
@@ -572,7 +572,7 @@ function construir(e, jug, { que, id, nombre }, { gratis = false } = {}) {
     if (!puedeCamino(e, jug.id, id)) falla('El camino debe conectar con tus caminos o edificios');
     if (!gratis) pagarAlBanco(e, jug, COSTOS.camino);
     e.caminos[id] = jug.id;
-    jug.piezas.camino--;
+    gastarPieza(e, jug, 'camino', -1);
     registrar(e, jug.id, 'construir', { tipo, id, gratis });
     recalcularGranCamino(e);
   } else if (tipo === 'poblado') {
@@ -580,7 +580,7 @@ function construir(e, jug, { que, id, nombre }, { gratis = false } = {}) {
     if (!puedePoblado(e, jug.id, id)) falla('Ahí no se puede poblar (distancia o sin camino propio)');
     pagarAlBanco(e, jug, COSTOS.poblado);
     e.edificios[id] = { jugador: jug.id, tipo: 'poblado', nombre: nombrePoblado(e, nombre) };
-    jug.piezas.poblado--;
+    gastarPieza(e, jug, 'poblado', -1);
     registrar(e, jug.id, 'construir', { tipo, id, nombre: e.edificios[id].nombre });
     recalcularGranCamino(e); // un poblado puede cortar el camino de otro
   } else if (tipo === 'ciudad') {
@@ -590,10 +590,16 @@ function construir(e, jug, { que, id, nombre }, { gratis = false } = {}) {
     pagarAlBanco(e, jug, COSTOS.ciudad);
     if (typeof nombre === 'string' && nombre.trim() && e.config.nombresPersonalizados) ed.nombre = nombre.trim().slice(0, 20);
     ed.tipo = 'ciudad';
-    jug.piezas.ciudad--;
-    jug.piezas.poblado++;
+    gastarPieza(e, jug, 'ciudad', -1);
+    gastarPieza(e, jug, 'poblado', +1);
     registrar(e, jug.id, 'construir', { tipo, id, nombre: ed.nombre });
   } else falla('Tipo de construcción no válido');
+}
+
+/** Cambia las piezas que le quedan a un jugador. Con "Sin límites" (piezasIlimitadas) nunca se acaban. */
+function gastarPieza(e, jug, tipo, n) {
+  if (e.config.piezasIlimitadas) return;
+  jug.piezas[tipo] += n;
 }
 
 function comprarDesarrollo(e, jug) {

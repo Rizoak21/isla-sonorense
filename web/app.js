@@ -112,13 +112,14 @@ function leerPrefsDelFormulario() {
   localStorage.setItem(PREFS, JSON.stringify(p));
 }
 
-// "Mazo sin fin" (Rizo): solo el mazo es infinito; se sigue jugando 1 carta por turno, nunca la recién comprada.
-const DESARROLLO_LIBRE = { mazoIlimitado: true };
+// "Sin límites" (Rizo): mazo de desarrollo y piezas infinitos; se sigue jugando 1 carta por turno y
+// La jauría y Gran camino siguen únicos.
+const DESARROLLO_LIBRE = { mazoIlimitado: true, piezasIlimitadas: true };
 
 // Qué hace cada opción de las reglas (el ojito junto a cada casilla).
 const AYUDA_REGLAS = {
   nombrar: { t: 'Ponerle nombre a mis poblados', d: 'Cada vez que fundas un poblado aparece un campo para ponerle nombre (hasta 20 letras). Es opcional: si lo dejas vacío, le toca un pueblo de Cajeme.', c: 'Apagada: tus poblados reciben nombre solos, sin preguntarte. Los bots siempre usan nombres de la lista.' },
-  libre: { t: 'Mazo sin fin', d: 'Para partidas caóticas. El mazo de cartas de desarrollo nunca se acaba: cuando se vacía se baraja uno nuevo completo, así que perros, tesoros, embargos, obras públicas y monumentos no tienen tope. La jauría y el Gran camino siguen siendo únicos. Se sigue jugando una sola carta por turno, y nunca la que compraste ese mismo turno.', c: 'Apagada: el mazo trae 25 cartas (34 con 5 o 6 jugadores) y cuando se acaba ya no se compran.' },
+  libre: { t: 'Sin límites', d: 'Para partidas caóticas o con meta alta de puntos. El mazo de desarrollo nunca se acaba (cuando se vacía se baraja uno nuevo completo) y tus caminos, poblados y ciudades tampoco: puedes construir todos los que te alcancen. Se sigue jugando una sola carta por turno, nunca la que compraste ese turno, y La jauría y el Gran camino siguen siendo únicos.', c: 'Apagada: el mazo trae 25 cartas (34 con 5 o 6 jugadores) y cada quien tiene 15 caminos, 5 poblados y 4 ciudades.' },
   orden: { t: 'Listado por puntos', d: 'El listado de jugadores (la columna de la izquierda) se ordena de mayor a menor puntaje, para ver de un vistazo quién va ganando y quién va atrás. Si empatan, van en orden de turno. Cuando alguien sube o baja de lugar, su recuadro se desliza; el que tiene el turno siempre va resaltado.', c: 'Apagada: el listado va en orden de turno.' },
   doble: { t: 'Reparto en ambas casas', d: 'Al inicio cada quien pone dos casas. Marcada: cada casa, en cuanto se pone, te da 1 recurso por cada ficha que toca (el desierto no da nada). Así el reparto inicial se hace dos veces.', c: 'Apagada: solo la segunda casa da recursos, como en las reglas de siempre.' },
   mapache: { t: 'Mapache amistoso', d: 'El mapache no puede meterse a una ficha donde viva un jugador con 2 puntos o menos (sin contar monumentos ocultos). Así nadie se queda atorado al principio.', c: 'Útil si juegan personas que van empezando.' },
@@ -474,7 +475,8 @@ function pintarMano(v) {
   const cont = $('#mano-desarrollo');
   cont.innerHTML = des || '<span class="sin-cartas">Sin cartas de desarrollo</span>';
   ajustarCartasMini();
-  $('#mano-piezas').innerHTML = `<span title="Caminos que te quedan">${pieza('camino', j.color)}<b>${j.piezas.camino}</b></span><span title="Poblados que te quedan">${pieza('poblado', j.color)}<b>${j.piezas.poblado}</b></span><span title="Ciudades que te quedan">${pieza('ciudad', j.color)}<b>${j.piezas.ciudad}</b></span>`;
+  const q = (t) => (app.e.config.piezasIlimitadas ? '∞' : j.piezas[t]);
+  $('#mano-piezas').innerHTML = `<span title="Caminos que te quedan">${pieza('camino', j.color)}<b>${q('camino')}</b></span><span title="Poblados que te quedan">${pieza('poblado', j.color)}<b>${q('poblado')}</b></span><span title="Ciudades que te quedan">${pieza('ciudad', j.color)}<b>${q('ciudad')}</b></span>`;
 }
 
 /** Que las cartas de desarrollo quepan a lo ancho sin encimarse: si no caben, se hacen más chicas. */

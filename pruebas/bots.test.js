@@ -74,3 +74,10 @@ test('mazo sin fin: al vaciarse se baraja un mazo completo', () => {
     }
   }
 });
+
+test('sin límites: piezas que no se acaban y meta alta alcanzable', () => {
+  const e = partida(Array(4).fill('medio'), 93, { mazoIlimitado: true, piezasIlimitadas: true, puntosParaGanar: 18 });
+  assert.ok(e.ganador);
+  const g = e.jugadores.find((j) => j.id === e.ganador);
+  assert.deepEqual(g.piezas, { camino: 15, poblado: 5, ciudad: 4 }, 'las piezas no deben gastarse');
+});
