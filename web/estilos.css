@@ -62,6 +62,13 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 .bot-fila { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 8px; font-weight: 400; color: var(--tinta); }
 .bot-fila select { min-height: 28px; padding: 0.15em 0.4em; width: auto; background: var(--crema); color: var(--cafe); border-radius: 6px; border: 1px solid #5C4210; }
 .bot-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.regla { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.regla .check { flex: 1; min-width: 0; }
+.ojo { flex: none; width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; background: transparent; border: 1px solid rgba(201, 162, 39, 0.7); color: var(--oro-claro); }
+.ojo svg { width: 18px; height: 18px; display: block; }
+.ojo:hover, .ojo:focus-visible { background: rgba(247, 224, 138, 0.15); }
+.ayuda-regla p { margin: 0 0 8px; line-height: 1.4; }
+.ayuda-regla .cuando { color: var(--suave); }
 .check { display: flex; align-items: center; gap: 8px; font-weight: 400; color: var(--tinta); min-height: 28px; }
 .check input { width: 18px; height: 18px; accent-color: var(--oro); flex: none; margin: 0; }
 .botones { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: clamp(10px, 2vh, 18px); }

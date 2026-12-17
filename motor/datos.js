@@ -61,6 +61,6 @@ export const CONFIG_DEFECTO = {
   bancoLimitado: false,            // false = ilimitado
   nombresPersonalizados: true,
   mapacheAmistoso: false,
-  construccionEspecial: true,      // solo aplica con 5-6 jugadores
+  construccionEspecial: false,     // opcional; solo aplica con 5-6 jugadores
   maxOfertasPorTurno: 5,
 };

@@ -6,9 +6,9 @@ import { crearPartida, aplicar, quienesActuan, jugadorEnTurno } from '../motor/r
 import { vistaPara } from '../motor/vista.js';
 import { elegirJugada } from '../ia/bots.js';
 
-function partida(dificultades, semilla) {
+function partida(dificultades, semilla, config = {}) {
   const jugadores = dificultades.map((d, i) => ({ id: `j${i + 1}`, nombre: `${d} ${i + 1}`, tipo: 'bot', dificultad: d }));
-  let e = crearPartida({ jugadores, semilla });
+  let e = crearPartida({ jugadores, semilla, config });
   let atorado = 0, jugadas = 0, enTurno = 0, ultimoTurno = -1;
   while (e.fase !== 'fin' && jugadas < 30000) {
     const quien = quienesActuan(e);
@@ -44,7 +44,9 @@ test('bots con su vista terminan partidas de 3 a 6, y Medio le gana a Principian
   assert.ok(ganaMedio / partidas >= 0.6, `Medio solo ganó ${ganaMedio} de ${partidas}`);
 });
 
-test('6 bots Medio terminan una partida', () => {
-  const e = partida(Array(6).fill('medio'), 77);
+test('6 bots Medio terminan una partida, con y sin construcción especial', () => {
+  assert.ok(partida(Array(6).fill('medio'), 77).ganador);
+  const e = partida(Array(6).fill('medio'), 78, { construccionEspecial: true });
   assert.ok(e.ganador);
+  assert.ok(e.bitacora.some((b) => b.tipo === 'pasaEspecial'), 'no hubo construcción especial');
 });

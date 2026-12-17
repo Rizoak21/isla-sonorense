@@ -73,7 +73,7 @@ Puntos para ganar 10 · quién coloca recursos y números: Sistema / anfitrión 
 (defecto Sistema) · fichas visibles u ocultas para quien coloca (defecto ocultas) · 6 y 8
 juntos: bloqueados (el anfitrión decide) · puertos fijos · **banco ilimitado** (opción
 limitado) · nombres personalizados permitidos · reloj de comercio 45 s por oferta · reloj de
-turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · mapache amistoso apagado.
+turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · mapache amistoso apagado · construcción especial (5–6) apagada.
 
 ## Armado del tablero
 
@@ -90,7 +90,8 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
 - Colocación en serpiente: A, B, C, D, D, C, B, A. El segundo poblado da 1 recurso por ficha.
 - Con 7: quien tenga más de 7 cartas descarta la mitad; luego se mueve el mapache y se roba.
 - Una carta de desarrollo por turno; no la comprada ese turno. El monumento no se juega.
-- 5–6 jugadores: fase de construcción especial al final de cada turno.
+- 5–6 jugadores: fase de construcción especial al final de cada turno **solo si se activa** (opción de
+  la sala, apagada por defecto: así juegan Rizo y sus amigos). Se activa en la pantalla de inicio.
 - Se gana solo en tu propio turno.
 
 ## Comercio, chat y bitácora

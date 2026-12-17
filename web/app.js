@@ -65,7 +65,7 @@ function cargarPrefs() {
   try { return { ...prefsDefecto(), ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch { return prefsDefecto(); }
 }
 function prefsDefecto() {
-  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true };
+  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true, especial: false };
 }
 
 function pintarInicio() {
@@ -84,6 +84,8 @@ function pintarInicio() {
   $('#inicio-banco').checked = p.bancoLimitado;
   $('#inicio-68').checked = p.seisYOcho;
   $('#inicio-nombrar').checked = p.nombrar;
+  $('#inicio-especial').checked = p.especial;
+  $('#fila-especial').hidden = n < 5; // solo existe con 5 o 6 jugadores
   const g = leerGuardado();
   $('#continuar').hidden = !g;
 }
@@ -97,11 +99,30 @@ function leerPrefsDelFormulario() {
   p.bancoLimitado = $('#inicio-banco').checked;
   p.seisYOcho = $('#inicio-68').checked;
   p.nombrar = $('#inicio-nombrar').checked;
+  p.especial = $('#inicio-especial').checked;
   $$('#inicio-bots select').forEach((s) => (p.dificultades[Number(s.dataset.bot)] = s.value));
   localStorage.setItem(PREFS, JSON.stringify(p));
 }
 
+// Qué hace cada opción de las reglas (el ojito junto a cada casilla).
+const AYUDA_REGLAS = {
+  nombrar: { t: 'Ponerle nombre a mis poblados', d: 'Cada vez que fundas un poblado aparece un campo para ponerle nombre (hasta 20 letras). Es opcional: si lo dejas vacío, le toca un pueblo de Cajeme.', c: 'Apagada: tus poblados reciben nombre solos, sin preguntarte. Los bots siempre usan nombres de la lista.' },
+  mapache: { t: 'Mapache amistoso', d: 'El mapache no puede meterse a una ficha donde viva un jugador con 2 puntos o menos (sin contar monumentos ocultos). Así nadie se queda atorado al principio.', c: 'Útil si juegan personas que van empezando.' },
+  banco: { t: 'Banco limitado', d: 'El banco tiene 19 cartas de cada recurso (24 con 5 o 6 jugadores), como el juego de mesa. Si en una tirada no alcanzan para todos los que deben recibir un recurso, nadie recibe ese recurso.', c: 'Apagada: el banco nunca se acaba y siempre reparte.' },
+  '68': { t: '6 y 8 pueden quedar juntos', d: 'Normalmente un 6 o un 8 nunca queda pegado a otro 6 u 8, para que no haya un rincón de la isla que produzca demasiado.', c: 'Marcada: los números se ponen sin esa restricción y puede haber zonas muy ricas.' },
+  especial: { t: 'Construcción especial (5–6)', d: 'Solo con 5 o 6 jugadores. Al terminar cada turno, los demás, en orden, pueden construir o comprar una carta de desarrollo, pero no comerciar ni jugar cartas.', c: 'Sirve para no esperar tanto con muchas cartas en la mano. Apagada: solo construyes en tu turno.' },
+};
+
+function ayudaRegla(k) {
+  const a = AYUDA_REGLAS[k];
+  if (!a) return;
+  abrirModal(`<div class="ayuda-regla"><h2>${a.t}</h2><p>${a.d}</p><p class="cuando">${a.c}</p><div class="botones"><button class="oro" id="ayuda-ok">Entendido</button></div></div>`);
+  $('#modal').dataset.tipo = 'ayuda';
+  $('#ayuda-ok').onclick = cerrarModal;
+}
+
 function enlazarInicio() {
+  $('#inicio').addEventListener('click', (ev) => { const b = ev.target.closest('.ojo'); if (b) ayudaRegla(b.dataset.ayuda); });
   $('#inicio-num').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; leerPrefsDelFormulario(); app.prefs.jugadores = Number(b.dataset.n); pintarInicio(); });
   $('#inicio-color').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; leerPrefsDelFormulario(); app.prefs.color = b.dataset.color; pintarInicio(); });
   $('#jugar').addEventListener('click', () => { leerPrefsDelFormulario(); pantallaCompleta(); nuevaPartida(); });
@@ -123,7 +144,7 @@ function nuevaPartida() {
   app.e = crearPartida({
     jugadores,
     semilla: Math.floor(Math.random() * 2 ** 31),
-    config: { puntosParaGanar: p.puntos, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOchoJuntos: p.seisYOcho },
+    config: { puntosParaGanar: p.puntos, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOchoJuntos: p.seisYOcho, construccionEspecial: p.especial },
   });
   app.yo = 'j1';
   empezarJuego(true);
