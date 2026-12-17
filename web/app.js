@@ -65,7 +65,7 @@ function cargarPrefs() {
   try { return { ...prefsDefecto(), ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch { return prefsDefecto(); }
 }
 function prefsDefecto() {
-  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true, especial: false, repartoDoble: true };
+  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true, especial: false, repartoDoble: true, ordenPuntos: true };
 }
 
 function pintarInicio() {
@@ -86,6 +86,7 @@ function pintarInicio() {
   $('#inicio-nombrar').checked = p.nombrar;
   $('#inicio-especial').checked = p.especial;
   $('#inicio-doble').checked = p.repartoDoble !== false;
+  $('#inicio-orden').checked = p.ordenPuntos !== false;
   $('#fila-especial').hidden = n < 5; // solo existe con 5 o 6 jugadores
   const g = leerGuardado();
   $('#continuar').hidden = !g;
@@ -102,6 +103,7 @@ function leerPrefsDelFormulario() {
   p.nombrar = $('#inicio-nombrar').checked;
   p.especial = $('#inicio-especial').checked;
   p.repartoDoble = $('#inicio-doble').checked;
+  p.ordenPuntos = $('#inicio-orden').checked;
   $$('#inicio-bots select').forEach((s) => (p.dificultades[Number(s.dataset.bot)] = s.value));
   localStorage.setItem(PREFS, JSON.stringify(p));
 }
@@ -109,6 +111,7 @@ function leerPrefsDelFormulario() {
 // Qué hace cada opción de las reglas (el ojito junto a cada casilla).
 const AYUDA_REGLAS = {
   nombrar: { t: 'Ponerle nombre a mis poblados', d: 'Cada vez que fundas un poblado aparece un campo para ponerle nombre (hasta 20 letras). Es opcional: si lo dejas vacío, le toca un pueblo de Cajeme.', c: 'Apagada: tus poblados reciben nombre solos, sin preguntarte. Los bots siempre usan nombres de la lista.' },
+  orden: { t: 'Jugadores por puntos', d: 'La columna de jugadores se ordena de mayor a menor puntaje, para ver de un vistazo quién va ganando y quién va atrás. Si empatan, van en orden de turno. Cuando alguien sube o baja de lugar, su recuadro se desliza; el que tiene el turno siempre va resaltado.', c: 'Apagada: la columna va en orden de turno.' },
   doble: { t: 'Reparto en ambas casas', d: 'Al inicio cada quien pone dos casas. Marcada: cada casa, en cuanto se pone, te da 1 recurso por cada ficha que toca (el desierto no da nada). Así el reparto inicial se hace dos veces.', c: 'Apagada: solo la segunda casa da recursos, como en las reglas de siempre.' },
   mapache: { t: 'Mapache amistoso', d: 'El mapache no puede meterse a una ficha donde viva un jugador con 2 puntos o menos (sin contar monumentos ocultos). Así nadie se queda atorado al principio.', c: 'Útil si juegan personas que van empezando.' },
   banco: { t: 'Banco ilimitado', d: 'El banco nunca se acaba: cada tirada reparte a todos lo que les toca, sin importar cuántas cartas haya afuera.', c: 'Apagada: el banco tiene 19 cartas de cada recurso (24 con 5 o 6 jugadores), como el juego de mesa. Si en una tirada no alcanzan para todos los que deben recibir un recurso, nadie recibe ese recurso.' },
@@ -384,7 +387,11 @@ function pintar() {
 function pintarJugadores(v) {
   const e = app.e, yo = app.yo;
   const enTurno = e.fase === 'colocacion' ? quienesActuan(e)[0] : e.fase === 'construccionEspecial' ? e.especial.pendientes[0] : jugadorEnTurno(e);
-  const html = e.orden.map((id) => {
+  // de mayor a menor por los puntos que se muestran; empates, en orden de turno
+  const ptsDe = (id) => puntos(v, id, { incluirOcultos: id === yo });
+  const porPuntos = app.prefs.ordenPuntos !== false;
+  const orden = e.orden.map((id, i) => ({ id, i, p: porPuntos ? ptsDe(id) : 0 })).sort((a, b) => b.p - a.p || a.i - b.i).map((x) => x.id);
+  const html = orden.map((id) => {
     const j = v.jugadores.find((x) => x.id === id);
     const mio = id === yo;
     const cartas = mio ? RECURSOS.reduce((s, r) => s + j.recursos[r], 0) : j.recursos.total;
@@ -402,9 +409,16 @@ function pintarJugadores(v) {
   }).join('');
   const cont = $('#jugadores');
   // conservar globos y ganancias que se están mostrando
-  const vivos = {};
-  $$('.jug', cont).forEach((el) => { vivos[el.dataset.jug] = { g: el.querySelector('.globo'), m: el.querySelector('.ganancia') }; });
+  const vivos = {}, antes = {};
+  $$('.jug', cont).forEach((el) => { vivos[el.dataset.jug] = { g: el.querySelector('.globo'), m: el.querySelector('.ganancia') }; antes[el.dataset.jug] = el.getBoundingClientRect().top; });
   cont.innerHTML = html;
+  // si alguien sube o baja de lugar, se desliza a su nuevo lugar
+  $$('.jug', cont).forEach((el) => {
+    const y0 = antes[el.dataset.jug];
+    if (y0 == null) return;
+    const dy = y0 - el.getBoundingClientRect().top;
+    if (Math.abs(dy) > 1 && el.animate) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 450, easing: 'ease-out' });
+  });
   for (const [id, x] of Object.entries(vivos)) {
     const el = $(`.jug[data-jug="${id}"]`, cont);
     if (!el) continue;

@@ -83,6 +83,9 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
   .lema { display: none; }
   .inicio-caja h1 { margin-bottom: 6px; }
   .opciones { gap: 3px !important; }
+  .opciones .check { min-height: 24px; }
+  .opciones .ojo { width: 26px; height: 26px; }
+  .opciones .ojo svg { width: 16px; height: 16px; }
   .ojo { width: 28px; height: 28px; }
   .inicio-btns { padding-top: 6px; }
 }
