@@ -6,6 +6,7 @@
   "description": "Juego de colonizar una isla con recursos, versión sonorense (motor de reglas)",
   "license": "GPL-3.0-or-later",
   "scripts": {
-    "test": "node --test pruebas/*.test.js"
+    "test": "node --test pruebas/*.test.js",
+    "versionar": "node herramientas/versionar.mjs"
   }
 }

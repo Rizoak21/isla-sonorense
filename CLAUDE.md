@@ -186,6 +186,9 @@ SQLite después de cada jugada.
 - **GitHub (conectado desde el 17-dic-2026):** Claude hace commit y push a `main` al terminar cada tarea
   (no por cada archivo) y deja los mismos archivos en la carpeta de la PC. Si Rizo edita algo a mano,
   primero `git pull` en Git Bash.
+- **Caché:** GitHub Pages guarda los archivos 10 min en el navegador. Antes de cada commit que toque `motor/`,
+  `web/` o `ia/`, correr `npm run versionar`: pone `?v=<huella>` a los módulos y al CSS en `index.html`, así
+  basta recargar (F5) para ver lo nuevo.
 - El zip con el arte original en alta resolución no va en el repositorio (`diseño/*.zip` en `.gitignore`).
 
 ## Fases

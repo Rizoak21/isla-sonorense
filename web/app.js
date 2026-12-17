@@ -39,7 +39,7 @@ const app = {
 let worker = null, pedidos = 0;
 const esperando = new Map();
 try {
-  worker = new Worker(new URL('../ia/worker.js', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL(`../ia/worker.js${new URL(import.meta.url).search}`, import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => { const r = esperando.get(data.pedido); if (r) { esperando.delete(data.pedido); r(data); } };
   worker.onerror = () => { worker = null; };
 } catch { worker = null; }
