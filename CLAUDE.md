@@ -127,6 +127,10 @@ Hechos: Principiante y Medio (`ia/medio.js` + pesos en `ia/valor.js`); Medio le 
   lanchita; ficha 3:1 con "?" o recorte circular del recurso para 2:1.
 - **Cartas de recurso:** las mismas ilustraciones con borde dorado.
 - **Cartas de desarrollo:** marco azul; especiales (La jauría, Gran camino): marco guinda.
+- **Reversos de carta (aprobados 17-dic-2026):** SVG en `arte/cartas/reverso-recurso.svg` (borde dorado, atardecer
+  sonorense en ficha hexagonal, 5 fichitas de recurso, listón RECURSO) y `arte/cartas/reverso-desarrollo.svg` (marco azul,
+  misión en medallón redondo con estrella, listón DESARROLLO). Texto en trazos; se regeneran con `diseño/reversos.py`.
+  Los usará la animación de robo/descarte (carta que vuela).
 - **Carta de costos:** fondo crema con marco dorado; cada fila es una suma de recursos = pieza
   (piezas en dorado), con aire entre los signos. Está en `diseño/Carta de costos.png`.
 - **Dados:** 3D (Three.js r128, copiado en `web/vendor/`, sin CDN), plástico, esquinas redondeadas. Dado 1 amarillo con puntos rojos,
