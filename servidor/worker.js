@@ -33,7 +33,7 @@ export default {
       const stub = env.SALAS.get(env.SALAS.idFromName(m[1]));
       return stub.fetch(req);
     }
-    if (url.pathname === '/') return new Response('Isla sonorense: servidor de salas en línea', { headers: ENCABEZADOS });
+    if (url.pathname === '/') return new Response('Saguaro Hexagonal: servidor de salas en línea', { headers: ENCABEZADOS });
     return new Response('No existe', { status: 404, headers: ENCABEZADOS });
   },
 };

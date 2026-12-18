@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Saguaro Hexagonal",
+  "short_name": "Saguaro",
+  "description": "Coloniza la isla con madera, arcilla, lana, heno y mineral. Juego de mesa sonorense para jugar con amigos o contra bots.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0B2F4D",
+  "theme_color": "#0B2F4D",
+  "categories": ["games"],
+  "icons": [
+    { "src": "arte/icono/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "arte/icono/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "arte/icono/icono-mascara-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "arte/icono/icono-mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

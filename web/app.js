@@ -529,7 +529,7 @@ function enlazarPortada() {
   if (navigator.share) {
     $('#sala-compartir').hidden = false;
     $('#sala-compartir').addEventListener('click', () => {
-      navigator.share({ title: 'Isla sonorense', text: `Únete a mi sala de Isla sonorense. Código: ${codigoSala()}`, url: enlaceSala() }).catch(() => {});
+      navigator.share({ title: 'Saguaro Hexagonal', text: `Únete a mi sala de Saguaro Hexagonal. Código: ${codigoSala()}`, url: enlaceSala() }).catch(() => {});
     });
   }
 }

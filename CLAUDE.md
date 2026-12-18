@@ -50,7 +50,8 @@ ciudad = 2 heno + 3 mineral · desarrollo = lana + heno + mineral.
 | Mayor ruta comercial | Gran camino (5+ caminos seguidos, 2 puntos) |
 | Poblado / ciudad | Casa de adobe / pueblo tipo misión |
 
-Nombre de la app: **pendiente**. Pueblos: lista de Cajeme primero (Ciudad Obregón, Cócorit,
+Nombre de la app: **Saguaro Hexagonal** (elegido por Rizo, 18-dic-2026; en la pantalla de inicio del teléfono dice
+"Saguaro"). Pueblos: lista de Cajeme primero (Ciudad Obregón, Cócorit,
 Esperanza, Pueblo Yaqui…), luego Sonora; está en `motor/datos.js`.
 
 ## Sala y anfitrión
@@ -179,6 +180,10 @@ mesa (60 partidas de 3 y 6): Diablo 28, Difícil 17, Medio 15. En el navegador p
   dado 2 rojo con puntos amarillos. Resultado en la cara de arriba. Ruedan en una **charola
   fija** del panel lateral; al caer brillan las fichas que producen; con 7 el mapache brinca.
   Si no hay WebGL, dados planos del mismo estilo.
+- **Ícono de la app (18-dic-2026):** saguaro dentro de un hexágono (lado plano arriba) con borde dorado, atardecer
+  sonorense detrás (sol, cerros morados, desierto), fondo azul marino `#0B2F4D`. Se genera con `diseño/icono.py`
+  (`arte/icono/icono.svg` y `icono-mascara.svg`, este con el hexágono dentro de la zona segura de Android) y los PNG
+  con `node herramientas/iconos.mjs`.
 - Paleta base en azules; tipografía Cambria para títulos.
 
 ## Pantalla
@@ -251,7 +256,12 @@ SQLite después de cada jugada.
   Rizo hace `git pull` en Git Bash para traer lo nuevo.
 - **Caché:** GitHub Pages guarda los archivos 10 min en el navegador. Antes de cada commit que toque `motor/`,
   `web/` o `ia/`, correr `npm run versionar`: pone `?v=<huella>` a los módulos y al CSS en `index.html`, así
-  basta recargar (F5) para ver lo nuevo.
+  basta recargar (F5) para ver lo nuevo. También escribe en `sw.js` la versión y la lista de archivos que se guardan
+  en el aparato.
+- **App instalable (PWA):** `manifest.webmanifest` (pantalla completa, horizontal) y `sw.js`. La página se pide
+  primero a la red (4 s; si no, la copia guardada) y lo demás sale de la copia guardada, que cambia de caja con
+  cada versión, así que con una recarga llega lo nuevo. Sin internet se juega contra bots; lo en línea necesita red.
+  Instalar en Android: abrir la página en Chrome → menú ⋮ → "Instalar app" (o "Agregar a pantalla principal").
 - El zip con el arte original en alta resolución no va en el repositorio (`diseño/*.zip` en `.gitignore`).
 
 ## Fases
@@ -266,4 +276,4 @@ SQLite después de cada jugada.
    sala, partida en línea, ofertas entre humanos con reloj de 45 s, reloj de turno y reconexión hechos y probados
    en local (wrangler dev + dos navegadores). Falta: publicar en Cloudflare (cuenta de Rizo), contraofertas, y el
    robo entre humanos (reordenar y elegir boca abajo).
-5. Chat, bitácora, PWA, pulido
+5. Chat, bitácora, PWA, pulido (PWA instalable hecha el 18-dic-2026)
