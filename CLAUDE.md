@@ -118,8 +118,19 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
 Principiante (azar con pesos) · Medio (función de valor simple) · Difícil (valor completo +
 tácticas) · Diablo (Alpha-Beta / MCTS con información oculta). Los bots solo eligen entre
 `accionesLegales`, nunca ven cartas ajenas, y rechazan tratos con quien está a 1–2 puntos de ganar.
-Hechos: Principiante y Medio (`ia/medio.js` + pesos en `ia/valor.js`); Medio le gana a Principiante
-24 de 24 en la prueba. En el navegador piensan en un Web Worker (`ia/worker.js`).
+Hechos los cuatro. Medio (`ia/medio.js` + pesos en `ia/valor.js`) le gana a Principiante 24 de 24.
+**Difícil** (`ia/dificil.js`): prueba cada jugada legal en un "mundo posible" y elige con la función de
+valor completa (`ia/evaluar.js`, pesos en `PESOS_DIFICIL`); planea cambios al banco + construcción, cuenta
+cartas ajenas con la bitácora (`ia/cartas.js`), mapache al líder, roba a quien más probable tenga lo que le
+falta, embargo del recurso que más juntan los demás, perros por La jauría, y pide más en tratos con el líder.
+Unos 2 ms por jugada. **Diablo** (`ia/diablo.js`): Monte Carlo con información oculta: arma mundos posibles
+desde su vista (`ia/mundo.js`: manos ajenas según la cuenta de cartas, desarrollo y mazo según lo no visto,
+dados nuevos), en cada uno juega sus 6 mejores candidatas + terminar turno hasta que le vuelve a tocar
+(él con Difícil, los demás con Medio) y se queda con la de mejor promedio; la colocación inicial simula lo que
+tomarán los demás. Piensa 500 ms por decisión (`AJUSTES_DIABLO`). Medido (18-dic-2026, asientos parejos):
+Difícil 240 de 400 contra Medio (60 %); Diablo 60 de 100 contra Difícil (60 %, con 300 ms); a tres en la misma
+mesa (60 partidas de 3 y 6): Diablo 28, Difícil 17, Medio 15. En el navegador piensan en un Web Worker (`ia/worker.js`).
+`aplicar` copia el estado con `clonarEstado` (comparte la topología del tablero, que no cambia): 4 veces más rápido.
 
 ## Arte decidido
 
@@ -211,10 +222,10 @@ SQLite después de cada jugada.
 ## Fases
 
 1. Motor y tablero — **lista** (`npm test` pasa; publicada en GitHub Pages)
-2. Interfaz local: 1 humano contra bots — **hecha; falta el criterio: jugar una partida de 6 completa
-   en tu celular**. Probada con partidas completas de 6 tocando la pantalla en 640×360 y 780×360, y
-   encuadres medidos sin problemas de 640×360 a 1920×1080. Pendiente para después: armado del
-   tablero a mano (hoy siempre Sistema), contraofertas, y que los bots propongan tratos.
-3. Bots Medio, Difícil y Diablo
+2. Interfaz local: 1 humano contra bots — **lista** (18-dic-2026: Rizo jugó una partida de 6 completa en su
+   celular sin fallos). Pendiente para después: armado del tablero a mano (hoy siempre Sistema),
+   contraofertas, y que los bots propongan tratos.
+3. Bots Medio, Difícil y Diablo — **hecha** (18-dic-2026; medidas en "Bots"). Falta el criterio: que Rizo
+   juegue contra Difícil y Diablo y los sienta más fuertes.
 4. En línea (salas, reconexión, reloj de comercio y contraofertas)
 5. Chat, bitácora, PWA, pulido

@@ -1,10 +1,22 @@
 // Bots jugando solo con su vista (vistaPara): no ven cartas ajenas ni el mazo.
-// Revisa que Medio termine partidas y que le gane a Principiante la mayoría de las veces.
+// Revisa que terminen partidas, que Medio le gane a Principiante y Difícil a Medio, que Diablo juegue
+// partidas completas y que la cuenta de cartas y los mundos posibles cuadren con lo que se ve.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crearPartida, aplicar, quienesActuan, jugadorEnTurno, accionesLegales, puntos } from '../motor/reglas.js';
+import { crearPartida, aplicar, quienesActuan, jugadorEnTurno, accionesLegales, puntos, jugadorPorId } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { elegirJugada } from '../ia/bots.js';
+import { crearAzar } from '../motor/azar.js';
+import { estimarManos } from '../ia/cartas.js';
+import { determinizar } from '../ia/mundo.js';
+
+// Los bots usan Math.random para no jugar siempre igual; en las pruebas se fija para que el
+// resultado sea el mismo en cada corrida.
+const azarPruebas = crearAzar(20261218);
+Math.random = () => azarPruebas.siguiente();
+
+// Diablo piensa por tiempo; en las pruebas, con pocos mundos para que sea rápido y repetible.
+const AJUSTES_PRUEBA = { tiempoMs: 0, minMundos: 2, maxMundos: 2, muestrasColocacion: 2 };
 
 function partida(dificultades, semilla, config = {}) {
   const jugadores = dificultades.map((d, i) => ({ id: `j${i + 1}`, nombre: `${d} ${i + 1}`, tipo: 'bot', dificultad: d }));
@@ -15,7 +27,7 @@ function partida(dificultades, semilla, config = {}) {
     const id = quien.length > 1 ? quien[1] : quien[0];
     const j = e.jugadores.find((x) => x.id === id);
     if (e.turno !== ultimoTurno) { ultimoTurno = e.turno; enTurno = 0; }
-    let acc = elegirJugada(vistaPara(e, id), id, j.dificultad);
+    let acc = elegirJugada(vistaPara(e, id), id, j.dificultad, AJUSTES_PRUEBA);
     // seguro: ningún bot se queda dando vueltas en su turno
     if (++enTurno > 80 && e.fase === 'principal' && id === jugadorEnTurno(e)) atorado++;
     if (enTurno > 80 && e.fase === 'principal' && id === jugadorEnTurno(e)) acc = e.comercio ? { tipo: 'cancelarOferta' } : { tipo: 'terminarTurno' };
@@ -89,4 +101,64 @@ test('final por estancamiento: con meta inalcanzable gana quien va arriba tras 1
   assert.ok(e.bitacora.some((b) => b.tipo === 'avisoEstancamiento' && b.datos.faltan === 5), 'faltó el aviso de la ronda 5');
   const max = Math.max(...e.jugadores.map((j) => puntos(e, j.id)));
   assert.equal(puntos(e, e.ganador), max);
+});
+
+// ---------------------------------------------------------------- Fase 3: Difícil y Diablo
+
+const reparto = (a, b, s, n) => Array.from({ length: n }, (_, i) => ((i + s + Math.floor(s / 4)) % 2 ? a : b));
+
+test('Difícil le gana a Medio (mismos asientos para los dos)', () => {
+  let gana = 0, esperado = 0;
+  const N = 40;
+  for (let s = 0; s < N; s++) {
+    const difs = reparto('dificil', 'medio', s, 3 + (s % 4));
+    esperado += difs.filter((d) => d === 'dificil').length / difs.length;
+    const e = partida(difs, 5000 + s);
+    if (e.jugadores.find((j) => j.id === e.ganador).dificultad === 'dificil') gana++;
+  }
+  console.log(`# Difícil ganó ${gana} de ${N} (con fuerzas iguales serían ${esperado.toFixed(1)})`);
+  assert.ok(gana >= N * 0.55, `Difícil solo ganó ${gana} de ${N}`);
+});
+
+test('Diablo juega partidas completas con su vista (3 y 6, Sin límites, estancamiento)', () => {
+  const e1 = partida(['diablo', 'dificil', 'medio'], 6001);
+  assert.ok(e1.ganador);
+  const e2 = partida(['diablo', 'medio', 'dificil', 'diablo', 'medio', 'dificil'], 6002, { construccionEspecial: true });
+  assert.ok(e2.ganador);
+  const e3 = partida(['diablo', 'dificil', 'diablo', 'medio'], 6003, { mazoIlimitado: true, piezasIlimitadas: true, puntosParaGanar: 14 });
+  assert.ok(e3.ganador);
+  const e4 = partida(['diablo', 'dificil', 'medio', 'dificil'], 6004, { puntosParaGanar: 40, repartoDoble: false });
+  assert.ok(e4.bitacora.findLast((b) => b.tipo === 'victoria').datos.estancamiento, 'debió terminar por estancamiento');
+});
+
+test('cuenta de cartas y mundos posibles: cuadran con lo que se ve y no tocan el estado real', () => {
+  const jugadores = ['a', 'b', 'c', 'd'].map((id) => ({ id, nombre: id, tipo: 'bot', dificultad: 'medio' }));
+  let e = crearPartida({ jugadores, semilla: 77 });
+  for (let k = 0; k < 600 && e.fase !== 'fin'; k++) {
+    const q = quienesActuan(e);
+    const id = q.length > 1 ? q[1] : q[0];
+    if (k % 40 === 0 && e.fase !== 'armado') {
+      const v = vistaPara(e, 'a');
+      const manos = estimarManos(v, 'a');
+      for (const j of e.jugadores) {
+        const total = Object.values(manos[j.id]).reduce((s, x) => s + x, 0);
+        assert.ok(Math.abs(total - Object.values(j.recursos).reduce((s, x) => s + x, 0)) < 1e-6, 'el total estimado no cuadra');
+        assert.ok(Object.values(manos[j.id]).every((x) => x >= -1e-9), 'cantidad negativa');
+      }
+      assert.deepEqual(manos.a, jugadorPorId(e, 'a').recursos, 'la mano propia debe ser exacta');
+      const antes = JSON.stringify(v);
+      const w = determinizar(v, 'a');
+      assert.equal(JSON.stringify(v), antes, 'determinizar no debe cambiar la vista');
+      assert.equal(w.mazo.length, e.mazo.length);
+      for (const j of e.jugadores) {
+        const wj = jugadorPorId(w, j.id);
+        assert.equal(Object.values(wj.recursos).reduce((s, x) => s + x, 0), Object.values(j.recursos).reduce((s, x) => s + x, 0));
+        assert.equal(wj.desarrollo.length, j.desarrollo.length);
+      }
+      // en el mundo posible se puede seguir jugando con el motor
+      const qw = quienesActuan(w);
+      assert.ok(accionesLegales(w, qw.length > 1 ? qw[1] : qw[0]).length > 0);
+    }
+    e = aplicar(e, id, elegirJugada(vistaPara(e, id), id, 'medio')).estado;
+  }
 });

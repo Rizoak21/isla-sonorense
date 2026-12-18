@@ -815,11 +815,39 @@ const FASES = {
 };
 
 /**
+ * Copia del estado para la siguiente jugada. El tablero (topología) no cambia después de crear la
+ * partida, así que se comparte; la bitácora solo crece, así que basta copiar la lista. Lo demás se
+ * copia completo. Es mucho más rápido que structuredClone del estado entero (los bots simulan miles).
+ */
+export function clonarEstado(estado) {
+  const e = {};
+  for (const k of Object.keys(estado)) {
+    if (k === 'tablero') e.tablero = estado.tablero;
+    else if (k === 'bitacora') e.bitacora = estado.bitacora.slice();
+    else e[k] = copiar(estado[k]);
+  }
+  return e;
+}
+
+/** Copia profunda de datos simples (objetos, listas, números, textos): el estado es JSON puro. */
+export function copiar(v) {
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) {
+    const out = new Array(v.length);
+    for (let i = 0; i < v.length; i++) out[i] = copiar(v[i]);
+    return out;
+  }
+  const out = {};
+  for (const k in v) out[k] = copiar(v[k]);
+  return out;
+}
+
+/**
  * Aplica una acción. No modifica el estado recibido: devuelve uno nuevo.
  * accion = { tipo, ...datos }
  */
 export function aplicar(estado, jugadorId, accion) {
-  const e = structuredClone(estado);
+  const e = clonarEstado(estado);
   const desde = e.bitacora.length;
   const jug = jugadorPorId(e, jugadorId);
   if (!jug) falla('Jugador desconocido');
