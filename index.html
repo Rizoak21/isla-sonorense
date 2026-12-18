@@ -12,8 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<link rel="stylesheet" href="web/estilos.css?v=7e11677c">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=7e11677c","./motor/datos.js":"./motor/datos.js?v=7e11677c","./motor/reglas.js":"./motor/reglas.js?v=7e11677c","./motor/sala.js":"./motor/sala.js?v=7e11677c","./motor/tablero.js":"./motor/tablero.js?v=7e11677c","./motor/vista.js":"./motor/vista.js?v=7e11677c","./web/app.js":"./web/app.js?v=7e11677c","./web/dados.js":"./web/dados.js?v=7e11677c","./web/piezas.js":"./web/piezas.js?v=7e11677c","./web/red.js":"./web/red.js?v=7e11677c","./web/tablero-svg.js":"./web/tablero-svg.js?v=7e11677c","./web/textos.js":"./web/textos.js?v=7e11677c","./web/ui.js":"./web/ui.js?v=7e11677c","./ia/bots.js":"./ia/bots.js?v=7e11677c","./ia/cartas.js":"./ia/cartas.js?v=7e11677c","./ia/diablo.js":"./ia/diablo.js?v=7e11677c","./ia/dificil.js":"./ia/dificil.js?v=7e11677c","./ia/evaluar.js":"./ia/evaluar.js?v=7e11677c","./ia/medio.js":"./ia/medio.js?v=7e11677c","./ia/mundo.js":"./ia/mundo.js?v=7e11677c","./ia/principiante.js":"./ia/principiante.js?v=7e11677c","./ia/valor.js":"./ia/valor.js?v=7e11677c","./ia/worker.js":"./ia/worker.js?v=7e11677c"}}</script>
+<meta name="version" content="b7cecbaf">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== 'b7cecbaf' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=b7cecbaf">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=b7cecbaf","./motor/datos.js":"./motor/datos.js?v=b7cecbaf","./motor/reglas.js":"./motor/reglas.js?v=b7cecbaf","./motor/sala.js":"./motor/sala.js?v=b7cecbaf","./motor/tablero.js":"./motor/tablero.js?v=b7cecbaf","./motor/vista.js":"./motor/vista.js?v=b7cecbaf","./web/app.js":"./web/app.js?v=b7cecbaf","./web/dados.js":"./web/dados.js?v=b7cecbaf","./web/piezas.js":"./web/piezas.js?v=b7cecbaf","./web/red.js":"./web/red.js?v=b7cecbaf","./web/tablero-svg.js":"./web/tablero-svg.js?v=b7cecbaf","./web/textos.js":"./web/textos.js?v=b7cecbaf","./web/ui.js":"./web/ui.js?v=b7cecbaf","./ia/bots.js":"./ia/bots.js?v=b7cecbaf","./ia/cartas.js":"./ia/cartas.js?v=b7cecbaf","./ia/diablo.js":"./ia/diablo.js?v=b7cecbaf","./ia/dificil.js":"./ia/dificil.js?v=b7cecbaf","./ia/evaluar.js":"./ia/evaluar.js?v=b7cecbaf","./ia/medio.js":"./ia/medio.js?v=b7cecbaf","./ia/mundo.js":"./ia/mundo.js?v=b7cecbaf","./ia/principiante.js":"./ia/principiante.js?v=b7cecbaf","./ia/valor.js":"./ia/valor.js?v=b7cecbaf","./ia/worker.js":"./ia/worker.js?v=b7cecbaf"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -34,9 +36,9 @@
     <h1>Saguaro Hexagonal</h1>
     <p class="lema">Coloniza la isla con madera, arcilla, lana, heno y mineral.</p>
     <div id="portada-elegir">
-      <div class="elecciones">
-        <button type="button" id="ir-anfitrion" class="eleccion oro"><b>Anfitrión</b><span>Crea la sala: tú eliges las reglas y los bots. Para jugar solo, deja todos los lugares con bots.</span></button>
-        <button type="button" id="ir-unirse" class="eleccion sec"><b>Unirse a sala</b><span>Entra a la sala de un amigo con su código de 5 letras o su enlace.</span></button>
+      <div class="opciones-portada">
+        <button type="button" id="ir-anfitrion" class="opcion-portada oro"><b>Anfitrión</b><span>Crea la sala: tú eliges las reglas y los bots. Para jugar solo, deja todos los lugares con bots.</span></button>
+        <button type="button" id="ir-unirse" class="opcion-portada sec"><b>Unirse a sala</b><span>Entra a la sala de un amigo con su código de 5 letras o su enlace.</span></button>
       </div>
       <div class="botones portada-btns"><button id="continuar" class="sec grande" hidden>Continuar partida</button><button id="volver-sala" class="sec grande" hidden>Volver a la sala</button></div>
     </div>
@@ -171,6 +173,6 @@
   // Guarda el juego en el aparato (sw.js) para instalarlo y jugar contra bots sin internet
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=7e11677c"></script>
+<script type="module" src="web/app.js?v=b7cecbaf"></script>
 </body>
 </html>

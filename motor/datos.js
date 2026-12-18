@@ -31,7 +31,7 @@ export const COSTOS = {
 
 export const PIEZAS = { camino: 15, poblado: 5, ciudad: 4 };
 
-export const COLORES = ['azul', 'rojo', 'naranja', 'blanco', 'verde', 'morado'];
+export const COLORES = ['azul', 'rojo', 'naranja', 'blanco', 'verde', 'morado', 'rosa', 'turquesa', 'negro', 'amarillo', 'rosaClaro', 'lima'];
 
 // Puntitos de cada número = combinaciones de dos dados que lo dan.
 export const PUNTITOS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };

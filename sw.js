@@ -7,33 +7,33 @@
 //   propia caja y al activarse borra las anteriores.
 // - Lo en línea (WebSocket del servidor de salas) no pasa por aquí.
 /* versión:inicio (lo escribe herramientas/versionar.mjs) */
-const VERSION = 'a9a34e28';
+const VERSION = '8dc80099';
 const ARCHIVOS = [
   "./",
-  "web/estilos.css?v=7e11677c",
-  "motor/azar.js?v=7e11677c",
-  "motor/datos.js?v=7e11677c",
-  "motor/reglas.js?v=7e11677c",
-  "motor/sala.js?v=7e11677c",
-  "motor/tablero.js?v=7e11677c",
-  "motor/vista.js?v=7e11677c",
-  "web/app.js?v=7e11677c",
-  "web/dados.js?v=7e11677c",
-  "web/piezas.js?v=7e11677c",
-  "web/red.js?v=7e11677c",
-  "web/tablero-svg.js?v=7e11677c",
-  "web/textos.js?v=7e11677c",
-  "web/ui.js?v=7e11677c",
-  "ia/bots.js?v=7e11677c",
-  "ia/cartas.js?v=7e11677c",
-  "ia/diablo.js?v=7e11677c",
-  "ia/dificil.js?v=7e11677c",
-  "ia/evaluar.js?v=7e11677c",
-  "ia/medio.js?v=7e11677c",
-  "ia/mundo.js?v=7e11677c",
-  "ia/principiante.js?v=7e11677c",
-  "ia/valor.js?v=7e11677c",
-  "ia/worker.js?v=7e11677c",
+  "web/estilos.css?v=b7cecbaf",
+  "motor/azar.js?v=b7cecbaf",
+  "motor/datos.js?v=b7cecbaf",
+  "motor/reglas.js?v=b7cecbaf",
+  "motor/sala.js?v=b7cecbaf",
+  "motor/tablero.js?v=b7cecbaf",
+  "motor/vista.js?v=b7cecbaf",
+  "web/app.js?v=b7cecbaf",
+  "web/dados.js?v=b7cecbaf",
+  "web/piezas.js?v=b7cecbaf",
+  "web/red.js?v=b7cecbaf",
+  "web/tablero-svg.js?v=b7cecbaf",
+  "web/textos.js?v=b7cecbaf",
+  "web/ui.js?v=b7cecbaf",
+  "ia/bots.js?v=b7cecbaf",
+  "ia/cartas.js?v=b7cecbaf",
+  "ia/diablo.js?v=b7cecbaf",
+  "ia/dificil.js?v=b7cecbaf",
+  "ia/evaluar.js?v=b7cecbaf",
+  "ia/medio.js?v=b7cecbaf",
+  "ia/mundo.js?v=b7cecbaf",
+  "ia/principiante.js?v=b7cecbaf",
+  "ia/valor.js?v=b7cecbaf",
+  "ia/worker.js?v=b7cecbaf",
   "motor/azar.js",
   "motor/datos.js",
   "motor/reglas.js",
@@ -128,6 +128,8 @@ self.addEventListener('fetch', (e) => {
   if (pedido.method !== 'GET') return;
   const url = new URL(pedido.url);
   if (url.origin !== location.origin) return;
+  // version.json delata un index.html viejo: siempre a la red, nunca de la copia guardada
+  if (url.pathname.endsWith('/version.json')) return;
   if (pedido.mode === 'navigate') {
     // solo la página del juego; prueba-motor.html y lo demás van directo a la red
     const ruta = url.pathname.slice(new URL(self.registration.scope).pathname.length);
