@@ -192,17 +192,33 @@ test('sala: oferta entre humanos y cambio de dificultad de un bot', () => {
   const pidDe = Object.keys(humanos).find((p) => humanos[p] === de);
   const otro = Object.keys(humanos).find((p) => p !== pidDe);
   const r = Object.entries(e.jugadores.find((j) => j.id === de).recursos).find(([, n]) => n > 0)[0];
-  sala.mensaje(pidDe, { t: 'jugada', s: ++s, accion: { tipo: 'proponerOferta', para: 'todos', da: { [r]: 1 }, pide: { [r === 'lana' ? 'heno' : 'lana']: 1 } } }, t);
+  const pedido = r === 'lana' ? 'heno' : 'lana';
+  sala.mensaje(pidDe, { t: 'jugada', s: ++s, accion: { tipo: 'proponerOferta', para: 'todos', da: { [r]: 1 }, pide: { [pedido]: 1 } } }, t);
   assert.ok(P().e.comercio, 'oferta abierta');
   assert.equal(ultimo(otro, 'partida').relojes.oferta, t + TIEMPOS_SALA.oferta);
-  // el otro humano rechaza; los bots contestan solos en 1 a 3 s (velocidad rápida: 0.3 a 0.8 s)
-  sala.mensaje(otro, { t: 'jugada', s: ++s, accion: { tipo: 'responderOferta', acepta: false } }, t + 100);
-  sala.tick(t + 900);
-  assert.ok(Object.values(P().e.comercio.respuestas).every((x) => x !== 'pendiente'), 'todos contestaron');
-  // nadie cierra: a los 45 s la oferta se cancela sola
-  sala.tick(t + TIEMPOS_SALA.oferta + 1);
-  assert.equal(P().e.comercio, null);
-  assert.ok(P().e.bitacora.some((b) => b.tipo === 'ofertaCancelada'));
+  // el otro humano contraofrece si tiene con qué (la oferta sube a 60 s y quien ofreció la cierra); si no, rechaza
+  const manoOtro = P().e.jugadores.find((j) => j.id === humanos[otro]).recursos;
+  const suya = Object.keys(manoOtro).find((x) => x !== r && x !== pedido && manoOtro[x] > 0);
+  if (suya) {
+    sala.mensaje(otro, { t: 'jugada', s: ++s, accion: { tipo: 'responderOferta', contra: { da: { [suya]: 1 }, pide: { [r]: 1 } } } }, t + 100);
+    assert.equal(P().e.comercio.respuestas[humanos[otro]], 'contra');
+    assert.equal(ultimo(pidDe, 'partida').relojes.oferta, t + TIEMPOS_SALA.oferta + TIEMPOS_SALA.contraoferta); // 45 + 15
+    sala.tick(t + 900);
+    sala.mensaje(pidDe, { t: 'jugada', s: ++s, accion: { tipo: 'cerrarOferta', con: humanos[otro] } }, t + 1000);
+    assert.equal(P().e.comercio, null);
+    const trato = P().e.bitacora.findLast((b) => b.tipo === 'trato');
+    assert.equal(trato.datos.contra, true);
+    assert.equal(trato.datos.recibe[suya], 1);
+  } else {
+    // los bots contestan solos en 1 a 3 s (velocidad rápida: 0.3 a 0.8 s)
+    sala.mensaje(otro, { t: 'jugada', s: ++s, accion: { tipo: 'responderOferta', acepta: false } }, t + 100);
+    sala.tick(t + 900);
+    assert.ok(Object.values(P().e.comercio.respuestas).every((x) => x !== 'pendiente'), 'todos contestaron');
+    // nadie cierra: a los 45 s la oferta se cancela sola
+    sala.tick(t + TIEMPOS_SALA.oferta + 1);
+    assert.equal(P().e.comercio, null);
+    assert.ok(P().e.bitacora.some((b) => b.tipo === 'ofertaCancelada'));
+  }
   // dificultad: no durante el turno del anfitrión; luego sí, y entra en la siguiente ronda
   const bot = Object.keys(P().niveles)[0];
   t += TIEMPOS_SALA.oferta + 10;

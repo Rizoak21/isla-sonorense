@@ -28,12 +28,17 @@ export const REGLAS_DEFECTO = {
 export const TIEMPOS_SALA = {
   aceptar: 90_000,        // para aceptar las reglas al entrar o cuando el anfitrión cambia algo
   oferta: 45_000,         // por oferta entre jugadores
+  contraoferta: 15_000,   // cada contraoferta le suma tiempo a la oferta
+  ofertaTope: 60_000,     // sin pasar de esto lo que le queda
   roboAcomodar: 10_000,   // robo boca abajo: la víctima acomoda sus cartas
   roboElegir: 15_000,     // y quien roba elige una
   gracia: 60_000,         // antes de empezar: cuánto se guarda el asiento de quien se desconecta
   inactiva: 6 * 3600_000, // la sala se borra tras estas horas sin actividad
   trasFin: 30 * 60_000,   // y media hora después de terminar la partida
 };
+
+/** Nuevo vencimiento de una oferta cuando llega una contraoferta: +15 s, sin quedar más de 60 s. */
+export const venceTrasContra = (vence, ahora) => Math.max(vence, Math.min(vence + TIEMPOS_SALA.contraoferta, ahora + TIEMPOS_SALA.ofertaTope));
 
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
 const entre = (v, a, b, d) => (Number.isFinite(Number(v)) ? Math.max(a, Math.min(b, Math.round(Number(v)))) : d);

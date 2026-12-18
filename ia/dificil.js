@@ -7,7 +7,7 @@
 import { RECURSOS, COSTOS } from '../motor/datos.js';
 import { crearAzar } from '../motor/azar.js';
 import {
-  accionesLegales, aplicar, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco,
+  accionesLegales, terminosTrato, aplicar, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco,
 } from '../motor/reglas.js';
 import { produccion, valorVertice, valorCamino, pipsHex, cercaDeGanar } from './valor.js';
 import { PESOS_DIFICIL, valorJugador, valorManoCompleta, valorCartaEsperada } from './evaluar.js';
@@ -51,10 +51,10 @@ export function elegirAccion(e, yo) {
     case 'construccionEspecial': return mejorJugada(e, yo, legales, { tipo: 'pasar' }).accion;
     case 'principal': {
       if (!enTurno) {
-        if (de('responderOferta').length) return { tipo: 'responderOferta', acepta: aceptaOferta(e, yo) };
+        if (de('responderOferta').length) return contestarOferta(e, yo, de('responderOferta'));
         return legales[0];
       }
-      if (e.comercio) return de('cancelarOferta')[0] || legales[0];
+      if (e.comercio) return cerrarOCancelar(e, yo, de('cerrarOferta')) || de('cancelarOferta')[0] || legales[0];
       return mejorJugada(e, yo, legales, { tipo: 'terminarTurno' }).accion;
     }
     default: return legales[0];
@@ -328,21 +328,52 @@ export function descarte(e, yo, cuantas) {
   return out;
 }
 
+/** Cuánto debe mejorar su mano para tratar con `otro`: al líder se le pide más; con quien va abajo, menos. */
+function umbralTrato(e, yo, otro) {
+  const l = lider(e, yo);
+  const yoPts = puntos(e, yo);
+  const suyos = puntosEstimados(e, yo, otro);
+  let umbral = 0.3;
+  if (otro === l.id && suyos >= yoPts) umbral += 0.6 + 0.3 * (suyos - yoPts);
+  if (suyos >= e.config.puntosParaGanar - 3) umbral += 1;
+  return umbral;
+}
+
+/** Cambio en su mano si recibe `recibe` y da `da` (-Infinity si no le alcanza). */
+function gananciaTrato(e, yo, recibe, da) {
+  const j = jugadorPorId(e, yo);
+  const despues = Object.fromEntries(RECURSOS.map((r) => [r, j.recursos[r] + (recibe[r] || 0) - (da[r] || 0)]));
+  if (RECURSOS.some((r) => despues[r] < 0)) return -Infinity;
+  return valorManoCompleta(e, yo, despues) - valorManoCompleta(e, yo, j.recursos);
+}
+
 export function aceptaOferta(e, yo) {
   const c = e.comercio;
   if (cercaDeGanar(e, c.de)) return false;
-  const j = jugadorPorId(e, yo);
-  const despues = Object.fromEntries(RECURSOS.map((r) => [r, j.recursos[r] + c.da[r] - c.pide[r]]));
-  if (RECURSOS.some((r) => despues[r] < 0)) return false;
-  const ganancia = valorManoCompleta(e, yo, despues) - valorManoCompleta(e, yo, j.recursos);
-  // al líder se le pide más; con quien va muy abajo se es más generoso
-  const l = lider(e, yo);
-  const yoPts = puntos(e, yo);
-  const suyos = puntosEstimados(e, yo, c.de);
-  let umbral = 0.3;
-  if (c.de === l.id && suyos >= yoPts) umbral += 0.6 + 0.3 * (suyos - yoPts);
-  if (suyos >= e.config.puntosParaGanar - 3) umbral += 1;
-  return ganancia >= umbral;
+  return gananciaTrato(e, yo, c.da, c.pide) >= umbralTrato(e, yo, c.de);
+}
+
+/** Trato hecho, la contraoferta cercana que más le conviene (pide más al líder) o Ni loco. */
+function contestarOferta(e, yo, opciones) {
+  if (aceptaOferta(e, yo)) return { tipo: 'responderOferta', acepta: true };
+  const c = e.comercio;
+  if (!cercaDeGanar(e, c.de)) {
+    const g = (a) => gananciaTrato(e, yo, a.contra.pide, a.contra.da);
+    const contra = mejorPor(opciones.filter((a) => a.contra), g);
+    if (contra && g(contra) >= umbralTrato(e, yo, c.de)) return contra;
+  }
+  return { tipo: 'responderOferta', acepta: false };
+}
+
+/** Cuando juega por quien ofreció: cierra con quien aceptó o con la contraoferta que le convenga. */
+function cerrarOCancelar(e, yo, cierres) {
+  const valor = (a) => {
+    if (cercaDeGanar(e, a.con)) return -Infinity;
+    const t = terminosTrato(e.comercio, a.con);
+    return gananciaTrato(e, yo, t.pide, t.da) - (e.comercio.respuestas[a.con] === 'contra' ? umbralTrato(e, yo, a.con) : 0);
+  };
+  const m = mejorPor(cierres, valor);
+  return m && valor(m) >= 0 ? m : null;
 }
 
 export { tasaBanco, COSTOS };

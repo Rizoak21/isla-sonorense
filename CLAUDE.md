@@ -132,6 +132,14 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
 
 - Ofertas entre jugadores: 45 s por oferta, contraoferta suma 15 s (tope 60 s), máximo 5
   ofertas por turno. El banco y los puertos no usan reloj (4:1, 3:1 o 2:1).
+- **Contraofertas (hechas, 18-dic-2026):** quien recibe una oferta tiene Ni loco, **Contraoferta** y Trato hecho.
+  La contraoferta empieza con la oferta volteada y se ajusta (Doy / Pido); va solo a quien ofreció, una por
+  jugador y por oferta, y le suma 15 s al reloj de la oferta sin que le queden más de 60 s (`venceTrasContra` en
+  `motor/sala.js`). Quien ofreció la ve en su lista ("Das … Recibes …") con "Cerrar trato". No cuenta como una
+  de sus 5 ofertas. Motor: `responderOferta` con `contra: { da, pide }` (desde el lado de quien contesta),
+  respuesta `'contra'`, `comercio.contras`, `terminosTrato`. Los bots Medio y Difícil contraofrecen cuando la
+  oferta no les conviene y una cercana sí (dar una carta menos, pedir una más o cambiar una carta;
+  `contraofertasCercanas`); Principiante no. Si un bot juega por quien ofreció, cierra la que le convenga.
 - Frases rápidas con un toque (se mandan como código, no texto). Los bots también las usan.
 - Chat solo entre humanos. La **bitácora** (últimos 3 turnos) va en panel aparte del chat.
 
@@ -280,12 +288,12 @@ SQLite después de cada jugada.
 
 1. Motor y tablero — **lista** (`npm test` pasa; publicada en GitHub Pages)
 2. Interfaz local: 1 humano contra bots — **lista** (18-dic-2026: Rizo jugó una partida de 6 completa en su
-   celular sin fallos). Pendiente para después: armado del tablero a mano (hoy siempre Sistema),
-   contraofertas, y que los bots propongan tratos.
+   celular sin fallos). Pendiente para después: armado del tablero a mano (hoy siempre Sistema)
+   y que los bots propongan tratos.
 3. Bots Medio, Difícil y Diablo — **hecha** (18-dic-2026; medidas en "Bots"). Falta el criterio: que Rizo
    juegue contra Difícil y Diablo y los sienta más fuertes.
 4. En línea (salas, reconexión, reloj de comercio y contraofertas) — **en curso** (18-dic-2026): servidor,
    sala, partida en línea, ofertas entre humanos con reloj de 45 s, reloj de turno y reconexión hechos, probados
-   en local (wrangler dev + dos navegadores) y servidor publicado en Cloudflare. Robo boca abajo hecho. Falta:
-   contraofertas.
+   en local (wrangler dev + dos navegadores) y servidor publicado en Cloudflare. Robo boca abajo y
+   contraofertas hechos (18-dic-2026). Falta: publicar el servidor con lo último y probarlo con amigos.
 5. Chat, bitácora, PWA, pulido (PWA instalable hecha el 18-dic-2026)

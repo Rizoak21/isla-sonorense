@@ -120,10 +120,14 @@ export function cercaDeGanar(e, jugId) {
 
 /** Cambio en el valor de la mano si acepta la oferta abierta. */
 export function gananciaOferta(e, jugId, P = PESOS_MEDIO) {
-  const c = e.comercio;
+  return gananciaTrato(e, jugId, e.comercio.da, e.comercio.pide, P);
+}
+
+/** Cambio en el valor de la mano si recibe `recibe` y da `da`. */
+export function gananciaTrato(e, jugId, recibe, da, P = PESOS_MEDIO) {
   const j = jugadorPorId(e, jugId);
   const antes = { ...j.recursos };
-  const despues = Object.fromEntries(RECURSOS.map((r) => [r, antes[r] + c.da[r] - c.pide[r]]));
+  const despues = Object.fromEntries(RECURSOS.map((r) => [r, antes[r] + (recibe[r] || 0) - (da[r] || 0)]));
   if (RECURSOS.some((r) => despues[r] < 0)) return -Infinity;
   const objs = objetivos(e, jugId, P);
   return valorMano(e, jugId, despues, objs, P) - valorMano(e, jugId, antes, objs, P);

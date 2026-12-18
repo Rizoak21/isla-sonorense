@@ -7,7 +7,7 @@
 import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { COLORES } from '../motor/datos.js';
-import { REGLAS_DEFECTO, TIEMPOS_SALA, NIVELES, limpiarReglas, configDeReglas, limpiarNombre, colorValido } from '../motor/sala.js';
+import { REGLAS_DEFECTO, TIEMPOS_SALA, venceTrasContra, NIVELES, limpiarReglas, configDeReglas, limpiarNombre, colorValido } from '../motor/sala.js';
 import { NOMBRE_COLOR } from '../web/textos.js';
 import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
 
@@ -449,9 +449,11 @@ export class Sala {
     if (e.fase === 'principal' && e.comercio) {
       const id = `${e.turno}:${e.ofertasTurno}`;
       if (P.oferta?.id !== id) {
-        P.oferta = { id, vence: ahora + TIEMPOS_SALA.oferta };
+        P.oferta = { id, vence: ahora + TIEMPOS_SALA.oferta, contras: 0 };
         P.respuestasBot = {};
       }
+      const contras = e.comercio.contraofertas || 0;
+      if (contras > (P.oferta.contras || 0)) { P.oferta.contras = contras; P.oferta.vence = venceTrasContra(P.oferta.vence, ahora); }
       for (const [jid, r] of Object.entries(e.comercio.respuestas)) {
         if (r === 'pendiente' && this.juegaSolo(jid) && !P.respuestasBot[jid]) P.respuestasBot[jid] = ahora + vel.respuesta[0] + this.azar() * (vel.respuesta[1] - vel.respuesta[0]);
         if (r !== 'pendiente' || !this.juegaSolo(jid)) delete P.respuestasBot[jid];

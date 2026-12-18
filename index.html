@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="59a656c6">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '59a656c6' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=59a656c6">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=59a656c6","./motor/datos.js":"./motor/datos.js?v=59a656c6","./motor/reglas.js":"./motor/reglas.js?v=59a656c6","./motor/sala.js":"./motor/sala.js?v=59a656c6","./motor/tablero.js":"./motor/tablero.js?v=59a656c6","./motor/vista.js":"./motor/vista.js?v=59a656c6","./web/app.js":"./web/app.js?v=59a656c6","./web/dados.js":"./web/dados.js?v=59a656c6","./web/piezas.js":"./web/piezas.js?v=59a656c6","./web/red.js":"./web/red.js?v=59a656c6","./web/tablero-svg.js":"./web/tablero-svg.js?v=59a656c6","./web/textos.js":"./web/textos.js?v=59a656c6","./web/ui.js":"./web/ui.js?v=59a656c6","./ia/bots.js":"./ia/bots.js?v=59a656c6","./ia/cartas.js":"./ia/cartas.js?v=59a656c6","./ia/diablo.js":"./ia/diablo.js?v=59a656c6","./ia/dificil.js":"./ia/dificil.js?v=59a656c6","./ia/evaluar.js":"./ia/evaluar.js?v=59a656c6","./ia/medio.js":"./ia/medio.js?v=59a656c6","./ia/mundo.js":"./ia/mundo.js?v=59a656c6","./ia/principiante.js":"./ia/principiante.js?v=59a656c6","./ia/valor.js":"./ia/valor.js?v=59a656c6","./ia/worker.js":"./ia/worker.js?v=59a656c6"}}</script>
+<meta name="version" content="cfc3dfbd">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== 'cfc3dfbd' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=cfc3dfbd">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=cfc3dfbd","./motor/datos.js":"./motor/datos.js?v=cfc3dfbd","./motor/reglas.js":"./motor/reglas.js?v=cfc3dfbd","./motor/sala.js":"./motor/sala.js?v=cfc3dfbd","./motor/tablero.js":"./motor/tablero.js?v=cfc3dfbd","./motor/vista.js":"./motor/vista.js?v=cfc3dfbd","./web/app.js":"./web/app.js?v=cfc3dfbd","./web/dados.js":"./web/dados.js?v=cfc3dfbd","./web/piezas.js":"./web/piezas.js?v=cfc3dfbd","./web/red.js":"./web/red.js?v=cfc3dfbd","./web/tablero-svg.js":"./web/tablero-svg.js?v=cfc3dfbd","./web/textos.js":"./web/textos.js?v=cfc3dfbd","./web/ui.js":"./web/ui.js?v=cfc3dfbd","./ia/bots.js":"./ia/bots.js?v=cfc3dfbd","./ia/cartas.js":"./ia/cartas.js?v=cfc3dfbd","./ia/diablo.js":"./ia/diablo.js?v=cfc3dfbd","./ia/dificil.js":"./ia/dificil.js?v=cfc3dfbd","./ia/evaluar.js":"./ia/evaluar.js?v=cfc3dfbd","./ia/medio.js":"./ia/medio.js?v=cfc3dfbd","./ia/mundo.js":"./ia/mundo.js?v=cfc3dfbd","./ia/principiante.js":"./ia/principiante.js?v=cfc3dfbd","./ia/valor.js":"./ia/valor.js?v=cfc3dfbd","./ia/worker.js":"./ia/worker.js?v=cfc3dfbd"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -177,6 +177,6 @@
   // Guarda el juego en el aparato (sw.js) para instalarlo y jugar contra bots sin internet
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=59a656c6"></script>
+<script type="module" src="web/app.js?v=cfc3dfbd"></script>
 </body>
 </html>

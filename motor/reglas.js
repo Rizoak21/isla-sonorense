@@ -745,41 +745,69 @@ function comerciarBanco(e, jug, { da, recibe, veces = 1 }) {
 
 // ---- comercio entre jugadores (el reloj de 45 s lo lleva el servidor o la interfaz)
 
+const limpiarCartas = (o) => Object.fromEntries(RECURSOS.map((r) => [r, Math.max(0, Math.min(30, Math.floor(Number(o?.[r]) || 0)))]));
+
 function proponerOferta(e, jug, { para = 'todos', da, pide }) {
   if (e.comercio) falla('Ya hay una oferta abierta');
   if (e.ofertasTurno >= e.config.maxOfertasPorTurno) falla('Ya hiciste el máximo de ofertas de este turno');
-  const limpio = (o) => Object.fromEntries(RECURSOS.map((r) => [r, Math.max(0, Math.min(30, Math.floor(Number(o?.[r]) || 0)))]));
-  const d = limpio(da);
-  const p = limpio(pide);
+  const d = limpiarCartas(da);
+  const p = limpiarCartas(pide);
   if (!totalCartas(d) || !totalCartas(p)) falla('La oferta debe dar y pedir algo');
   if (!alcanza(jug.recursos, d)) falla('No tienes lo que ofreces');
   if (para !== 'todos' && !Array.isArray(para)) falla('Elige a quién ofrecer');
   const destinos = e.jugadores.map((j) => j.id).filter((id) => id !== jug.id && (para === 'todos' || para.includes(id)));
   if (!destinos.length) falla('Elige a quién ofrecer');
-  e.comercio = { de: jug.id, da: d, pide: p, respuestas: Object.fromEntries(destinos.map((id) => [id, 'pendiente'])) };
+  e.comercio = { de: jug.id, da: d, pide: p, respuestas: Object.fromEntries(destinos.map((id) => [id, 'pendiente'])), contras: {}, contraofertas: 0 };
   e.ofertasTurno++;
   registrar(e, jug.id, 'oferta', { da: d, pide: p, para: destinos });
 }
 
-function responderOferta(e, jug, { acepta }) {
+function responderOferta(e, jug, { acepta, contra }) {
   const c = e.comercio;
   if (!c || c.respuestas[jug.id] == null) falla('No hay oferta para ti');
+  if (contra) return contraofertar(e, jug, contra);
   if (acepta && !alcanza(jug.recursos, c.pide)) falla('No tienes lo que te piden');
   c.respuestas[jug.id] = acepta ? 'acepta' : 'rechaza';
   registrar(e, jug.id, 'respuestaOferta', { acepta: !!acepta });
 }
 
+/** Contraoferta: quien recibe la oferta propone otro trato solo a quien ofreció (da y pide desde su lado).
+ *  Una por jugador y por oferta; quien ofreció puede cerrarla como un "Trato hecho". */
+function contraofertar(e, jug, { da, pide }) {
+  const c = e.comercio;
+  if (c.respuestas[jug.id] !== 'pendiente') falla('Ya contestaste esta oferta');
+  const d = limpiarCartas(da), p = limpiarCartas(pide);
+  if (!totalCartas(d) || !totalCartas(p)) falla('La contraoferta debe dar y pedir algo');
+  if (RECURSOS.some((r) => d[r] && p[r])) falla('No puedes dar y pedir el mismo recurso');
+  if (RECURSOS.every((r) => d[r] === c.pide[r] && p[r] === c.da[r])) falla('Es la misma oferta: mejor acéptala');
+  if (!alcanza(jug.recursos, d)) falla('No tienes lo que ofreces');
+  c.respuestas[jug.id] = 'contra';
+  // se guarda desde el lado de quien ofreció, igual que la oferta: da = lo que él da, pide = lo que recibe
+  c.contras = { ...(c.contras || {}), [jug.id]: { da: p, pide: d } };
+  c.contraofertas = (c.contraofertas || 0) + 1;
+  registrar(e, jug.id, 'contraoferta', { para: c.de, da: d, pide: p });
+}
+
+/** Lo que se cambia al cerrar con `con`: la oferta tal cual o su contraoferta (desde el lado de quien ofreció). */
+export function terminosTrato(c, con) {
+  const r = c?.respuestas[con];
+  if (r === 'acepta') return { da: c.da, pide: c.pide };
+  if (r === 'contra' && c.contras?.[con]) return c.contras[con];
+  return null;
+}
+
 function cerrarOferta(e, jug, { con }) {
   const c = e.comercio;
   if (!c || c.de !== jug.id) falla('No tienes una oferta abierta');
-  if (c.respuestas[con] !== 'acepta') falla('Ese jugador no aceptó');
+  const t = terminosTrato(c, con);
+  if (!t) falla('Ese jugador no aceptó');
   const otro = jugadorPorId(e, con);
-  if (!alcanza(jug.recursos, c.da) || !alcanza(otro.recursos, c.pide)) falla('Alguien ya no tiene las cartas');
+  if (!alcanza(jug.recursos, t.da) || !alcanza(otro.recursos, t.pide)) falla('Alguien ya no tiene las cartas');
   for (const r of RECURSOS) {
-    jug.recursos[r] += c.pide[r] - c.da[r];
-    otro.recursos[r] += c.da[r] - c.pide[r];
+    jug.recursos[r] += t.pide[r] - t.da[r];
+    otro.recursos[r] += t.da[r] - t.pide[r];
   }
-  registrar(e, jug.id, 'trato', { con, da: c.da, recibe: c.pide });
+  registrar(e, jug.id, 'trato', { con, da: t.da, recibe: t.pide, contra: c.respuestas[con] === 'contra' });
   e.comercio = null;
 }
 
@@ -969,6 +997,29 @@ function registrar(e, jugador, tipo, datos) {
 
 // ---------------------------------------------------------------- acciones legales (bots e interfaz)
 
+/** Unas pocas contraofertas cerca de la oferta (para los bots; una persona puede proponer cualquiera):
+ *  dar una carta menos, pedir una más de lo mismo, o dar otra carta en lugar de una. Desde el lado de quien contesta. */
+export function contraofertasCercanas(c, mano) {
+  const baseDa = { ...c.pide }, basePide = { ...c.da };
+  const out = [];
+  const vistas = new Set();
+  const poner = (da, pide) => {
+    if (!totalCartas(da) || !totalCartas(pide) || !alcanza(mano, da)) return;
+    if (RECURSOS.some((r) => da[r] && pide[r])) return;
+    if (RECURSOS.every((r) => da[r] === baseDa[r] && pide[r] === basePide[r])) return;
+    const clave = JSON.stringify([da, pide]);
+    if (vistas.has(clave)) return;
+    vistas.add(clave);
+    out.push({ da, pide });
+  };
+  for (const r of RECURSOS) {
+    if (baseDa[r]) poner({ ...baseDa, [r]: baseDa[r] - 1 }, basePide);
+    if (basePide[r]) poner(baseDa, { ...basePide, [r]: basePide[r] + 1 });
+    if (baseDa[r]) for (const s of RECURSOS) if (s !== r && !basePide[s]) poner({ ...baseDa, [r]: baseDa[r] - 1, [s]: baseDa[s] + 1 }, basePide);
+  }
+  return out;
+}
+
 export function accionesLegales(e, jugadorId) {
   if (!quienesActuan(e).includes(jugadorId)) return [];
   const jug = jugadorPorId(e, jugadorId);
@@ -1056,11 +1107,15 @@ export function accionesLegales(e, jugadorId) {
         if (e.comercio?.respuestas[jug.id] === 'pendiente') {
           out.push({ tipo: 'responderOferta', acepta: false });
           if (alcanza(jug.recursos, e.comercio.pide)) out.push({ tipo: 'responderOferta', acepta: true });
+          for (const contra of contraofertasCercanas(e.comercio, jug.recursos)) out.push({ tipo: 'responderOferta', contra });
         }
         break;
       }
       if (e.comercio) {
-        for (const [id, r] of Object.entries(e.comercio.respuestas)) if (r === 'acepta') out.push({ tipo: 'cerrarOferta', con: id });
+        for (const id of Object.keys(e.comercio.respuestas)) {
+          const t = terminosTrato(e.comercio, id);
+          if (t && alcanza(jug.recursos, t.da)) out.push({ tipo: 'cerrarOferta', con: id });
+        }
         out.push({ tipo: 'cancelarOferta' });
         break;
       }

@@ -1,9 +1,9 @@
 // Bot Medio: función de valor simple. Recibe la vista del bot y elige entre las jugadas legales.
 import { RECURSOS, COSTOS } from '../motor/datos.js';
-import { accionesLegales, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco, largoCamino } from '../motor/reglas.js';
+import { accionesLegales, terminosTrato, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco, largoCamino } from '../motor/reglas.js';
 import {
   PESOS_MEDIO as P, produccion, valorVertice, valorCamino, pipsHex, faltantes, mejorObjetivo, objetivos, valorMano,
-  cercaDeGanar, gananciaOferta,
+  cercaDeGanar, gananciaOferta, gananciaTrato,
 } from './valor.js';
 
 const mejorPor = (lista, f) => {
@@ -36,10 +36,10 @@ export function elegirAccion(e, yo) {
     case 'construccionEspecial': return construirAlgo(e, yo, legales, { especial: true }) || { tipo: 'pasar' };
     case 'principal': {
       if (!enTurno) {
-        if (de('responderOferta').length) return { tipo: 'responderOferta', acepta: aceptaOferta(e, yo) };
+        if (de('responderOferta').length) return contestarOferta(e, yo, de('responderOferta'));
         return legales[0];
       }
-      if (e.comercio) return de('cancelarOferta')[0] || legales[0];
+      if (e.comercio) return cerrarOCancelar(e, yo, de('cerrarOferta')) || de('cancelarOferta')[0] || legales[0];
       return jugarCarta(e, yo, legales) || construirAlgo(e, yo, legales) || comerciar(e, yo, legales) || { tipo: 'terminarTurno' };
     }
     default: return legales[0];
@@ -194,6 +194,27 @@ export function descarte(e, yo, cuantas) {
 export function aceptaOferta(e, yo) {
   if (cercaDeGanar(e, e.comercio.de)) return false;
   return gananciaOferta(e, yo) >= P.umbralTrato;
+}
+
+/** Trato hecho si le conviene; si no, la mejor contraoferta cercana que sí le convenga; si no, Ni loco. */
+function contestarOferta(e, yo, opciones) {
+  if (aceptaOferta(e, yo)) return { tipo: 'responderOferta', acepta: true };
+  if (!cercaDeGanar(e, e.comercio.de)) {
+    const contra = mejorPor(opciones.filter((a) => a.contra), (a) => gananciaTrato(e, yo, a.contra.pide, a.contra.da));
+    if (contra && gananciaTrato(e, yo, contra.contra.pide, contra.contra.da) >= P.umbralTrato) return contra;
+  }
+  return { tipo: 'responderOferta', acepta: false };
+}
+
+/** Cuando juega por quien ofreció: cierra su propia oferta si alguien aceptó, o una contraoferta que le convenga. */
+function cerrarOCancelar(e, yo, cierres) {
+  const valor = (a) => {
+    const t = terminosTrato(e.comercio, a.con);
+    if (cercaDeGanar(e, a.con)) return -Infinity;
+    return gananciaTrato(e, yo, t.pide, t.da) - (e.comercio.respuestas[a.con] === 'contra' ? P.umbralTrato : 0);
+  };
+  const m = mejorPor(cierres, valor);
+  return m && valor(m) >= 0 ? m : null;
 }
 
 export { COSTOS };
