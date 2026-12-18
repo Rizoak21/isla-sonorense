@@ -1,9 +1,9 @@
 // Conexión con el servidor de salas (Fase 4). Un WebSocket por sala; si se cae, vuelve a conectar solo
 // y el servidor reconoce al jugador por su llave personal (guardada en este aparato).
 
-/** Dirección del servidor de salas. Vacía = todavía no está publicado (solo se juega contra bots).
+/** Dirección del servidor de salas (Cloudflare, cuenta de Rizo; publicado el 18-dic-2026).
  *  Para probar con un servidor local: ?servidor=ws://localhost:8787 en la dirección de la página. */
-export const SERVIDOR_PUBLICADO = '';
+export const SERVIDOR_PUBLICADO = 'wss://isla-sonorense.saguaro-hex-21.workers.dev';
 
 export function urlServidor() {
   try {

@@ -62,7 +62,7 @@ Esperanza, Pueblo Yaqui…), luego Sonora; está en `motor/datos.js`.
   bots) y **Unirse a sala** (escribir el código; el enlace `?sala=` lo abre ya escrito). Menú del anfitrión ("Tu
   sala"): código visible, Copiar código, Copiar enlace, Invitar (menú de compartir, si el aparato lo tiene),
   asientos (tú + bots con nivel), reglas con su ojito y Jugar.
-- **Sala en línea (hecha en local, 18-dic-2026; falta publicar el servidor):** al abrir "Tu sala" se crea en el
+- **Sala en línea (hecha, 18-dic-2026; servidor publicado):** al abrir "Tu sala" se crea en el
   servidor. Cada asiento puede ser bot (con nivel) o **Abierto (amigo)**; quien entra se sienta en el primer
   asiento abierto (si no hay, queda mirando) y el anfitrión ve su nombre, si ya **aceptó** o cuántos segundos le
   quedan, o "Sin conexión", y una ✕ para **sacarlo** (ya no puede volver a esa sala). Candado para **cerrar la
@@ -219,6 +219,9 @@ Interfaz en GitHub Pages. Contra bots todo corre en el navegador (bots en Web Wo
 En línea: **Cloudflare Workers + Durable Objects**, un objeto por sala, estado guardado en
 SQLite después de cada jugada.
 
+- **Publicado (18-dic-2026)** en la cuenta de Cloudflare de Rizo: `https://isla-sonorense.saguaro-hex-21.workers.dev`
+  (`SERVIDOR_PUBLICADO` en `web/red.js`). Para subir cambios del servidor: `git pull` y `npm run publicar` desde la PC
+  de Rizo (Node 22.19 o más nuevo; este entorno de Claude no llega a Cloudflare).
 - `servidor/sala.js`: la sala sin red (se prueba en `pruebas/sala.test.js`); `servidor/worker.js`: Worker +
   Durable Object `SalaDO` con WebSockets que duermen (hibernación) y alarma para relojes y bots;
   `wrangler.toml` en la raíz. Reglas de la sala compartidas en `motor/sala.js`; conexión de la página en `web/red.js`.
@@ -263,7 +266,7 @@ SQLite después de cada jugada.
 3. Bots Medio, Difícil y Diablo — **hecha** (18-dic-2026; medidas en "Bots"). Falta el criterio: que Rizo
    juegue contra Difícil y Diablo y los sienta más fuertes.
 4. En línea (salas, reconexión, reloj de comercio y contraofertas) — **en curso** (18-dic-2026): servidor,
-   sala, partida en línea, ofertas entre humanos con reloj de 45 s, reloj de turno y reconexión hechos y probados
-   en local (wrangler dev + dos navegadores). Falta: publicar en Cloudflare (cuenta de Rizo), contraofertas, y el
+   sala, partida en línea, ofertas entre humanos con reloj de 45 s, reloj de turno y reconexión hechos, probados
+   en local (wrangler dev + dos navegadores) y servidor publicado en Cloudflare. Falta: contraofertas, y el
    robo entre humanos (reordenar y elegir boca abajo).
 5. Chat, bitácora, PWA, pulido
