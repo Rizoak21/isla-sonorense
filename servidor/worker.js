@@ -2,13 +2,19 @@
 // con WebSockets que pueden dormir (hibernación) y el estado guardado en SQLite después de cada jugada.
 //
 //   GET /sala/K7MQ2   (WebSocket)  conexión a la sala; el primer mensaje es { t: 'hola', llave, ... }
+//   POST /comentarios          un comentario de un jugador (texto JSON; lo guarda el buzón)
+//   GET  /comentarios?clave=…  los comentarios (solo con la clave CLAVE_BUZON: npx wrangler secret put CLAVE_BUZON)
+//   POST /comentarios/borrar   { clave, ids } borra los ya leídos
 //   GET /             estado del servidor (para revisar que está vivo)
 
 import { DurableObject } from 'cloudflare:workers';
 import { Sala } from './sala.js';
 import { codigoValido } from '../motor/sala.js';
+import { limpiarComentario, LIMITES_BUZON } from './buzon.js';
 
-const ENCABEZADOS = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/plain; charset=utf-8' };
+const ENCABEZADOS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'text/plain; charset=utf-8' };
+const JSON_ENC = { ...ENCABEZADOS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+const respuesta = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: JSON_ENC });
 
 // Freno a quien prueba muchos códigos seguidos (por aislado; suficiente para un grupo de amigos).
 const intentos = new Map();
@@ -33,10 +39,75 @@ export default {
       const stub = env.SALAS.get(env.SALAS.idFromName(m[1]));
       return stub.fetch(req);
     }
+    if (url.pathname.startsWith('/comentarios')) return comentarios(req, env, url);
     if (url.pathname === '/') return new Response('Saguaro Hexagonal: servidor de salas en línea', { headers: ENCABEZADOS });
     return new Response('No existe', { status: 404, headers: ENCABEZADOS });
   },
 };
+
+// Comentarios de los jugadores: un solo Durable Object ('buzon') con su tabla en SQLite.
+const enviosBuzon = new Map();
+function claveCorrecta(env, clave) {
+  const k = env.CLAVE_BUZON;
+  if (!k || typeof clave !== 'string' || clave.length !== k.length) return false;
+  let d = 0;
+  for (let i = 0; i < k.length; i++) d |= k.charCodeAt(i) ^ clave.charCodeAt(i);
+  return d === 0;
+}
+async function comentarios(req, env, url) {
+  const buzon = env.BUZON.get(env.BUZON.idFromName('buzon'));
+  if (req.method === 'POST' && url.pathname === '/comentarios') {
+    const ip = req.headers.get('CF-Connecting-IP') || 'local', ahora = Date.now();
+    const x = enviosBuzon.get(ip) || { n: 0, desde: ahora };
+    if (ahora - x.desde > 10 * 60_000) { x.n = 0; x.desde = ahora; }
+    if (++x.n > LIMITES_BUZON.porIp) return respuesta({ error: 'Demasiados comentarios seguidos; espera unos minutos' }, 429);
+    enviosBuzon.set(ip, x);
+    if (enviosBuzon.size > 5000) enviosBuzon.clear();
+    const texto = await req.text();
+    if (texto.length > 8000) return respuesta({ error: 'Comentario demasiado largo' }, 413);
+    let c; try { c = JSON.parse(texto); } catch { return respuesta({ error: 'Comentario no válido' }, 400); }
+    const r = limpiarComentario(c, ahora);
+    if (r.error) return respuesta({ error: r.error }, 400);
+    return respuesta(await buzon.guardar(r.ok));
+  }
+  if (!env.CLAVE_BUZON) return respuesta({ error: 'Falta poner la clave del buzón (npx wrangler secret put CLAVE_BUZON)' }, 503);
+  if (req.method === 'GET' && url.pathname === '/comentarios') {
+    if (!claveCorrecta(env, url.searchParams.get('clave'))) return respuesta({ error: 'Clave incorrecta' }, 403);
+    return respuesta({ comentarios: await buzon.lista() });
+  }
+  if (req.method === 'POST' && url.pathname === '/comentarios/borrar') {
+    let c; try { c = JSON.parse(await req.text()); } catch { return respuesta({ error: 'No válido' }, 400); }
+    if (!claveCorrecta(env, c?.clave)) return respuesta({ error: 'Clave incorrecta' }, 403);
+    const ids = Array.isArray(c.ids) ? c.ids.filter(Number.isInteger).slice(0, 5000) : [];
+    return respuesta({ borrados: await buzon.borrar(ids) });
+  }
+  return respuesta({ error: 'No existe' }, 404);
+}
+
+export class BuzonDO extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS comentarios (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, datos TEXT NOT NULL)');
+  }
+
+  guardar(c) {
+    const fila = this.sql.exec('INSERT INTO comentarios (fecha, datos) VALUES (?, ?) RETURNING id', c.fecha, JSON.stringify(c)).one();
+    // tope: se van los más viejos
+    this.sql.exec('DELETE FROM comentarios WHERE id <= ?', fila.id - LIMITES_BUZON.guardados);
+    return { ok: true, id: fila.id };
+  }
+
+  lista() {
+    return this.sql.exec('SELECT id, datos FROM comentarios ORDER BY id DESC').toArray().map((f) => ({ id: f.id, ...JSON.parse(f.datos) }));
+  }
+
+  borrar(ids) {
+    let n = 0;
+    for (const id of ids) n += this.sql.exec('DELETE FROM comentarios WHERE id = ?', id).rowsWritten;
+    return n;
+  }
+}
 
 export class SalaDO extends DurableObject {
   constructor(ctx, env) {

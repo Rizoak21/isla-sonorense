@@ -8,6 +8,16 @@ compatibility_date = "2025-09-01"
 name = "SALAS"
 class_name = "SalaDO"
 
+[[durable_objects.bindings]]
+name = "BUZON"
+class_name = "BuzonDO"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SalaDO"]
+
+# Buzón de comentarios de los jugadores. Para leerlos hace falta una clave (una sola vez, desde la PC):
+#   npx wrangler@4 secret put CLAVE_BUZON
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["BuzonDO"]

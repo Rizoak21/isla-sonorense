@@ -183,6 +183,16 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
   mensaje, 1 mensaje (o frase) por segundo, se guardan los últimos 100 en la sala (`CHAT` en `servidor/sala.js`) y
   quien vuelve los recibe. Lo escrito se pinta como texto, nunca como HTML. En el celular, al escribir, la caja y
   los últimos mensajes suben arriba para que el teclado no los tape.
+- **Comentarios de los jugadores (hecho, 18-dic-2026, Rizo):** dos tipos. **Durante la partida:** menú ☰ → "Dejar un
+  comentario": Algo falló / Una idea / Otra cosa, texto (1000 caracteres) y firma (tu nombre, opcional). **Al final:**
+  en la ventana de resultados, "¿Qué tal la partida?" con 5 estrellas; un toque abre la ventana con las estrellas, "Lo que
+  más te gustó" y "Lo que mejorarías"; al mandar vuelve a los resultados con "¡Gracias por tu opinión!". Cada comentario
+  lleva solo: versión, aparato (sistema y navegador), pantalla, en línea o contra bots (y sala), jugadores, niveles de
+  bots, turno, puntos y si ganó. Sin internet se guarda en el aparato y se manda solo al volver la red
+  (`web/comentarios.js`). Servidor: `POST /comentarios` → Durable Object `BuzonDO` (SQLite, máximo 3000, 20 por aparato
+  cada 10 min; limpieza en `servidor/buzon.js`). Rizo los lee en **`comentarios.html`** (https://rizoak21.github.io/isla-sonorense/comentarios.html)
+  con la clave del buzón: resumen, filtros (Durante, Al final, Fallas, Ideas), Copiar los mostrados (para pegárselos a
+  Claude) y Borrar. La clave se pone una vez desde la PC: `npx wrangler@4 secret put CLAVE_BUZON`.
 - **Bitácora:** cada línea lleva icono (la pieza construida en el color del jugador, un dado o el punto de su
   color) y cada turno dice de quién es ("Turno 12 · Ana").
 
@@ -297,6 +307,9 @@ SQLite después de cada jugada.
   `chat` (`historial` al entrar o `m` con cada mensaje), `chatEspera`, `aviso`, `error`, `fuera`, `rechazo`. Al terminar se ve todo.
 - Los bots juegan en el servidor; Diablo piensa con 16 mundos fijos (en Workers el reloj no avanza mientras
   calcula): unos 55 ms por decisión, 0.6 s la más larga.
+- **Buzón de comentarios:** `POST /comentarios` (texto JSON), `GET /comentarios?clave=…` y `POST /comentarios/borrar`
+  (`{ clave, ids }`); la clave es el secreto `CLAVE_BUZON` de Cloudflare (sin él, leer responde 503). Migración `v2` en
+  `wrangler.toml` crea `BuzonDO`. Para probar en local: archivo `.dev.vars` con `CLAVE_BUZON=…` (no va al repositorio).
 - La sala se borra 6 h sin actividad o media hora después de terminar. Freno a quien prueba muchos códigos.
 - Probar en la PC: `npm run servidor` (wrangler dev, puerto 8787) y abrir el juego con `?servidor=ws://localhost:8787`
   (se queda guardado en ese navegador). Publicar: `npm run publicar` y poner la dirección `wss://…` en
@@ -345,5 +358,5 @@ SQLite después de cada jugada.
    contraofertas hechos (18-dic-2026); armado a mano en línea hecho (18-dic-2026). Falta: publicar el servidor con lo
    último y probarlo con amigos.
 5. Chat, bitácora, PWA, pulido — **en curso**: PWA instalable (18-dic-2026); chat entre humanos con frases rápidas
-   y bitácora con iconos (18-dic-2026). Falta: publicar el servidor con el chat (`npm run publicar`) y el pulido
+   y bitácora con iconos (18-dic-2026); comentarios de los jugadores durante y al final de la partida (18-dic-2026). Falta: publicar el servidor con el chat y el buzón (`npm run publicar` y `npx wrangler@4 secret put CLAVE_BUZON`) y el pulido
    que salga al jugar con amigos.

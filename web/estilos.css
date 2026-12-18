@@ -598,3 +598,29 @@ button.ficha-bolsa:not(:disabled) { cursor: pointer; }
 .bit-dado { width: 12px; height: 12px; }
 .bit-punto { width: 8px; height: 8px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.5); }
 .bit-punto.neutro { background: var(--tenue); width: 6px; height: 6px; transform: rotate(45deg); border-radius: 1px; border: 0; }
+
+/* ------------------------------------------------ comentarios para mejorar el juego */
+.modal.comentario .campo { margin-top: 8px; }
+.modal.comentario textarea { width: 100%; resize: vertical; min-height: 3.4em; max-height: 40vh; background: var(--crema); color: var(--cafe); border: 1px solid #5C4210; border-radius: 8px; padding: 0.45em 0.6em; font: inherit; font-weight: 400; line-height: 1.3; }
+.modal.comentario .com-firma { flex-direction: row; align-items: center; gap: 10px; }
+.modal.comentario .com-firma input { flex: 1; min-width: 0; }
+.com-tipo button { min-height: 36px; padding: 0 0.6em; white-space: nowrap; }
+.com-error { color: #FFB4A9; margin: 6px 0 0; }
+.com-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.com-estrellas { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#com-que-tal { color: var(--oro-claro); font-weight: 700; }
+.estrellas { display: flex; gap: 4px; }
+button.estrella { width: 40px; height: 40px; min-height: 0; padding: 4px; border-radius: 8px; background: none; border: none; color: rgba(181, 212, 244, 0.35); box-shadow: none; }
+button.estrella svg { width: 100%; height: 100%; display: block; }
+button.estrella.on { color: var(--oro-claro); }
+@media (hover: hover) {
+  .estrellas:hover button.estrella { color: var(--oro-claro); }
+  .estrellas button.estrella:hover ~ button.estrella { color: rgba(181, 212, 244, 0.35); }
+}
+.opinion { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; color: var(--suave); }
+.opinion-lista { text-align: center; margin-top: 10px; }
+@media (max-height: 430px) {
+  .modal.comentario .campo { margin-top: 5px; }
+  button.estrella { width: 36px; height: 36px; }
+  .opinion { margin-top: 6px; }
+}

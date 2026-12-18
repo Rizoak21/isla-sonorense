@@ -13,6 +13,7 @@ import { icono, costo, cartaRecurso, cartaGrande, cartaMini, pieza, selectorCant
 import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
 import { Conexion, unirVista, urlServidor, llaveDeSala } from './red.js';
 import { Chat, textoMensaje } from './chat.js';
+import { enviarComentario, mandarPendientes, contextoAparato } from './comentarios.js';
 import { LETRAS_SALA, codigoValido, NIVELES, TIEMPOS_SALA, venceTrasContra, jugadorQueColoca, CARTAS_POR_TURNO } from '../motor/sala.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -1588,7 +1589,7 @@ function sorteo() {
 }
 
 function victoria() {
-  if (modalAbierto('victoria')) return;
+  if (modalAbierto('victoria') || modalAbierto('opinion')) return;
   const e = app.e;
   const filas = e.orden.map((id) => ({ id, p: puntos(e, id), mon: jugadorPorId(e, id).desarrollo.filter((c) => c.tipo === 'monumento').length }))
     .sort((a, b) => b.p - a.p)
@@ -1603,8 +1604,13 @@ function victoria() {
     ? `<div class="botones"><button class="sec" id="v-reglas" title="Vuelves a la sala para cambiar reglas o asientos${app.enLinea ? '; los demás aceptan los cambios' : ''}">Cambiar reglas</button><button class="oro" id="v-revancha" title="Otra partida con las mismas reglas y los mismos jugadores">Revancha</button></div>
        <div class="botones"><button class="sec" id="v-tablero">Ver el tablero</button>${salir}</div>`
     : `<div class="botones"><button class="sec" id="v-tablero">Ver el tablero</button>${salir}</div>`;
-  abrirModal(`<h2>${e.ganador === app.yo ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</h2>${porEst}<div class="rondas">${filas}</div>${nota}${botones}`, { cerrable: true });
+  // opinión de la partida (solo quien jugó): un toque en las estrellas abre la ventana para contar más
+  const opinion = !app.yo ? '' : app.opinionDada === claveOpinion()
+    ? '<p class="nota opinion-lista">¡Gracias por tu opinión!</p>'
+    : `<div class="opinion"><span>¿Qué tal la partida?</span>${estrellasHtml()}</div>`;
+  const caja = abrirModal(`<h2>${e.ganador === app.yo ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</h2>${porEst}<div class="rondas">${filas}</div>${opinion}${nota}${botones}`, { cerrable: true });
   $('#modal').dataset.tipo = 'victoria';
+  $$('.opinion .estrella', caja).forEach((b) => (b.onclick = () => opinionFinal(Number(b.dataset.e))));
   $('#v-tablero').onclick = cerrarModal;
   $('#v-salir').onclick = () => { cerrarModal(); if (app.enLinea) return salirDeLinea(true); localStorage.removeItem(GUARDADO); salirAlInicio(); };
   if (!decide) return;
@@ -2138,6 +2144,7 @@ function menu() {
   const enLinea = app.enLinea;
   const caja = abrirModal(`<h2>Menú</h2>${enLinea ? `<p class="nota">Sala <b>${app.sala?.codigo || ''}</b>. La partida la guarda el servidor: si se corta la conexión, vuelves a tu asiento solo.</p>` : '<label class="campo">Velocidad de los bots <select id="m-vel"><option value="lenta">Lenta</option><option value="normal">Normal</option><option value="rapida">Instantánea</option></select></label>'}
     <button class="sec ancho" id="m-costos">Ver la carta de costos</button>
+    <button class="sec ancho" id="m-comentario">Dejar un comentario</button>
     ${enLinea ? '<p class="nota">Si sales de la sala, un bot Medio juega por ti. Puedes volver con el código.</p>' : '<p class="nota">La partida se guarda sola en este aparato después de cada jugada.</p>'}
     <div class="botones"><button class="sec" id="m-salir">${enLinea ? 'Salir de la sala' : 'Salir al inicio'}</button><button class="oro" id="m-seguir">Seguir jugando</button></div>`);
   $('#modal').dataset.tipo = 'menu';
@@ -2146,8 +2153,109 @@ function menu() {
     $('#m-vel', caja).onchange = (ev) => { app.prefs.velocidad = ev.target.value; localStorage.setItem(PREFS, JSON.stringify(app.prefs)); };
   }
   $('#m-costos', caja).onclick = costos;
+  $('#m-comentario', caja).onclick = comentarioDurante;
   $('#m-salir', caja).onclick = () => { cerrarModal(); if (enLinea) salirDeLinea(true); else salirAlInicio(); };
   $('#m-seguir', caja).onclick = cerrarModal;
+}
+
+// ---------------------------------------------------------------- comentarios para mejorar el juego
+
+/** Lo que va solo con el comentario: aparato, versión y en qué punto de la partida estabas. */
+function contextoComentario() {
+  const e = app.e;
+  const c = { ...contextoAparato(), enLinea: !!app.enLinea };
+  if (app.enLinea && app.sala?.codigo) c.sala = app.sala.codigo;
+  if (e) {
+    c.jugadores = e.jugadores.length;
+    c.turno = e.turno;
+    c.fase = String(e.fase || '');
+    c.meta = e.config?.puntosParaGanar ?? 10;
+    const bots = e.jugadores.filter((j) => j.tipo === 'bot').map((j) => DIFICULTADES[j.dificultad] || j.dificultad);
+    if (bots.length) c.bots = bots.join(', ');
+    if (app.yo) c.puntos = puntos(e, app.yo);
+    if (e.ganador) c.gano = e.ganador === app.yo ? 'yo' : 'otro';
+  }
+  return c;
+}
+
+/** Firma del comentario: tu nombre en el juego (se puede cambiar o dejar vacío). */
+const firmaComentario = () => nombreParaSala() || (app.yo && app.e ? nombre(app.yo) : '');
+
+function avisoEnviado(r) {
+  if (r.ok) toast('¡Gracias! Tu comentario ya llegó.', 2600);
+  else if (r.pendiente) toast('Sin conexión: tu comentario se manda solo cuando vuelva el internet.', 3600);
+}
+
+/** Durante la partida (desde el menú): algo que falló, una idea u otra cosa, con el turno en que pasó. */
+function comentarioDurante() {
+  const turno = app.e?.turno;
+  const caja = abrirModal(`<h2>Dejar un comentario</h2>
+    <p class="nota">Le llega al creador del juego para mejorarlo. Va con ${turno ? `el turno (${turno}) y ` : ''}el tipo de aparato, nada más.</p>
+    <div class="campo">¿Qué es? <div class="segmentos com-tipo"><button type="button" data-c="falla" class="sel">Algo falló</button><button type="button" data-c="idea">Una idea</button><button type="button" data-c="otro">Otra cosa</button></div></div>
+    <label class="campo com-campo">Cuéntanos <textarea id="com-texto" maxlength="1000" rows="3" placeholder="Qué pasó, qué esperabas o qué se te ocurre"></textarea></label>
+    <label class="campo com-firma">Firma <input id="com-nombre" maxlength="40" placeholder="Opcional" autocomplete="nickname"></label>
+    <p class="nota com-error" id="com-error" aria-live="polite" hidden></p>
+    <div class="botones"><button class="sec" id="com-cancelar">Cancelar</button><button class="oro" id="com-mandar">Mandar</button></div>`, { clase: 'comentario' });
+  $('#modal').dataset.tipo = 'comentario';
+  let categoria = 'falla';
+  $$('.com-tipo button', caja).forEach((b) => (b.onclick = () => { categoria = b.dataset.c; $$('.com-tipo button', caja).forEach((x) => x.classList.toggle('sel', x === b)); }));
+  $('#com-nombre', caja).value = firmaComentario();
+  // si otra ventana del juego tapa ésta (un descarte, una oferta), lo escrito no se pierde
+  const t = $('#com-texto', caja);
+  t.value = app.borradorComentario || '';
+  t.oninput = () => { app.borradorComentario = t.value; };
+  $('#com-cancelar', caja).onclick = cerrarModal;
+  $('#com-mandar', caja).onclick = async (ev) => {
+    const texto = $('#com-texto', caja).value.trim();
+    const err = $('#com-error', caja);
+    if (!texto) { err.textContent = 'Escribe algo antes de mandarlo.'; err.hidden = false; $('#com-texto', caja).focus(); return; }
+    ev.target.disabled = true;
+    const r = await enviarComentario({ tipo: 'durante', categoria, texto, nombre: $('#com-nombre', caja).value.trim(), contexto: contextoComentario() });
+    if (r.error) { err.textContent = r.error; err.hidden = false; ev.target.disabled = false; return; }
+    app.borradorComentario = '';
+    if (modalAbierto('comentario')) cerrarModal();
+    avisoEnviado(r);
+  };
+  if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => $('#com-texto', caja)?.focus({ preventScroll: true }), 50);
+}
+
+const ESTRELLA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+const QUE_TAL = ['', 'Mala', 'Regular', 'Buena', 'Muy buena', '¡Excelente!'];
+const estrellasHtml = (n = 0) => `<div class="estrellas" role="radiogroup" aria-label="¿Qué tal la partida? De 1 a 5 estrellas">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" aria-checked="${i === n}" class="estrella ${i <= n ? 'on' : ''}" data-e="${i}" aria-label="${i} de 5: ${QUE_TAL[i]}" title="${QUE_TAL[i]}">${ESTRELLA}</button>`).join('')}</div>`;
+/** Para no pedir la opinión dos veces de la misma partida. */
+const claveOpinion = () => `${app.sala?.codigo || 'local'}:${app.e?.turno}:${app.e?.ganador}`;
+
+/** Al terminar (desde la ventana de resultados): estrellas, lo que gustó y lo que mejorarías. Al mandar, vuelve a los resultados. */
+function opinionFinal(estrellas = 0) {
+  const caja = abrirModal(`<h2>¿Qué tal la partida?</h2>
+    <div class="com-estrellas">${estrellasHtml(estrellas)}<span id="com-que-tal">${QUE_TAL[estrellas]}</span></div>
+    <div class="com-dos">
+      <label class="campo com-campo">Lo que más te gustó <textarea id="com-gusto" maxlength="1000" rows="2" placeholder="Opcional"></textarea></label>
+      <label class="campo com-campo">Lo que mejorarías <textarea id="com-mejora" maxlength="1000" rows="2" placeholder="Opcional"></textarea></label>
+    </div>
+    <label class="campo com-firma">Firma <input id="com-nombre" maxlength="40" placeholder="Opcional" autocomplete="nickname"></label>
+    <p class="nota com-error" id="com-error" aria-live="polite" hidden></p>
+    <div class="botones"><button class="sec" id="com-volver">Volver</button><button class="oro" id="com-mandar">Mandar</button></div>`, { clase: 'comentario' });
+  $('#modal').dataset.tipo = 'opinion';
+  let n = estrellas;
+  const marcar = () => {
+    $$('.estrella', caja).forEach((b) => { const i = Number(b.dataset.e); b.classList.toggle('on', i <= n); b.setAttribute('aria-checked', String(i === n)); });
+    $('#com-que-tal', caja).textContent = QUE_TAL[n];
+  };
+  $$('.estrella', caja).forEach((b) => (b.onclick = () => { n = Number(b.dataset.e); marcar(); }));
+  $('#com-nombre', caja).value = firmaComentario();
+  $('#com-volver', caja).onclick = () => { cerrarModal(); victoria(); };
+  $('#com-mandar', caja).onclick = async (ev) => {
+    const gusto = $('#com-gusto', caja).value.trim(), mejora = $('#com-mejora', caja).value.trim();
+    const err = $('#com-error', caja);
+    if (!n && !gusto && !mejora) { err.textContent = 'Elige las estrellas o escribe algo.'; err.hidden = false; return; }
+    ev.target.disabled = true;
+    const r = await enviarComentario({ tipo: 'final', estrellas: n, gusto, mejora, nombre: $('#com-nombre', caja).value.trim(), contexto: contextoComentario() });
+    if (r.error) { err.textContent = r.error; err.hidden = false; ev.target.disabled = false; return; }
+    app.opinionDada = claveOpinion();
+    avisoEnviado(r);
+    if (modalAbierto('opinion')) { cerrarModal(); victoria(); }
+  };
 }
 
 /** El anfitrión cambia la dificultad de un bot en línea: es público, entra en la siguiente ronda,
@@ -2267,6 +2375,8 @@ enlazarJuego();
 enlazarInvitado();
 prepararInstalacion();
 mostrarPantalla('portada');
+mandarPendientes();
+addEventListener('online', () => mandarPendientes());
 setInterval(tickPantalla, 250);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) app.red?.despertar(); });
 { // enlace de invitación …/?sala=CODIGO: abre "Unirse a sala" con el código puesto
@@ -2279,4 +2389,5 @@ window.addEventListener('resize', () => { if (app.e) { pintar(); acomodarZoom();
 new ResizeObserver(() => { if (app.e) ajustarCartasMini(); }).observe(document.getElementById('mano-desarrollo'));
 // para pruebas desde la consola
 window.isla = Object.assign(app, { legales, vistaHumana: vista, jugarHumano: jugar, quienesActuan,
+  comentarioDurante, opinionFinal, victoria,
   jugarComoBot: () => { const a = elegirJugada(vista(), app.yo, 'medio'); if (a) jugar(a); return a; }, workerActivo: () => !!worker, pintar, destellar, avisoRobo });

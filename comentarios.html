@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Comentarios · Saguaro Hexagonal</title>
+<link rel="icon" href="arte/icono/icono.svg" type="image/svg+xml">
+<style>
+  :root { --fondo: #0B2F4D; --panel: #123E66; --tinta: #EAF2FB; --suave: #B5D4F4; --tenue: #7FA6CC; --oro: #C9A227; --oro-claro: #F7E08A; --cafe: #3A2A12; --crema: #FBF3DF; --rojo: #B3261E; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--fondo); color: var(--tinta); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { width: min(860px, 100%); margin: 0 auto; padding: 16px; }
+  h1 { font-family: Cambria, Georgia, serif; color: var(--oro-claro); margin: 0 0 4px; font-size: 1.7em; }
+  .nota { color: var(--suave); margin: 0 0 12px; font-size: 0.92em; }
+  button { cursor: pointer; border-radius: 8px; border: 1px solid #5C4210; padding: 0.45em 0.9em; min-height: 36px; font: inherit; font-weight: 700; background: var(--crema); color: var(--cafe); }
+  button.oro { background: linear-gradient(180deg, #F7E08A, #C9A227); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  input { background: var(--crema); color: var(--cafe); border: 1px solid #5C4210; border-radius: 8px; padding: 0.4em 0.6em; min-height: 36px; font: inherit; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  form input { flex: 1; min-width: 180px; }
+  .resumen { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .dato { background: var(--panel); border: 1px solid rgba(201, 162, 39, 0.5); border-radius: 10px; padding: 6px 12px; }
+  .dato b { color: var(--oro-claro); font-size: 1.2em; margin-right: 4px; }
+  .filtros { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .filtros button { background: var(--panel); color: var(--tinta); border-color: rgba(201, 162, 39, 0.5); font-weight: 400; }
+  .filtros button.sel { background: linear-gradient(180deg, #F7E08A, #C9A227); color: var(--cafe); font-weight: 700; }
+  .acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tarjeta { background: var(--panel); border: 1px solid rgba(201, 162, 39, 0.5); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .cab { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .etiqueta { border-radius: 999px; padding: 1px 9px; font-size: 0.8em; font-weight: 700; background: var(--crema); color: var(--cafe); }
+  .etiqueta.falla { background: #FFB4A9; }
+  .etiqueta.idea { background: #B6F0B0; }
+  .etiqueta.final { background: var(--oro-claro); }
+  .quien { font-weight: 700; }
+  .cuando { color: var(--tenue); font-size: 0.85em; margin-left: auto; }
+  .borrar { min-height: 28px; padding: 0 0.6em; font-size: 0.85em; }
+  .estrellas { color: var(--oro-claro); letter-spacing: 2px; }
+  .texto { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+  .texto small { color: var(--suave); display: block; font-weight: 700; }
+  .contexto { color: var(--tenue); font-size: 0.8em; margin-top: 6px; overflow-wrap: anywhere; }
+  #estado { min-height: 1.4em; }
+  @media (max-width: 520px) { .borrar { margin-left: auto; } .cuando { order: 5; width: 100%; margin-left: 0; } }
+  .error { color: #FFB4A9; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Comentarios de los jugadores</h1>
+  <p class="nota">Lo que tus amigos mandan desde el menú (durante la partida) y desde la ventana de resultados (al final).</p>
+  <form id="entrar" autocomplete="off">
+    <input id="clave" type="password" placeholder="Clave del buzón" aria-label="Clave del buzón" autocomplete="current-password">
+    <button class="oro" type="submit">Ver comentarios</button>
+  </form>
+  <p id="estado" class="nota" aria-live="polite"></p>
+  <section id="buzon" hidden>
+    <div class="resumen" id="resumen"></div>
+    <div class="filtros" id="filtros" role="tablist"></div>
+    <div class="acciones">
+      <button type="button" id="recargar">Actualizar</button>
+      <button type="button" id="copiar">Copiar los mostrados</button>
+      <button type="button" id="borrar-mostrados">Borrar los mostrados</button>
+    </div>
+    <div id="lista"></div>
+  </section>
+</main>
+<script type="module">
+import { urlServidor } from './web/red.js';
+
+const CLAVE = 'isla-sonorense:clave-buzon';
+const $ = (s) => document.querySelector(s);
+const base = () => `${urlServidor().replace(/^ws(s?):/, 'http$1:').replace(/\/+$/, '')}/comentarios`;
+const CATEGORIA = { falla: 'Algo falló', idea: 'Idea', otro: 'Otra cosa' };
+const FILTROS = [
+  ['todos', 'Todos', () => true],
+  ['durante', 'Durante la partida', (c) => c.tipo === 'durante'],
+  ['final', 'Al final', (c) => c.tipo === 'final'],
+  ['falla', 'Fallas', (c) => c.categoria === 'falla'],
+  ['idea', 'Ideas', (c) => c.categoria === 'idea'],
+];
+let todos = [];
+let filtro = 'todos';
+
+const el = (tag, props = {}, ...hijos) => { const n = Object.assign(document.createElement(tag), props); n.append(...hijos.filter((h) => h != null)); return n; };
+const fecha = (ms) => new Date(ms).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+const estrellas = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+const dato = (n, uno, varios) => el('div', { className: 'dato' }, el('b', { textContent: String(n) }), n === 1 ? uno : varios);
+const mostrados = () => todos.filter(FILTROS.find((f) => f[0] === filtro)[2]);
+
+function textoContexto(c) {
+  const x = c.contexto || {};
+  const partes = [];
+  if (x.enLinea) partes.push(`en línea${x.sala ? ` (sala ${x.sala})` : ''}`); else partes.push('contra bots');
+  if (x.jugadores) partes.push(`${x.jugadores} jugadores`);
+  if (x.bots) partes.push(`bots: ${x.bots}`);
+  if (x.turno != null) partes.push(`turno ${x.turno}`);
+  if (x.puntos != null) partes.push(`${x.puntos} de ${x.meta ?? 10} puntos`);
+  if (x.gano) partes.push(x.gano === 'yo' ? 'ganó' : 'no ganó');
+  if (x.aparato) partes.push(x.aparato);
+  if (x.pantalla) partes.push(`pantalla ${x.pantalla}`);
+  if (x.app) partes.push('app instalada');
+  if (x.version) partes.push(`versión ${x.version}`);
+  return partes.join(' · ');
+}
+
+function textoPlano(c) {
+  const l = [`[${fecha(c.fecha)}] ${c.nombre || 'Sin firma'} · ${c.tipo === 'final' ? `Al final${c.estrellas ? ` · ${c.estrellas} de 5 estrellas` : ''}` : CATEGORIA[c.categoria] || 'Otra cosa'}`];
+  if (c.texto) l.push(c.texto);
+  if (c.gusto) l.push(`Le gustó: ${c.gusto}`);
+  if (c.mejora) l.push(`Mejoraría: ${c.mejora}`);
+  l.push(`(${textoContexto(c)})`);
+  return l.join('\n');
+}
+
+function pintar() {
+  // resumen
+  const finales = todos.filter((c) => c.tipo === 'final' && c.estrellas);
+  const prom = finales.length ? (finales.reduce((s, c) => s + c.estrellas, 0) / finales.length).toFixed(1) : '–';
+  $('#resumen').replaceChildren(
+    dato(todos.length, 'comentario', 'comentarios'),
+    dato(todos.filter((c) => c.categoria === 'falla').length, 'falla', 'fallas'),
+    dato(todos.filter((c) => c.categoria === 'idea').length, 'idea', 'ideas'),
+    el('div', { className: 'dato' }, el('b', { textContent: prom }), `estrellas en promedio (${finales.length} ${finales.length === 1 ? 'opinión' : 'opiniones'})`),
+  );
+  $('#filtros').replaceChildren(...FILTROS.map(([k, t, f]) => {
+    const b = el('button', { type: 'button', textContent: `${t} (${todos.filter(f).length})`, className: k === filtro ? 'sel' : '' });
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === filtro));
+    b.onclick = () => { filtro = k; pintar(); };
+    return b;
+  }));
+  const lista = mostrados();
+  $('#copiar').disabled = $('#borrar-mostrados').disabled = !lista.length;
+  $('#lista').replaceChildren(...(lista.length ? lista.map((c) => {
+    const etiqueta = c.tipo === 'final' ? 'Al final' : CATEGORIA[c.categoria] || 'Otra cosa';
+    const borrar = el('button', { type: 'button', className: 'borrar', textContent: 'Borrar', title: 'Borrar este comentario' });
+    borrar.onclick = () => borrarIds([c.id]);
+    const cuerpo = [];
+    if (c.tipo === 'final' && c.estrellas) cuerpo.push(el('div', { className: 'estrellas', textContent: estrellas(c.estrellas), title: `${c.estrellas} de 5` }));
+    if (c.texto) cuerpo.push(el('p', { className: 'texto', textContent: c.texto }));
+    if (c.gusto) cuerpo.push(el('p', { className: 'texto' }, el('small', { textContent: 'Lo que más le gustó' }), c.gusto));
+    if (c.mejora) cuerpo.push(el('p', { className: 'texto' }, el('small', { textContent: 'Lo que mejoraría' }), c.mejora));
+    return el('article', { className: 'tarjeta' },
+      el('div', { className: 'cab' },
+        el('span', { className: `etiqueta ${c.tipo === 'final' ? 'final' : c.categoria}`, textContent: etiqueta }),
+        el('span', { className: 'quien', textContent: c.nombre || 'Sin firma' }),
+        el('span', { className: 'cuando', textContent: fecha(c.fecha) }),
+        borrar),
+      ...cuerpo,
+      el('div', { className: 'contexto', textContent: textoContexto(c) }));
+  }) : [el('p', { className: 'nota', textContent: 'No hay comentarios aquí todavía.' })]));
+}
+
+async function cargar() {
+  const clave = localStorage.getItem(CLAVE);
+  if (!clave) { $('#estado').textContent = 'Escribe la clave que pusiste con "npx wrangler secret put CLAVE_BUZON".'; return; }
+  $('#estado').textContent = 'Cargando…';
+  $('#estado').className = 'nota';
+  try {
+    const r = await fetch(`${base()}?clave=${encodeURIComponent(clave)}`, { cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+    todos = j.comentarios || [];
+    $('#estado').textContent = `Actualizado a las ${new Date().toLocaleTimeString('es-MX', { timeStyle: 'short' })}`;
+    $('#entrar').hidden = true;
+    $('#buzon').hidden = false;
+    pintar();
+  } catch (err) {
+    $('#estado').textContent = err.message === 'Failed to fetch' ? 'No se pudo llegar al servidor. ¿Hay internet?' : err.message;
+    $('#estado').className = 'nota error';
+    if (/Clave/.test(err.message)) { localStorage.removeItem(CLAVE); $('#entrar').hidden = false; $('#buzon').hidden = true; }
+  }
+}
+
+async function borrarIds(ids) {
+  if (!ids.length || !confirm(ids.length === 1 ? '¿Borrar este comentario?' : `¿Borrar ${ids.length} comentarios?`)) return;
+  try {
+    const r = await fetch(`${base()}/borrar`, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ clave: localStorage.getItem(CLAVE), ids }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Error ${r.status}`);
+    await cargar();
+  } catch (err) { $('#estado').textContent = err.message; $('#estado').className = 'nota error'; }
+}
+
+$('#entrar').onsubmit = (ev) => { ev.preventDefault(); const k = $('#clave').value.trim(); if (!k) return; localStorage.setItem(CLAVE, k); $('#clave').value = ''; cargar(); };
+$('#recargar').onclick = cargar;
+$('#borrar-mostrados').onclick = () => borrarIds(mostrados().map((c) => c.id));
+$('#copiar').onclick = async () => {
+  const t = mostrados().map(textoPlano).join('\n\n');
+  try { await navigator.clipboard.writeText(t); $('#estado').textContent = `Copiados ${mostrados().length}: pégalos en el chat con Claude.`; }
+  catch { $('#estado').textContent = 'No se pudo copiar.'; }
+};
+cargar();
+</script>
+</body>
+</html>
