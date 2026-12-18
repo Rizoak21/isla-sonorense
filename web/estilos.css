@@ -322,6 +322,27 @@ button.ancho { width: 100%; margin: 6px 0; }
 .victimas { display: flex; flex-wrap: wrap; gap: 6px; }
 .victima { display: flex; align-items: center; gap: 6px; background: var(--crema); color: var(--cafe); }
 .victima small { font-weight: 400; }
+/* robo boca abajo: quien roba ve el reverso; la víctima, sus cartas (las acomoda antes) */
+.modal.robo .modal-marco { width: min(760px, 100%); }
+.robo-fila { --cw: clamp(52px, min(9vw, 17vh), 84px); position: relative; height: calc(var(--cw) * 1.4 + 22px); margin: 2px 0; }
+.robo-carta { position: absolute; top: 18px; left: 0; width: var(--cw); height: calc(var(--cw) * 1.4); min-height: 0; padding: 0; border: none; border-radius: 7px; box-shadow: 0 3px 7px rgba(0, 0, 0, 0.55); transition: transform 0.18s, opacity 0.2s; }
+.robo-carta.reves { background: url(../arte/cartas/reverso-recurso.svg) center / 100% 100% no-repeat; }
+.robo-carta.cara { background: var(--gradiente-oro); padding: 3px; }
+.robo-carta .pic { display: block; width: 100%; height: 100%; border-radius: 5px; border: 1px solid #5C4210; box-sizing: border-box; background: center / cover no-repeat; }
+.robo-carta .nom { position: absolute; left: 5px; right: 5px; bottom: 5px; background: var(--gradiente-oro); color: var(--cafe); font-weight: 700; font-size: calc(var(--cw) * 0.15); line-height: 1.4; text-align: center; border-radius: 3px; border: 1px solid #5C4210; overflow: hidden; white-space: nowrap; }
+.robo-carta .num { position: absolute; top: 5px; left: 5px; min-width: 1.5em; height: 1.5em; padding: 0 0.2em; box-sizing: border-box; border-radius: 5px; background: #0b1f3a; border: 1.5px solid var(--oro); color: #fff; font: 800 calc(var(--cw) * 0.16) / 1.3 system-ui, 'Segoe UI', Roboto, sans-serif; display: grid; place-items: center; }
+.robo-carta.arriba { transform: translateY(-16px); }
+.robo-carta.cara.arriba:not(.sel) { transform: translateY(-16px) scale(1.06); }
+.robo-carta.apagada { opacity: 0.4; }
+.robo-carta.sel { outline: 3px solid var(--oro-claro); outline-offset: 2px; }
+.robo-carta.senalada { outline: 3px solid #E5544B; outline-offset: 2px; }
+.robo-reloj .barra.poco { background: var(--rojo); }
+.robo-franja { margin: 6px 0 0; border: 2px solid var(--oro-claro); border-radius: 12px; padding: 0.35em 0.8em; font-weight: 700; font-size: 1.1em; color: #fff; text-align: center; }
+.robo-franja.ganas { background: #1F5E30; }
+.robo-franja.pierdes { background: #8E1F19; }
+.robo-botones { align-items: center; min-height: 40px; }
+.robo-ayuda { flex: 1; min-width: 0; color: var(--tenue); font-size: 0.85em; }
+@media (prefers-reduced-motion: reduce) { .robo-carta { transition: none; } }
 .detalle-carta { display: grid; grid-template-columns: minmax(150px, 230px) 1fr; gap: 16px; align-items: center; }
 .detalle-lado { min-width: 0; }
 .carta-des { aspect-ratio: 5 / 7.4; border-radius: 14px; padding: 6px; background: var(--gradiente-oro); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45); max-height: 62vh; margin: 0 auto; }
@@ -351,6 +372,7 @@ button.ancho { width: 100%; margin: 6px 0; }
   .modal-marco, #sorteo .modal-caja { font-size: 1.28em; width: min(740px, 100%); }
   .modal.ancho .modal-marco { width: 100%; }
   .modal.costos .modal-marco { width: auto; font-size: 1em; }
+  .modal.robo .modal-marco { width: min(760px, 100%); }
   .modal h2 { font-size: 1.12em; }
   .modal .nota { font-size: 0.9em; }
   .modal-caja { padding: 10px 14px; }

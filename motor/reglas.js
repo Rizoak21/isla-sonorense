@@ -80,6 +80,7 @@ export function crearPartida({ jugadores, config = {}, semilla = Date.now() }) {
     dados: null,
     mapache: null,
     volverA: null,
+    robo: null,
     edificios: {},
     caminos: {},
     banco: cfg.bancoLimitado ? Object.fromEntries(RECURSOS.map((r) => [r, datos.cartasPorRecurso])) : null,
@@ -452,6 +453,7 @@ export function quienesActuan(e) {
     case 'colocacion': return [e.colocacion.secuencia[e.colocacion.paso]];
     case 'descartar': return Object.keys(e.descartes);
     case 'construccionEspecial': return [e.especial.pendientes[0]];
+    case 'robarCarta': return [e.robo.etapa === 'acomodar' ? e.robo.victima : e.robo.ladron];
     case 'fin': return [];
     default: {
       const ids = [jugadorEnTurno(e)];
@@ -554,18 +556,80 @@ function moverMapache(e, jug, { hex }) {
   else { e.fase = e.volverA; e.volverA = null; }
 }
 
+/**
+ * Robo. Si roba un bot, se lleva una carta al azar en ese momento. Si roba una persona, las cartas de la
+ * víctima se revuelven y pasan a la fase 'robarCarta': quien roba las ve boca abajo y elige una. Si la
+ * víctima también es persona, antes tiene unos segundos para acomodarlas (el servidor lleva esos relojes).
+ */
 function robar(e, jug, { victima }) {
   const posibles = victimasPosibles(e);
   if (!posibles.includes(victima)) falla('No le puedes robar a ese jugador');
   const v = jugadorPorId(e, victima);
   const azar = crearAzar(e.semilla);
-  const r = azar.elegir(RECURSOS.flatMap((x) => Array(v.recursos[x]).fill(x)));
+  const mano = RECURSOS.flatMap((x) => Array(v.recursos[x]).fill(x));
+  if (jug.tipo !== 'humano') {
+    const r = azar.elegir(mano);
+    e.semilla = azar.semilla;
+    return llevarseCarta(e, jug, v, r, null);
+  }
+  e.robo = { ladron: jug.id, victima, orden: azar.barajar(mano), etapa: v.tipo === 'humano' ? 'acomodar' : 'elegir', apunta: null };
   e.semilla = azar.semilla;
+  e.fase = 'robarCarta';
+}
+
+function llevarseCarta(e, jug, v, r, posicion) {
   v.recursos[r]--;
   jug.recursos[r]++;
-  registrar(e, jug.id, 'robo', { victima, recurso: r }); // la vista oculta el recurso a los demás
+  // la vista oculta el recurso a los demás
+  registrar(e, jug.id, 'robo', posicion == null ? { victima: v.id, recurso: r } : { victima: v.id, recurso: r, posicion });
+  e.robo = null;
   e.fase = e.volverA;
   e.volverA = null;
+}
+
+/** Cuántas cartas hay en el robo boca abajo (sobre el estado o sobre una vista, donde el orden va oculto). */
+export function cartasEnRobo(e) {
+  if (!e.robo) return 0;
+  return Array.isArray(e.robo.orden) ? e.robo.orden.length : e.robo.orden.quedan;
+}
+
+/** La víctima cambia el orden de sus cartas: manda la mano completa en el orden nuevo. */
+function acomodarCartas(e, jug, { orden }) {
+  if (e.robo.etapa !== 'acomodar') falla('Ya no puedes acomodar tus cartas');
+  if (!Array.isArray(orden) || orden.length !== e.robo.orden.length) falla('Ese orden no es válido');
+  const cuenta = (l) => RECURSOS.map((r) => l.filter((x) => x === r).length).join();
+  if (cuenta(orden) !== cuenta(e.robo.orden)) falla('Ese orden no es válido');
+  e.robo.orden = orden.slice();
+}
+
+function listoCartas(e) {
+  if (e.robo.etapa !== 'acomodar') falla('Ya estaban listas');
+  e.robo.etapa = 'elegir';
+}
+
+function posicionValida(e, p) {
+  if (!Number.isInteger(p) || p < 0 || p >= e.robo.orden.length) falla('Esa carta no existe');
+  return p;
+}
+
+/** Quien roba levanta una carta (la víctima la ve levantada); con otro toque la elige. */
+function apuntarCarta(e, jug, { posicion }) {
+  if (e.robo.etapa !== 'elegir') falla('Todavía está acomodando sus cartas');
+  e.robo.apunta = posicionValida(e, posicion);
+}
+
+/** Sin posición (se acabó el tiempo): la carta levantada o una al azar. */
+function elegirCarta(e, jug, { posicion }) {
+  if (e.robo.etapa !== 'elegir') falla('Todavía está acomodando sus cartas');
+  let p = posicion;
+  if (p == null) p = e.robo.apunta;
+  if (p == null) {
+    const azar = crearAzar(e.semilla);
+    p = azar.entero(0, e.robo.orden.length - 1);
+    e.semilla = azar.semilla;
+  }
+  posicionValida(e, p);
+  llevarseCarta(e, jug, jugadorPorId(e, e.robo.victima), e.robo.orden[p], p);
 }
 
 function construir(e, jug, { que, id, nombre }, { gratis = false } = {}) {
@@ -812,6 +876,7 @@ const FASES = {
   descartar: ['descartar'],
   mapache: ['moverMapache'],
   robar: ['robar'],
+  robarCarta: ['acomodarCartas', 'listoCartas', 'apuntarCarta', 'elegirCarta'],
   principal: ['construir', 'comprarDesarrollo', 'jugarDesarrollo', 'comerciarBanco', 'proponerOferta', 'responderOferta', 'cerrarOferta', 'cancelarOferta', 'terminarTurno'],
   caminosGratis: ['caminoGratis'],
   construccionEspecial: ['construir', 'comprarDesarrollo', 'pasar'],
@@ -859,7 +924,7 @@ export function aplicar(estado, jugadorId, accion) {
   if (!FASES[e.fase].includes(t)) falla('Esa acción no se puede hacer ahora');
   if (!quienesActuan(e).includes(jugadorId)) falla('No es tu turno');
   const enTurno = jugadorEnTurno(e) === jugadorId;
-  const soloEnTurno = ['tirarDados', 'jugarDesarrollo', 'moverMapache', 'robar', 'comerciarBanco', 'proponerOferta', 'cerrarOferta', 'cancelarOferta', 'terminarTurno', 'caminoGratis'];
+  const soloEnTurno = ['tirarDados', 'jugarDesarrollo', 'moverMapache', 'robar', 'apuntarCarta', 'elegirCarta', 'comerciarBanco', 'proponerOferta', 'cerrarOferta', 'cancelarOferta', 'terminarTurno', 'caminoGratis'];
   if (soloEnTurno.includes(t) && e.fase !== 'construccionEspecial' && !enTurno) falla('No es tu turno');
   if (t === 'responderOferta' && enTurno) falla('No puedes responder tu propia oferta');
   if (e.fase === 'principal' && !enTurno && t !== 'responderOferta') falla('No es tu turno');
@@ -876,6 +941,10 @@ export function aplicar(estado, jugadorId, accion) {
     case 'descartar': descartar(e, jug, accion); break;
     case 'moverMapache': moverMapache(e, jug, accion); break;
     case 'robar': robar(e, jug, accion); break;
+    case 'acomodarCartas': acomodarCartas(e, jug, accion); break;
+    case 'listoCartas': listoCartas(e); break;
+    case 'apuntarCarta': apuntarCarta(e, jug, accion); break;
+    case 'elegirCarta': elegirCarta(e, jug, accion); break;
     case 'construir': construir(e, jug, accion); break;
     case 'comprarDesarrollo': comprarDesarrollo(e, jug); break;
     case 'jugarDesarrollo': jugarDesarrollo(e, jug, accion); break;
@@ -969,6 +1038,11 @@ export function accionesLegales(e, jugadorId) {
       break;
     case 'robar':
       for (const v of victimasPosibles(e)) out.push({ tipo: 'robar', victima: v });
+      break;
+    case 'robarCarta':
+      // acomodar: el orden es libre, así que solo se sugiere dejarlas como están
+      if (e.robo.etapa === 'acomodar') out.push({ tipo: 'listoCartas' });
+      else for (let p = 0; p < cartasEnRobo(e); p++) out.push({ tipo: 'elegirCarta', posicion: p });
       break;
     case 'caminosGratis':
       for (const a of Object.keys(T.aristas)) if (puedeCamino(e, jug.id, a)) out.push({ tipo: 'caminoGratis', id: a });

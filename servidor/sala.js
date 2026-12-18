@@ -417,7 +417,7 @@ export class Sala {
     const d = this.datos, P = d.partida, e = P.e;
     if (e.fase === 'fin') {
       if (!P.terminadaEn) P.terminadaEn = ahora;
-      P.plazos = {}; P.botEn = null; P.oferta = null; P.respuestasBot = {};
+      P.plazos = {}; P.botEn = null; P.oferta = null; P.respuestasBot = {}; P.robo = null;
       return;
     }
     const vel = VELOCIDAD_BOTS[d.reglas.velocidad] || VELOCIDAD_BOTS.normal;
@@ -460,6 +460,11 @@ export class Sala {
       const de = e.comercio.de;
       if (P.plazos[de]) P.plazos[de] = Math.max(P.plazos[de], P.oferta.vence + 30_000);
     } else { P.oferta = null; P.respuestasBot = {}; }
+    // robo boca abajo: la víctima tiene 10 s para acomodar y quien roba 15 s para elegir
+    if (e.fase === 'robarCarta') {
+      const clave = `${e.turno}:${e.bitacora.length}:${e.robo.etapa}`;
+      if (P.robo?.clave !== clave) P.robo = { clave, vence: ahora + (e.robo.etapa === 'acomodar' ? TIEMPOS_SALA.roboAcomodar : TIEMPOS_SALA.roboElegir) };
+    } else P.robo = null;
     // siguiente bot (o jugador en automático)
     const conDados = eventos.some((ev) => ev.tipo === 'dados');
     const pendientesOferta = e.comercio ? Object.values(e.comercio.respuestas).includes('pendiente') : false;
@@ -501,6 +506,7 @@ export class Sala {
       if (P.terminadaEn) t.push(P.terminadaEn + TIEMPOS_SALA.trasFin);
       t.push(...Object.values(P.plazos), ...Object.values(P.respuestasBot));
       if (P.oferta) t.push(P.oferta.vence);
+      if (P.robo) t.push(P.robo.vence);
       if (P.botEn) t.push(P.botEn.cuando);
     }
     return Math.min(...t);
@@ -543,6 +549,14 @@ export class Sala {
   tickPartida(ahora) {
     const P = this.datos.partida, e = P.e;
     if (P.terminadaEn) return;
+    if (P.robo && ahora >= P.robo.vence) {
+      // se acabó el tiempo del robo: las cartas se quedan como están, o se lleva la levantada (o una al azar)
+      P.robo = null;
+      if (e.fase !== 'robarCarta') return this.trasCambio(ahora);
+      const quien = quienesActuan(e)[0];
+      this.aplicarJugada(quien, e.robo.etapa === 'acomodar' ? { tipo: 'listoCartas' } : { tipo: 'elegirCarta' }, ahora);
+      return;
+    }
     for (const [jid, vence] of Object.entries(P.plazos)) {
       if (ahora < vence) continue;
       delete P.plazos[jid];
@@ -630,7 +644,7 @@ export class Sala {
     const conectados = Object.fromEntries(Object.entries(P.jugadorDe).map(([p, j]) => [j, !!d.personas[p]?.conectado]));
     this.enviar(pid, {
       t: 'partida', completa, yo: jid, vista: v, desde, nuevos,
-      relojes: { plazos: P.plazos, oferta: P.oferta?.vence || null },
+      relojes: { plazos: P.plazos, oferta: P.oferta?.vence || null, robo: P.robo?.vence || null },
       auto: P.auto, niveles: P.niveles, cambiosNivel: P.cambiosNivel, cambiadosRonda: P.cambiadosRonda, conectados,
       anfitrion: P.jugadorDe[d.anfitrion] || null, soyAnfitrion: pid === d.anfitrion,
       ahora: this.ahora,

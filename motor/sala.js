@@ -28,6 +28,8 @@ export const REGLAS_DEFECTO = {
 export const TIEMPOS_SALA = {
   aceptar: 90_000,        // para aceptar las reglas al entrar o cuando el anfitrión cambia algo
   oferta: 45_000,         // por oferta entre jugadores
+  roboAcomodar: 10_000,   // robo boca abajo: la víctima acomoda sus cartas
+  roboElegir: 15_000,     // y quien roba elige una
   gracia: 60_000,         // antes de empezar: cuánto se guarda el asiento de quien se desconecta
   inactiva: 6 * 3600_000, // la sala se borra tras estas horas sin actividad
   trasFin: 30 * 60_000,   // y media hora después de terminar la partida

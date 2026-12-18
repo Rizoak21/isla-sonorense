@@ -14,6 +14,8 @@ export function vistaPara(estado, jugadorId) {
     j.desarrollo = { total: j.desarrollo.length };
   }
   if (v.armado && !v.armado.visibles && Array.isArray(v.armado.bolsa)) v.armado.bolsa = { quedan: v.armado.bolsa.length };
+  // robo boca abajo: el orden de las cartas solo lo ve la víctima
+  if (v.robo && v.robo.victima !== jugadorId && Array.isArray(v.robo.orden)) v.robo.orden = { quedan: v.robo.orden.length };
   v.bitacora = v.bitacora.map((ev) => ocultarEvento(ev, jugadorId));
   return v;
 }

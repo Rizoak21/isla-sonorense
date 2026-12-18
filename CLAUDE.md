@@ -213,8 +213,13 @@ mesa (60 partidas de 3 y 6): Diablo 28, Difícil 17, Medio 15. En el navegador p
 - **Robos (contra bots):** sin cartas volando sobre el tablero (a Rizo no le gusta). El recuadro de quien pierde
   parpadea en rojo y el de quien roba en verde; si te roban, aviso grande rojo al centro 5 s (verde 3.5 s si robas
   tú), se cierra con un toque. Descartes: parpadeo rojo.
-- **Robos entre humanos (Fase 4, decidido por Rizo):** quien va a ser robado puede reordenar sus cartas; quien roba
-  las ve boca abajo (reverso de recurso) y elige una. Solo esa carta se revela a los dos.
+- **Robo boca abajo (hecho, 18-dic-2026, aprobado por Rizo):** cuando roba una persona (en línea o contra bots), las
+  cartas de la víctima se revuelven y quien roba las ve boca abajo (reverso de recurso): un toque levanta una, otro
+  toque (o "Robar esta carta") se la lleva; 15 s, y al acabarse se lleva la levantada o una al azar. Si la víctima
+  también es persona, antes tiene 10 s para acomodarlas (toca dos para cambiarlas, Revolver, Listo) y luego ve cuál
+  señala quien roba (levantada con aro rojo). Solo esa carta se voltea, para los dos; los demás ven el aviso de siempre.
+  Cuando roba un bot, se lleva una al azar al instante. Motor: fase `robarCarta` (`e.robo`, acciones `acomodarCartas`,
+  `listoCartas`, `apuntarCarta`, `elegirCarta`); el orden solo lo ve la víctima. Tiempos en `TIEMPOS_SALA` (`motor/sala.js`).
 - **Modo automático:** botón con robot junto al menú; el bot Medio juega por ti (también descartes y robos)
   hasta que lo vuelves a tocar. Se apaga solo al empezar o continuar una partida.
 - `index.html` es el juego; `prueba-motor.html` es la página vieja de bots contra bots.
@@ -281,6 +286,6 @@ SQLite después de cada jugada.
    juegue contra Difícil y Diablo y los sienta más fuertes.
 4. En línea (salas, reconexión, reloj de comercio y contraofertas) — **en curso** (18-dic-2026): servidor,
    sala, partida en línea, ofertas entre humanos con reloj de 45 s, reloj de turno y reconexión hechos, probados
-   en local (wrangler dev + dos navegadores) y servidor publicado en Cloudflare. Falta: contraofertas, y el
-   robo entre humanos (reordenar y elegir boca abajo).
+   en local (wrangler dev + dos navegadores) y servidor publicado en Cloudflare. Robo boca abajo hecho. Falta:
+   contraofertas.
 5. Chat, bitácora, PWA, pulido (PWA instalable hecha el 18-dic-2026)

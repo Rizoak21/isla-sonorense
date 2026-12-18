@@ -216,3 +216,45 @@ test('sala: oferta entre humanos y cambio de dificultad de un bot', () => {
   avanzarHasta(() => P().e.turno > turno + P().e.orden.length);
   assert.equal(P().niveles[bot], 'principiante');
 });
+
+test('sala: robo boca abajo entre humanos con sus relojes de 10 s y 15 s', () => {
+  const { sala, vistas, ultimo, host, ana } = crearConInvitados();
+  sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 2000);
+  sala.mensaje(host, { t: 'iniciar' }, 2100);
+  const P = () => sala.datos.partida;
+  const humanos = { [host]: 'j1', [ana]: P().jugadorDe[ana] };
+  const pidDe = (jid) => Object.keys(humanos).find((p) => humanos[p] === jid);
+  let t = 2200, s = 0;
+  const roboEntreHumanos = () => P().e.fase === 'robarCarta' && P().e.robo.etapa === 'acomodar';
+  for (let i = 0; i < 20000 && !roboEntreHumanos() && P().e.fase !== 'fin'; i++) {
+    let jugo = false;
+    for (const [pid, jid] of Object.entries(humanos)) {
+      if (!quienesActuan(P().e).includes(jid)) continue;
+      sala.mensaje(pid, { t: 'jugada', s: ++s, accion: elegirJugada(vistas[pid].v, jid, 'medio') }, t);
+      jugo = true; break;
+    }
+    if (!jugo) { t = Math.max(t, sala.proximo()); sala.tick(t); }
+  }
+  assert.ok(roboEntreHumanos(), 'hubo un robo entre los dos humanos');
+  const { ladron, victima } = P().e.robo;
+  const pl = pidDe(ladron), pv = pidDe(victima);
+  // reloj de 10 s para acomodar; quien roba no ve el orden
+  assert.equal(ultimo(pv, 'partida').relojes.robo, t + TIEMPOS_SALA.roboAcomodar);
+  assert.ok(Array.isArray(vistas[pv].v.robo.orden));
+  assert.equal(typeof vistas[pl].v.robo.orden.quedan, 'number');
+  sala.tick(t + TIEMPOS_SALA.roboAcomodar - 1);
+  assert.equal(P().e.robo.etapa, 'acomodar');
+  t += TIEMPOS_SALA.roboAcomodar;
+  sala.tick(t);
+  assert.equal(P().e.robo.etapa, 'elegir', 'a los 10 s se quedan como están');
+  assert.equal(ultimo(pl, 'partida').relojes.robo, t + TIEMPOS_SALA.roboElegir);
+  // levanta una; la víctima la ve; a los 15 s se la lleva
+  const n = P().e.robo.orden.length, p = n - 1, r = P().e.robo.orden[p];
+  sala.mensaje(pl, { t: 'jugada', s: ++s, accion: { tipo: 'apuntarCarta', posicion: p } }, t + 500);
+  assert.equal(vistas[pv].v.robo.apunta, p);
+  t += TIEMPOS_SALA.roboElegir;
+  sala.tick(t);
+  assert.equal(P().e.robo, null);
+  const ev = P().e.bitacora.findLast((b) => b.tipo === 'robo');
+  assert.deepEqual([ev.jugador, ev.datos.victima, ev.datos.recurso, ev.datos.posicion], [ladron, victima, r, p]);
+});
