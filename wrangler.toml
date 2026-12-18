@@ -1,0 +1,13 @@
+# Servidor de salas en línea (Fase 4): Cloudflare Workers + Durable Objects con SQLite.
+# Probar en la PC:  npm run servidor        Publicar:  npm run publicar  (pide entrar a la cuenta de Cloudflare)
+name = "isla-sonorense"
+main = "servidor/worker.js"
+compatibility_date = "2025-09-01"
+
+[[durable_objects.bindings]]
+name = "SALAS"
+class_name = "SalaDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SalaDO"]

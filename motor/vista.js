@@ -6,13 +6,14 @@ import { RECURSOS } from './datos.js';
 export function vistaPara(estado, jugadorId) {
   const v = structuredClone(estado);
   delete v.semilla;
-  v.mazo = { quedan: estado.mazo.length };
+  // también sirve sobre una vista ya hecha (en línea, la pantalla solo tiene la vista)
+  v.mazo = Array.isArray(estado.mazo) ? { quedan: estado.mazo.length } : { quedan: estado.mazo.quedan };
   for (const j of v.jugadores) {
-    if (j.id === jugadorId) continue;
+    if (j.id === jugadorId || typeof j.recursos.total === 'number') continue;
     j.recursos = { total: RECURSOS.reduce((s, r) => s + j.recursos[r], 0) };
     j.desarrollo = { total: j.desarrollo.length };
   }
-  if (v.armado && !v.armado.visibles) v.armado.bolsa = { quedan: v.armado.bolsa.length };
+  if (v.armado && !v.armado.visibles && Array.isArray(v.armado.bolsa)) v.armado.bolsa = { quedan: v.armado.bolsa.length };
   v.bitacora = v.bitacora.map((ev) => ocultarEvento(ev, jugadorId));
   return v;
 }

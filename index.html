@@ -8,8 +8,8 @@
 <meta name="claude:search" content="Juego de mesa web, sin fines de lucro, de colonizar una isla hexagonal con estilo sonorense: un humano contra bots, de 3 a 6 jugadores, con dados 3D, comercio, mapache y cartas de desarrollo propias.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Cpolygon points=%2250,4 90,27 90,73 50,96 10,73 10,27%22 fill=%22%23C9A227%22/%3E%3Cpolygon points=%2250,16 80,33 80,67 50,84 20,67 20,33%22 fill=%22%232E8FCF%22/%3E%3C/svg%3E">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<link rel="stylesheet" href="web/estilos.css?v=e04fbece">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=e04fbece","./motor/datos.js":"./motor/datos.js?v=e04fbece","./motor/reglas.js":"./motor/reglas.js?v=e04fbece","./motor/tablero.js":"./motor/tablero.js?v=e04fbece","./motor/vista.js":"./motor/vista.js?v=e04fbece","./web/app.js":"./web/app.js?v=e04fbece","./web/dados.js":"./web/dados.js?v=e04fbece","./web/piezas.js":"./web/piezas.js?v=e04fbece","./web/tablero-svg.js":"./web/tablero-svg.js?v=e04fbece","./web/textos.js":"./web/textos.js?v=e04fbece","./web/ui.js":"./web/ui.js?v=e04fbece","./ia/bots.js":"./ia/bots.js?v=e04fbece","./ia/cartas.js":"./ia/cartas.js?v=e04fbece","./ia/diablo.js":"./ia/diablo.js?v=e04fbece","./ia/dificil.js":"./ia/dificil.js?v=e04fbece","./ia/evaluar.js":"./ia/evaluar.js?v=e04fbece","./ia/medio.js":"./ia/medio.js?v=e04fbece","./ia/mundo.js":"./ia/mundo.js?v=e04fbece","./ia/principiante.js":"./ia/principiante.js?v=e04fbece","./ia/valor.js":"./ia/valor.js?v=e04fbece","./ia/worker.js":"./ia/worker.js?v=e04fbece"}}</script>
+<link rel="stylesheet" href="web/estilos.css?v=22753a9b">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=22753a9b","./motor/datos.js":"./motor/datos.js?v=22753a9b","./motor/reglas.js":"./motor/reglas.js?v=22753a9b","./motor/sala.js":"./motor/sala.js?v=22753a9b","./motor/tablero.js":"./motor/tablero.js?v=22753a9b","./motor/vista.js":"./motor/vista.js?v=22753a9b","./web/app.js":"./web/app.js?v=22753a9b","./web/dados.js":"./web/dados.js?v=22753a9b","./web/piezas.js":"./web/piezas.js?v=22753a9b","./web/red.js":"./web/red.js?v=22753a9b","./web/tablero-svg.js":"./web/tablero-svg.js?v=22753a9b","./web/textos.js":"./web/textos.js?v=22753a9b","./web/ui.js":"./web/ui.js?v=22753a9b","./ia/bots.js":"./ia/bots.js?v=22753a9b","./ia/cartas.js":"./ia/cartas.js?v=22753a9b","./ia/diablo.js":"./ia/diablo.js?v=22753a9b","./ia/dificil.js":"./ia/dificil.js?v=22753a9b","./ia/evaluar.js":"./ia/evaluar.js?v=22753a9b","./ia/medio.js":"./ia/medio.js?v=22753a9b","./ia/mundo.js":"./ia/mundo.js?v=22753a9b","./ia/principiante.js":"./ia/principiante.js?v=22753a9b","./ia/valor.js":"./ia/valor.js?v=22753a9b","./ia/worker.js":"./ia/worker.js?v=22753a9b"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -34,7 +34,7 @@
         <button type="button" id="ir-anfitrion" class="eleccion oro"><b>Anfitrión</b><span>Crea la sala: tú eliges las reglas y los bots. Para jugar solo, deja todos los lugares con bots.</span></button>
         <button type="button" id="ir-unirse" class="eleccion sec"><b>Unirse a sala</b><span>Entra a la sala de un amigo con su código de 5 letras o su enlace.</span></button>
       </div>
-      <div class="botones portada-btns"><button id="continuar" class="sec grande" hidden>Continuar partida</button></div>
+      <div class="botones portada-btns"><button id="continuar" class="sec grande" hidden>Continuar partida</button><button id="volver-sala" class="sec grande" hidden>Volver a la sala</button></div>
     </div>
     <form id="portada-unirse" hidden autocomplete="off">
       <label class="campo">Código de la sala <input id="unirse-codigo" maxlength="5" autocapitalize="characters" spellcheck="false" placeholder="K7MQ2"></label>
@@ -53,6 +53,7 @@
         <span class="sala-codigo" title="Código de la sala"><small>Sala</small> <b id="sala-codigo">-----</b></span>
         <button type="button" class="icono-inv" id="sala-copiar-codigo" title="Copiar el código" aria-label="Copiar el código de invitación"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Código</span></button>
         <button type="button" class="icono-inv" id="sala-copiar-enlace" title="Copiar el enlace" aria-label="Copiar el enlace de invitación"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Enlace</span></button>
+        <button type="button" class="icono-inv" id="sala-cerrar" title="Cerrar la sala: nadie más entra" aria-label="Cerrar la sala" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path class="arco" d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Abierta</span></button>
         <button type="button" class="icono-inv" id="sala-compartir" title="Invitar" aria-label="Invitar con el menú de compartir" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6" fill="currentColor"/><circle cx="6" cy="12" r="2.6" fill="currentColor"/><circle cx="18" cy="19" r="2.6" fill="currentColor"/><path d="M8.3 10.8 15.7 6.3M8.3 13.2l7.4 4.5" stroke="currentColor" stroke-width="2"/></svg><span>Invitar</span></button>
       </div>
     </div>
@@ -65,6 +66,7 @@
       </section>
       <section>
         <div class="campo">Asientos <div id="inicio-bots"></div></div>
+        <p id="sala-estado" class="nota sala-estado" aria-live="polite"></p>
         <label class="campo">Velocidad de los bots <select id="inicio-velocidad"><option value="lenta">Lenta</option><option value="normal">Normal</option><option value="rapida">Instantánea</option></select></label>
       </section>
       <section class="opciones">
@@ -78,6 +80,36 @@
         <div class="regla"><label class="check"><input type="checkbox" id="inicio-68"> 6 y 8 juntos</label><button type="button" class="ojo" data-ayuda="68" aria-label="¿Qué hace 6 y 8 pueden quedar juntos?" title="¿Qué hace?"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/></svg></button></div>
         <div class="regla" id="fila-especial"><label class="check"><input type="checkbox" id="inicio-especial"> Construcción especial</label><button type="button" class="ojo" data-ayuda="especial" aria-label="¿Qué hace construcción especial (5–6)?" title="¿Qué hace?"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/></svg></button></div>
         <div class="botones inicio-btns"><button id="jugar" class="oro grande">Jugar</button></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- Sala de un amigo (invitado) -->
+<main id="invitado" hidden>
+  <div class="inicio-caja">
+    <div class="sala-cab">
+      <button type="button" class="sec chico" id="inv-salir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Salir</button>
+      <h1>Sala de <span id="inv-anfitrion"></span></h1>
+      <div class="sala-invitar"><span class="sala-codigo" title="Código de la sala"><small>Sala</small> <b id="inv-codigo">-----</b></span></div>
+    </div>
+    <div class="inicio-grid">
+      <section>
+        <div class="fila-perfil">
+          <label class="campo">Tu nombre <input id="inv-nombre" maxlength="14" autocomplete="off"></label>
+          <div class="campo">Tu color <div id="inv-color" class="colores"></div></div>
+        </div>
+        <div class="campo">Asientos <div id="inv-asientos" class="asientos-lista"></div></div>
+        <div id="inv-mirando" class="mirando" hidden><p class="nota">Estás mirando: no tienes asiento.</p><button type="button" class="oro" id="inv-sentarme">Sentarme</button></div>
+        <p id="inv-estado" class="nota sala-estado" aria-live="polite"></p>
+      </section>
+      <section class="opciones">
+        <div class="campo">Reglas del anfitrión</div>
+        <div id="inv-reglas" class="resumen-reglas"></div>
+        <div class="aceptar-caja">
+          <div class="reloj-aceptar" id="inv-reloj" hidden><div class="barra"></div><span></span></div>
+          <div class="botones inicio-btns"><button id="inv-aceptar" class="oro grande">Acepto las reglas</button></div>
+        </div>
       </section>
     </div>
   </div>
@@ -131,6 +163,6 @@
   import { COSTOS } from './motor/datos.js';
   for (const k of Object.keys(COSTOS)) document.getElementById(`cc-${k}`).innerHTML = costo(COSTOS[k]);
 </script>
-<script type="module" src="web/app.js?v=e04fbece"></script>
+<script type="module" src="web/app.js?v=22753a9b"></script>
 </body>
 </html>

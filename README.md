@@ -7,15 +7,16 @@ textos propios.
 
 ## Estado
 
-**Fase 2 hecha: ya se juega 1 humano contra bots (Principiante o Medio), de 3 a 6 jugadores.**
+**Se juega 1 humano contra bots (Principiante, Medio, Difícil o Diablo), de 3 a 6 jugadores.
+El servidor en línea (Fase 4) ya funciona en local; falta publicarlo en Cloudflare.**
 `index.html` es el juego; `prueba-motor.html` deja ver una partida completa entre bots.
 
 | Fase | Contenido | Estado |
 | --- | --- | --- |
 | 1 | Motor de reglas, tablero, pruebas | Lista |
-| 2 | Interfaz local: 1 humano contra bots | Hecha (falta probarla en celular) |
-| 3 | Bots Medio, Difícil y Diablo | Pendiente |
-| 4 | En línea (Cloudflare Durable Objects) | Pendiente |
+| 2 | Interfaz local: 1 humano contra bots | Lista |
+| 3 | Bots Medio, Difícil y Diablo | Hecha |
+| 4 | En línea (Cloudflare Durable Objects) | En curso: salas, partida y reconexión listas; falta publicar |
 | 5 | Chat, bitácora, PWA, pulido | Pendiente |
 
 ## Estructura
@@ -29,13 +30,18 @@ motor/                reglas puras, sin interfaz ni red (las comparten navegador
   tablero.js          coordenadas, vértices, aristas, puertos, espiral, anti-grumos, 6 y 8
   reglas.js           crearPartida, aplicar(estado, jugador, acción), accionesLegales, puntos
   vista.js            lo que puede ver cada jugador (oculta cartas ajenas y el mazo)
+  sala.js             reglas de la sala en línea: valores por defecto, limpieza, tiempos
+servidor/             en línea: Cloudflare Workers + Durable Objects (un objeto por sala, SQLite)
+  sala.js             lógica de la sala, sin red: espera, aceptar reglas, partida, relojes, bots
+  worker.js           el Worker y el Durable Object (WebSockets con hibernación)
 ia/                   bots: solo reciben su vista (vistaPara), nunca cartas ajenas
   principiante.js     azar con pesos
   medio.js            función de valor simple (pesos en valor.js)
   bots.js             elige el bot según la dificultad
   worker.js           Web Worker para que la pantalla no se congele mientras piensan
 web/                  interfaz
-  app.js              ciclo de juego, toques en el tablero, ventanas, comercio, guardado
+  app.js              ciclo de juego, toques en el tablero, ventanas, comercio, guardado, salas
+  red.js              conexión con el servidor de salas (reconecta sola con la llave)
   tablero-svg.js      tablero en dos capas: fondo fijo y piezas/resaltados
   dados.js            dados 3D (Three.js) o planos si no hay WebGL
   ui.js, textos.js    iconos, cartas y textos de la bitácora
@@ -55,6 +61,16 @@ python -m http.server 8000      # o: npx serve
 ```
 
 En GitHub Pages funciona directo: Settings > Pages > Deploy from branch > `main` / raíz.
+
+### En línea (servidor de salas)
+
+```bash
+npm run servidor                # servidor local en ws://localhost:8787 (wrangler dev)
+# abrir http://localhost:8000/?servidor=ws://localhost:8787 en dos navegadores
+npm run publicar                # publica en Cloudflare (pide entrar a la cuenta)
+```
+
+Al publicar, poner la dirección `wss://…workers.dev` en `SERVIDOR_PUBLICADO` (`web/red.js`).
 
 Pruebas (Node 20 o más nuevo):
 

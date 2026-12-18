@@ -61,16 +61,32 @@ Esperanza, Pueblo Yaqui…), luego Sonora; está en `motor/datos.js`.
 - **Portada (hecha, 18-dic-2026):** dos botones, **Anfitrión** (crea la sala; jugar solo = todos los asientos con
   bots) y **Unirse a sala** (escribir el código; el enlace `?sala=` lo abre ya escrito). Menú del anfitrión ("Tu
   sala"): código visible, Copiar código, Copiar enlace, Invitar (menú de compartir, si el aparato lo tiene),
-  asientos (tú + bots con nivel), reglas con su ojito y Jugar. Hasta la Fase 4 el código no conecta a nadie:
-  Unirse solo revisa el código y avisa que lo en línea todavía no está.
+  asientos (tú + bots con nivel), reglas con su ojito y Jugar.
+- **Sala en línea (hecha en local, 18-dic-2026; falta publicar el servidor):** al abrir "Tu sala" se crea en el
+  servidor. Cada asiento puede ser bot (con nivel) o **Abierto (amigo)**; quien entra se sienta en el primer
+  asiento abierto (si no hay, queda mirando) y el anfitrión ve su nombre, si ya **aceptó** o cuántos segundos le
+  quedan, o "Sin conexión", y una ✕ para **sacarlo** (ya no puede volver a esa sala). Candado para **cerrar la
+  sala** (nadie nuevo entra). Jugar: con amigos sentados (todos aceptaron) la partida la lleva el servidor; sin
+  amigos se juega en el aparato contra bots; los asientos abiertos que queden se llenan con bots Medio.
+  Pantalla del invitado: nombre, color (los de otros humanos bloqueados), asientos, resumen de reglas con ojito
+  (lo que cambió va marcado), barra de 90 s y "Acepto las reglas"/"Acepto los cambios". Cambiar la dificultad
+  de un bot también cuenta como cambio de reglas.
 - Quien entra ve el resumen de reglas y tiene **90 s para aceptar**; si el anfitrión cambia
   algo, se marca el cambio y los 90 s vuelven a empezar. Quien no acepta queda de espectador.
 - Si el anfitrión se va antes de empezar, el rol pasa al humano con más tiempo en la sala.
-- Llave personal por jugador para volver a su asiento si se cae la conexión.
+- Llave personal por jugador para volver a su asiento si se cae la conexión (guardada en el aparato por
+  código de sala). Al recargar la página con `?sala=` de la última sala, vuelve solo; en la portada aparece
+  "Volver a la sala XXXXX". Antes de empezar, el asiento de quien se desconecta se guarda 60 s.
 - Si no vuelve a tiempo, juega por él un **bot nivel Medio** (siempre Medio por defecto);
   solo el anfitrión cambia ese nivel. Al volver, el jugador recupera el control.
 - Cambiar dificultad de un bot durante la partida: público (bitácora y aviso), entra en vigor
   en la siguiente ronda, nunca durante el turno del anfitrión, máximo uno por bot por ronda.
+  En línea el anfitrión toca el recuadro del bot en el listado; el nivel nuevo se ve como "Medio → Principiante".
+- **Reloj de turno en línea:** 120 s por decisión (solo con 2 o más humanos; regla `relojTurno` de la sala).
+  Si se acaba (o el jugador no está), el bot Medio hace lo que faltaba; si el jugador está conectado, el bot se
+  retira en cuanto esa decisión quedó hecha. Mientras corre una oferta, el reloj de quien ofrece espera.
+  En el listado: "Sin red" (recuadro atenuado) y "Con bot" cuando un bot juega por alguien.
+- **Espectadores:** quien entra con la partida empezada (o sin asiento) la ve sin cartas de nadie.
 
 ## Opciones de la sala (por defecto)
 
@@ -203,6 +219,20 @@ Interfaz en GitHub Pages. Contra bots todo corre en el navegador (bots en Web Wo
 En línea: **Cloudflare Workers + Durable Objects**, un objeto por sala, estado guardado en
 SQLite después de cada jugada.
 
+- `servidor/sala.js`: la sala sin red (se prueba en `pruebas/sala.test.js`); `servidor/worker.js`: Worker +
+  Durable Object `SalaDO` con WebSockets que duermen (hibernación) y alarma para relojes y bots;
+  `wrangler.toml` en la raíz. Reglas de la sala compartidas en `motor/sala.js`; conexión de la página en `web/red.js`.
+- Mensajes: la página manda `hola` (llave, nombre, color, y `crear` si es el anfitrión), `aceptar`, `perfil`,
+  `sentarse`, `reglas`/`asiento`/`sacar`/`cerrar`/`iniciar` (anfitrión), `jugada` (numerada: el servidor ignora
+  repetidas), `auto`, `nivelBot`, `salir`. El servidor manda `sala`, `partida` (vista completa la primera vez;
+  luego sin tablero y solo la bitácora nueva), `aviso`, `error`, `fuera`, `rechazo`. Al terminar se ve todo.
+- Los bots juegan en el servidor; Diablo piensa con 16 mundos fijos (en Workers el reloj no avanza mientras
+  calcula): unos 55 ms por decisión, 0.6 s la más larga.
+- La sala se borra 6 h sin actividad o media hora después de terminar. Freno a quien prueba muchos códigos.
+- Probar en la PC: `npm run servidor` (wrangler dev, puerto 8787) y abrir el juego con `?servidor=ws://localhost:8787`
+  (se queda guardado en ese navegador). Publicar: `npm run publicar` y poner la dirección `wss://…` en
+  `SERVIDOR_PUBLICADO` de `web/red.js`.
+
 ## Repositorio y flujo de trabajo
 
 - Carpeta en la PC: `C:\Users\thali\Documents\Catan` (abrirla con "Agregar carpeta" en la app de Claude de escritorio).
@@ -232,5 +262,8 @@ SQLite después de cada jugada.
    contraofertas, y que los bots propongan tratos.
 3. Bots Medio, Difícil y Diablo — **hecha** (18-dic-2026; medidas en "Bots"). Falta el criterio: que Rizo
    juegue contra Difícil y Diablo y los sienta más fuertes.
-4. En línea (salas, reconexión, reloj de comercio y contraofertas)
+4. En línea (salas, reconexión, reloj de comercio y contraofertas) — **en curso** (18-dic-2026): servidor,
+   sala, partida en línea, ofertas entre humanos con reloj de 45 s, reloj de turno y reconexión hechos y probados
+   en local (wrangler dev + dos navegadores). Falta: publicar en Cloudflare (cuenta de Rizo), contraofertas, y el
+   robo entre humanos (reordenar y elegir boca abajo).
 5. Chat, bitácora, PWA, pulido

@@ -1,0 +1,218 @@
+// Sala en línea (servidor/sala.js) sin red: anfitrión, invitados, aceptar reglas, sacar, iniciar,
+// partida completa con humanos y bots, desconexión con bot suplente y reconexión con la llave.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Sala } from '../servidor/sala.js';
+import { unirVista } from '../web/red.js';
+import { crearAzar } from '../motor/azar.js';
+import { quienesActuan } from '../motor/reglas.js';
+import { elegirJugada } from '../ia/bots.js';
+import { TIEMPOS_SALA } from '../motor/sala.js';
+
+const LLAVE = (c) => c.repeat(20);
+
+/** Una sala con buzones por persona y una vista armada como lo hace la pantalla. */
+function armar(semilla = 7) {
+  const az = crearAzar(semilla);
+  const buzon = {};
+  const vistas = {};
+  const sala = new Sala(null, {
+    azar: az.siguiente,
+    enviar: (pid, m) => {
+      (buzon[pid] ||= []).push(m);
+      if (m.t === 'partida') {
+        const v = unirVista(vistas[pid]?.v, m);
+        assert.ok(v, `vista incompleta para ${pid}`);
+        vistas[pid] = { v, yo: m.yo, auto: m.auto };
+      }
+    },
+  });
+  const ultimo = (pid, t) => (buzon[pid] || []).filter((m) => m.t === t).at(-1);
+  return { sala, buzon, vistas, ultimo };
+}
+
+function crearConInvitados(t0 = 1000) {
+  const x = armar();
+  const r = x.sala.hola({ codigo: 'K7MQ2', llave: LLAVE('a'), nombre: 'Rizo', color: 'azul', crear: { reglas: { jugadores: 4, velocidad: 'rapida' }, asientos: [{ tipo: 'abierto' }, { tipo: 'bot', dificultad: 'medio' }, { tipo: 'abierto' }] } }, t0);
+  assert.equal(r.pid, 'p1');
+  const a = x.sala.hola({ llave: LLAVE('b'), nombre: 'Ana', color: 'azul' }, t0 + 10);
+  return { ...x, host: r.pid, ana: a.pid };
+}
+
+test('sala: invitados, colores, aceptar reglas y 90 s', () => {
+  const { sala, ultimo, host, ana } = crearConInvitados();
+  const s = ultimo(ana, 'sala').sala;
+  const yo = s.asientos.find((x) => x.pid === ana);
+  assert.ok(yo, 'Ana quedó sentada');
+  assert.notEqual(yo.color, 'azul', 'el azul ya era del anfitrión');
+  assert.equal(yo.acepto, false);
+  assert.equal(yo.vence, 1010 + TIEMPOS_SALA.aceptar);
+  // el anfitrión no puede iniciar si falta que acepten
+  sala.mensaje(host, { t: 'iniciar' }, 2000);
+  assert.match(ultimo(host, 'error').texto, /Ana/);
+  // la sala no existe con otro código para quien no crea
+  const vacia = armar().sala;
+  assert.equal(vacia.hola({ llave: LLAVE('z') }, 1).motivo, 'noExiste');
+  // Beto entra y no acepta: a los 90 s queda de espectador
+  const beto = sala.hola({ llave: LLAVE('c'), nombre: 'Beto<b>' }, 3000).pid;
+  assert.equal(sala.datos.personas[beto].nombre, 'Betob', 'sin etiquetas en el nombre');
+  sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 4000);
+  sala.tick(3000 + TIEMPOS_SALA.aceptar + 1);
+  const s2 = ultimo(beto, 'sala').sala;
+  assert.ok(s2.espectadores.some((p) => p.pid === beto), 'Beto quedó de espectador');
+  assert.ok(s2.asientos.some((x) => x.tipo === 'abierto'));
+  assert.ok(s2.asientos.find((x) => x.pid === ana).acepto, 'Ana sí aceptó');
+  // el anfitrión cambia algo: se borra la aceptación y los 90 s empiezan de nuevo
+  sala.mensaje(host, { t: 'reglas', reglas: { puntos: 12 } }, 100000);
+  const s3 = ultimo(ana, 'sala').sala;
+  assert.deepEqual(s3.cambios, ['puntos']);
+  assert.equal(s3.asientos.find((x) => x.pid === ana).acepto, false);
+  assert.equal(s3.asientos.find((x) => x.pid === ana).vence, 100000 + TIEMPOS_SALA.aceptar);
+  // un invitado no puede cambiar reglas
+  sala.mensaje(ana, { t: 'reglas', reglas: { puntos: 8 } }, 100001);
+  assert.equal(sala.datos.reglas.puntos, 12);
+  // Beto se vuelve a sentar; el anfitrión lo saca y ya no puede volver con su llave
+  sala.mensaje(beto, { t: 'sentarse' }, 100002);
+  assert.ok(sala.asientoDe(beto) > 0);
+  sala.mensaje(host, { t: 'sacar', pid: beto }, 100003);
+  assert.equal(ultimo(beto, 'fuera').motivo, 'sacado');
+  assert.equal(sala.hola({ llave: LLAVE('c') }, 100004).motivo, 'vetado');
+  // cerrar la sala: nadie nuevo entra
+  sala.mensaje(host, { t: 'cerrar', si: true }, 100005);
+  assert.equal(sala.hola({ llave: LLAVE('d') }, 100006).motivo, 'cerrada');
+});
+
+test('sala: si el anfitrión se va antes de empezar, el rol pasa al que lleva más tiempo', () => {
+  const { sala, ultimo, host, ana } = crearConInvitados();
+  sala.hola({ llave: LLAVE('c'), nombre: 'Beto' }, 2000);
+  sala.mensaje(host, { t: 'salir' }, 3000);
+  assert.equal(sala.datos.anfitrion, ana);
+  assert.equal(sala.datos.asientos[0].pid, ana, 'el nuevo anfitrión ocupa el primer asiento');
+  assert.equal(ultimo(ana, 'sala').sala.anfitrion, ana);
+  // desconexión antes de empezar: el asiento se guarda 60 s
+  sala.desconectar(ana, 4000);
+  sala.tick(4000 + TIEMPOS_SALA.gracia - 1);
+  assert.ok(sala.datos.personas[ana]);
+  sala.tick(4000 + TIEMPOS_SALA.gracia + 1);
+  assert.ok(!sala.datos.personas[ana], 'se fue');
+  assert.notEqual(sala.datos.anfitrion, ana);
+});
+
+test('sala: partida completa en línea con 2 humanos, bots, suplente por reloj y reconexión', () => {
+  const { sala, vistas, ultimo, buzon, host, ana } = crearConInvitados();
+  sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 2000);
+  sala.mensaje(host, { t: 'iniciar' }, 2100);
+  const P = sala.datos.partida;
+  assert.ok(P, 'empezó');
+  assert.equal(P.e.jugadores.length, 4);
+  assert.equal(P.e.jugadores.filter((j) => j.tipo === 'bot').length, 2, 'el asiento abierto se llenó con un bot');
+  // cada quien ve solo lo suyo
+  const vh = vistas[host].v;
+  assert.equal(vistas[host].yo, 'j1');
+  assert.ok(vh.jugadores.filter((j) => j.id !== 'j1').every((j) => typeof j.recursos.total === 'number'));
+  assert.ok(!('semilla' in vh));
+  assert.ok(!Array.isArray(vh.mazo));
+
+  let t = 2200, s = 0, pasos = 0, desconecto = false, volvio = false, sinVolver = 0;
+  const humanos = { [host]: 'j1', [ana]: P.jugadorDe[ana] };
+  while (sala.datos.partida.e.fase !== 'fin' && pasos < 6000) {
+    pasos++;
+    const e = sala.datos.partida.e;
+    // a media partida Ana se desconecta; el reloj vence y juega el bot Medio por ella; luego vuelve
+    if (!desconecto && e.turno === 8) { sala.desconectar(ana, t); desconecto = true; }
+    if (desconecto && !volvio && sala.datos.partida.auto[humanos[ana]] === 'reloj') {
+      if (++sinVolver > 30) {
+        const n0 = buzon[ana].length;
+        sala.hola({ llave: LLAVE('b') }, t);
+        volvio = true;
+        assert.ok(!sala.datos.partida.auto[humanos[ana]], 'al volver retoma el control');
+        assert.ok(buzon[ana].slice(n0).some((m) => m.t === 'partida' && m.completa), 'al volver recibe la partida completa');
+      }
+    }
+    let jugo = false;
+    for (const [pid, jid] of Object.entries(humanos)) {
+      if (pid === ana && desconecto && !volvio) continue;
+      if (!quienesActuan(sala.datos.partida.e).includes(jid) || sala.datos.partida.auto[jid]) continue;
+      // decide con su propia vista, como la pantalla
+      const accion = elegirJugada(vistas[pid].v, jid, 'medio');
+      sala.mensaje(pid, { t: 'jugada', s: ++s, accion }, t);
+      jugo = true;
+      break;
+    }
+    if (jugo) continue;
+    const prox = sala.proximo();
+    assert.ok(prox != null);
+    t = Math.max(t, prox);
+    sala.tick(t);
+  }
+  assert.equal(sala.datos.partida.e.fase, 'fin', `terminó (${pasos} pasos)`);
+  assert.ok(desconecto && volvio);
+  // al final se ve todo
+  const fin = ultimo(host, 'partida');
+  assert.ok(fin.vista.jugadores.every((j) => Array.isArray(j.desarrollo)));
+  // las jugadas repetidas se ignoran
+  const antes = buzon[host].length;
+  sala.mensaje(host, { t: 'jugada', s: 1, accion: { tipo: 'terminarTurno' } }, t);
+  assert.equal(buzon[host].length, antes);
+  // media hora después de terminar, la sala se borra
+  sala.tick(t + TIEMPOS_SALA.trasFin + 1);
+  assert.ok(sala.borrar);
+});
+
+test('sala: oferta entre humanos y cambio de dificultad de un bot', () => {
+  const { sala, vistas, ultimo, host, ana } = crearConInvitados();
+  sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 2000);
+  sala.mensaje(host, { t: 'iniciar' }, 2100);
+  const P = () => sala.datos.partida;
+  const humanos = { [host]: 'j1', [ana]: P().jugadorDe[ana] };
+  let t = 2200, s = 0;
+  // jugar hasta que sea el turno principal de un humano con cartas
+  const avanzarHasta = (cond) => {
+    for (let i = 0; i < 4000 && !cond(); i++) {
+      let jugo = false;
+      for (const [pid, jid] of Object.entries(humanos)) {
+        if (!quienesActuan(P().e).includes(jid)) continue;
+        sala.mensaje(pid, { t: 'jugada', s: ++s, accion: elegirJugada(vistas[pid].v, jid, 'medio') }, t);
+        jugo = true; break;
+      }
+      if (!jugo) { t = Math.max(t, sala.proximo()); sala.tick(t); }
+    }
+    assert.ok(cond());
+  };
+  const ofertaPosible = () => {
+    const e = P().e;
+    if (e.fase !== 'principal' || e.comercio) return false;
+    const jid = e.orden[e.actual];
+    const pid = Object.keys(humanos).find((p) => humanos[p] === jid);
+    return pid && Object.values(e.jugadores.find((j) => j.id === jid).recursos).some((n) => n > 0);
+  };
+  avanzarHasta(ofertaPosible);
+  const e = P().e;
+  const de = e.orden[e.actual];
+  const pidDe = Object.keys(humanos).find((p) => humanos[p] === de);
+  const otro = Object.keys(humanos).find((p) => p !== pidDe);
+  const r = Object.entries(e.jugadores.find((j) => j.id === de).recursos).find(([, n]) => n > 0)[0];
+  sala.mensaje(pidDe, { t: 'jugada', s: ++s, accion: { tipo: 'proponerOferta', para: 'todos', da: { [r]: 1 }, pide: { [r === 'lana' ? 'heno' : 'lana']: 1 } } }, t);
+  assert.ok(P().e.comercio, 'oferta abierta');
+  assert.equal(ultimo(otro, 'partida').relojes.oferta, t + TIEMPOS_SALA.oferta);
+  // el otro humano rechaza; los bots contestan solos en 1 a 3 s (velocidad rápida: 0.3 a 0.8 s)
+  sala.mensaje(otro, { t: 'jugada', s: ++s, accion: { tipo: 'responderOferta', acepta: false } }, t + 100);
+  sala.tick(t + 900);
+  assert.ok(Object.values(P().e.comercio.respuestas).every((x) => x !== 'pendiente'), 'todos contestaron');
+  // nadie cierra: a los 45 s la oferta se cancela sola
+  sala.tick(t + TIEMPOS_SALA.oferta + 1);
+  assert.equal(P().e.comercio, null);
+  assert.ok(P().e.bitacora.some((b) => b.tipo === 'ofertaCancelada'));
+  // dificultad: no durante el turno del anfitrión; luego sí, y entra en la siguiente ronda
+  const bot = Object.keys(P().niveles)[0];
+  t += TIEMPOS_SALA.oferta + 10;
+  avanzarHasta(() => P().e.orden[P().e.actual] !== 'j1');
+  sala.mensaje(host, { t: 'nivelBot', id: bot, dificultad: 'principiante' }, t);
+  assert.equal(P().cambiosNivel[bot], 'principiante');
+  assert.match(ultimo(ana, 'aviso').texto, /siguiente ronda/);
+  sala.mensaje(host, { t: 'nivelBot', id: bot, dificultad: 'dificil' }, t);
+  assert.match(ultimo(host, 'error').texto, /ya cambió/);
+  const turno = P().e.turno;
+  avanzarHasta(() => P().e.turno > turno + P().e.orden.length);
+  assert.equal(P().niveles[bot], 'principiante');
+});

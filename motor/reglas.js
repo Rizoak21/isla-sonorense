@@ -323,8 +323,11 @@ export function puedeCamino(e, jugId, a) {
   });
 }
 
+/** En línea el nombre lo escribe otra persona: sin signos que la pantalla pueda tomar como código. */
+const limpiarNombrePoblado = (n) => (typeof n === 'string' ? n.replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20) : '');
+
 function nombrePoblado(e, propuesto) {
-  let n = typeof propuesto === 'string' ? propuesto.trim().slice(0, 20) : '';
+  let n = limpiarNombrePoblado(propuesto);
   if (!e.config.nombresPersonalizados) n = '';
   if (!n) {
     const azar = crearAzar(e.semilla);
@@ -517,7 +520,7 @@ function descartar(e, jug, { cartas }) {
   if (debe == null) falla('No tienes que descartar');
   const total = RECURSOS.reduce((s, r) => s + (cartas?.[r] || 0), 0);
   if (total !== debe) falla(`Debes descartar exactamente ${debe} cartas`);
-  if (RECURSOS.some((r) => (cartas[r] || 0) < 0)) falla('Cantidad no válida');
+  if (RECURSOS.some((r) => !Number.isInteger(cartas[r] || 0) || (cartas[r] || 0) < 0)) falla('Cantidad no válida');
   pagarAlBanco(e, jug, Object.fromEntries(RECURSOS.map((r) => [r, cartas[r] || 0])));
   delete e.descartes[jug.id];
   registrar(e, jug.id, 'descarte', { cantidad: debe });
@@ -588,7 +591,7 @@ function construir(e, jug, { que, id, nombre }, { gratis = false } = {}) {
     if (!ed || ed.jugador !== jug.id || ed.tipo !== 'poblado') falla('Solo puedes mejorar tus propios poblados');
     if (jug.piezas.ciudad <= 0) falla('Ya no te quedan ciudades');
     pagarAlBanco(e, jug, COSTOS.ciudad);
-    if (typeof nombre === 'string' && nombre.trim() && e.config.nombresPersonalizados) ed.nombre = nombre.trim().slice(0, 20);
+    if (limpiarNombrePoblado(nombre) && e.config.nombresPersonalizados) ed.nombre = limpiarNombrePoblado(nombre);
     ed.tipo = 'ciudad';
     gastarPieza(e, jug, 'ciudad', -1);
     gastarPieza(e, jug, 'poblado', +1);
@@ -669,7 +672,7 @@ function caminoGratis(e, jug, { id }) {
 
 function comerciarBanco(e, jug, { da, recibe, veces = 1 }) {
   if (!RECURSOS.includes(da) || !RECURSOS.includes(recibe) || da === recibe) falla('Intercambio no válido');
-  const n = Math.max(1, Math.floor(veces));
+  const n = Math.max(1, Math.min(20, Math.floor(Number(veces) || 1)));
   const tasa = tasaBanco(e, jug.id, da);
   pagarAlBanco(e, jug, { [da]: tasa * n });
   darDelBanco(e, jug, { [recibe]: n });
@@ -681,12 +684,13 @@ function comerciarBanco(e, jug, { da, recibe, veces = 1 }) {
 function proponerOferta(e, jug, { para = 'todos', da, pide }) {
   if (e.comercio) falla('Ya hay una oferta abierta');
   if (e.ofertasTurno >= e.config.maxOfertasPorTurno) falla('Ya hiciste el máximo de ofertas de este turno');
-  const limpio = (o) => Object.fromEntries(RECURSOS.map((r) => [r, Math.max(0, Math.floor(o?.[r] || 0))]));
+  const limpio = (o) => Object.fromEntries(RECURSOS.map((r) => [r, Math.max(0, Math.min(30, Math.floor(Number(o?.[r]) || 0)))]));
   const d = limpio(da);
   const p = limpio(pide);
   if (!totalCartas(d) || !totalCartas(p)) falla('La oferta debe dar y pedir algo');
   if (!alcanza(jug.recursos, d)) falla('No tienes lo que ofreces');
-  const destinos = (para === 'todos' ? e.jugadores.map((j) => j.id) : para).filter((id) => id !== jug.id);
+  if (para !== 'todos' && !Array.isArray(para)) falla('Elige a quién ofrecer');
+  const destinos = e.jugadores.map((j) => j.id).filter((id) => id !== jug.id && (para === 'todos' || para.includes(id)));
   if (!destinos.length) falla('Elige a quién ofrecer');
   e.comercio = { de: jug.id, da: d, pide: p, respuestas: Object.fromEntries(destinos.map((id) => [id, 'pendiente'])) };
   e.ofertasTurno++;

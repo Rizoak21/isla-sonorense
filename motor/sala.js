@@ -1,0 +1,78 @@
+// Reglas de la sala (las elige el anfitrión): valores por defecto, limpieza y paso a la config del motor.
+// Lo usan la pantalla (anfitrión e invitados) y el servidor; sin DOM ni red.
+
+import { COLORES } from './datos.js';
+
+/** Código de sala: 5 caracteres sin letras que se confundan (ni 0/O ni 1/I/L). */
+export const LETRAS_SALA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const codigoValido = (c) => typeof c === 'string' && c.length === 5 && [...c].every((x) => LETRAS_SALA.includes(x));
+
+export const NIVELES = ['principiante', 'medio', 'dificil', 'diablo'];
+
+export const REGLAS_DEFECTO = {
+  jugadores: 4,
+  puntos: 10,
+  velocidad: 'normal',
+  mapacheAmistoso: false,
+  bancoLimitado: false,
+  seisYOcho: false,
+  nombrar: true,          // nombres personalizados para los poblados
+  especial: false,        // construcción especial (solo 5–6)
+  repartoDoble: true,
+  ordenPuntos: true,
+  desarrolloLibre: false, // Sin límites
+  relojTurno: 120,        // segundos por decisión en línea (0 = sin límite)
+};
+
+/** Tiempos de la sala en línea, en milisegundos. */
+export const TIEMPOS_SALA = {
+  aceptar: 90_000,        // para aceptar las reglas al entrar o cuando el anfitrión cambia algo
+  oferta: 45_000,         // por oferta entre jugadores
+  gracia: 60_000,         // antes de empezar: cuánto se guarda el asiento de quien se desconecta
+  inactiva: 6 * 3600_000, // la sala se borra tras estas horas sin actividad
+  trasFin: 30 * 60_000,   // y media hora después de terminar la partida
+};
+
+const bool = (v, d) => (typeof v === 'boolean' ? v : d);
+const entre = (v, a, b, d) => (Number.isFinite(Number(v)) ? Math.max(a, Math.min(b, Math.round(Number(v)))) : d);
+
+/** Deja solo valores válidos (lo que manda la pantalla nunca se usa tal cual). */
+export function limpiarReglas(r = {}) {
+  const d = REGLAS_DEFECTO;
+  return {
+    jugadores: entre(r.jugadores, 3, 6, d.jugadores),
+    puntos: entre(r.puntos, 8, 20, d.puntos),
+    velocidad: ['lenta', 'normal', 'rapida'].includes(r.velocidad) ? r.velocidad : d.velocidad,
+    mapacheAmistoso: bool(r.mapacheAmistoso, d.mapacheAmistoso),
+    bancoLimitado: bool(r.bancoLimitado, d.bancoLimitado),
+    seisYOcho: bool(r.seisYOcho, d.seisYOcho),
+    nombrar: bool(r.nombrar, d.nombrar),
+    especial: bool(r.especial, d.especial),
+    repartoDoble: bool(r.repartoDoble, d.repartoDoble),
+    ordenPuntos: bool(r.ordenPuntos, d.ordenPuntos),
+    desarrolloLibre: bool(r.desarrolloLibre, d.desarrolloLibre),
+    relojTurno: [0, 60, 90, 120, 180, 300].includes(Number(r.relojTurno)) ? Number(r.relojTurno) : d.relojTurno,
+  };
+}
+
+/** Config del motor a partir de las reglas de la sala. */
+export function configDeReglas(r) {
+  return {
+    puntosParaGanar: r.puntos,
+    mapacheAmistoso: r.mapacheAmistoso,
+    bancoLimitado: r.bancoLimitado,
+    seisYOchoJuntos: r.seisYOcho,
+    construccionEspecial: r.especial,
+    repartoDoble: r.repartoDoble !== false,
+    nombresPersonalizados: r.nombrar !== false,
+    ...(r.desarrolloLibre ? { mazoIlimitado: true, piezasIlimitadas: true } : {}),
+  };
+}
+
+/** Nombre de jugador: sin etiquetas ni espacios de más, de 1 a 14 letras. */
+export function limpiarNombre(n, defecto = 'Invitado') {
+  const t = String(n ?? '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+  return t || defecto;
+}
+
+export const colorValido = (c) => COLORES.includes(c);
