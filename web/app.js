@@ -842,7 +842,9 @@ let trato = null;
 let cambio = { da: null, recibe: null };
 
 function abrirComercio() {
-  if (!trato) trato = tratoNuevo();
+  // cada vez que se abre, la ventana empieza limpia (Rizo): cantidades en 0, a todos, sin cambio a medias
+  if (!app.oferta) trato = tratoNuevo();
+  cambio = { da: null, recibe: null };
   abrirModal('', { clase: 'ancho' });
   $('#modal').dataset.tipo = 'comercio';
   pintarComercio();
