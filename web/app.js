@@ -5,14 +5,14 @@
 import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId, puntos, tasaBanco, cartasEnRobo, ErrorDeJugada } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { RECURSOS, COSTOS, COLORES, CONFIG_DEFECTO } from '../motor/datos.js';
-import { dibujarFondo, dibujarPiezas, posiciones } from './tablero-svg.js';
+import { dibujarFondo, dibujarPiezas, posiciones, fichaBolsa } from './tablero-svg.js';
 import { COLORES_JUGADOR } from './piezas.js';
 import { crearDados } from './dados.js';
 import { textoEvento, NOMBRE_RECURSO, NOMBRE_COLOR, CARTAS, FRASES, listaCartas } from './textos.js';
 import { icono, costo, cartaRecurso, cartaGrande, cartaMini, pieza, selectorCantidades, eleccionRecurso } from './ui.js';
 import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
 import { Conexion, unirVista, urlServidor, llaveDeSala } from './red.js';
-import { LETRAS_SALA, codigoValido, NIVELES, TIEMPOS_SALA, venceTrasContra } from '../motor/sala.js';
+import { LETRAS_SALA, codigoValido, NIVELES, TIEMPOS_SALA, venceTrasContra, jugadorQueColoca } from '../motor/sala.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -43,6 +43,10 @@ const app = {
   desfase: 0,              // hora del servidor - hora de este aparato
   relojes: null, autoServ: {}, niveles: {}, cambiosNivel: {}, cambiadosRonda: [], conectados: {}, soyAnfitrion: false,
   cola: Promise.resolve(), // los cambios que llegan se muestran en orden (los dados tardan)
+  // armado de la isla a mano
+  inicioEspiral: null,     // ficha de la orilla elegida para empezar (falta el sentido)
+  relojArmado: null,       // contra bots: { version, vence, t } (en línea lo lleva el servidor)
+  fondoClave: null,        // terrenos y números con que se dibujó el fondo
 };
 
 // ---------------------------------------------------------------- bots en Web Worker (con respaldo en el hilo principal)
@@ -78,7 +82,7 @@ function cargarPrefs() {
   try { return { ...prefsDefecto(), ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch { return prefsDefecto(); }
 }
 function prefsDefecto() {
-  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true, especial: false, repartoDoble: true, ordenPuntos: true, desarrolloLibre: false };
+  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true, especial: false, repartoDoble: true, ordenPuntos: true, desarrolloLibre: false, colocaRecursos: 'sistema', recursosVisibles: false, colocaNumeros: 'sistema', numerosVisibles: false };
 }
 
 function pintarInicio() {
@@ -99,6 +103,9 @@ function pintarInicio() {
   $('#inicio-orden').checked = p.ordenPuntos !== false;
   $('#inicio-libre').checked = !!p.desarrolloLibre;
   $('#fila-especial').hidden = n < 5; // solo existe con 5 o 6 jugadores
+  const armado = textoArmado();
+  $('#inicio-armado-txt').textContent = armado;
+  $('#inicio-armado').title = `Armado de la isla: ${armado}`;
   $('#sala-codigo').textContent = codigoSala();
   pintarEstadoRed();
 }
@@ -122,6 +129,58 @@ function pintarAsientos() {
       <select data-bot="${i}" aria-label="Asiento ${i + 2}">${ops.map(([k, v]) => `<option value="${k}" ${quiero === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`);
   }
   $('#inicio-bots').innerHTML = filas.join('');
+}
+
+/** Nombres de los asientos como los ve el anfitrión (0 = tú). */
+function nombresAsientos() {
+  const p = app.prefs, s = salaPropia();
+  const libres = COLORES.filter((c) => c !== p.color);
+  const out = ['Tú (anfitrión)'];
+  for (let i = 1; i < p.jugadores; i++) {
+    const a = s?.asientos[i];
+    if (a?.tipo === 'humano') out.push(a.nombre);
+    else if (p.dificultades[i - 1] === 'abierto' && urlServidor()) out.push(`Asiento ${i + 1} (amigo)`);
+    else out.push(`Bot ${NOMBRE_COLOR[a?.color || libres[i - 1]]}`);
+  }
+  return out;
+}
+
+/** Quién pone las fichas: 'sistema' o un asiento que exista (0 = anfitrión). */
+const colocaValido = (v) => (v === 'sistema' || v == null || v === '' || !(Number(v) < app.prefs.jugadores) ? 'sistema' : Number(v));
+
+/** Resumen corto del armado para el botón de "Tu sala". */
+function textoArmado() {
+  const p = app.prefs, n = nombresAsientos();
+  const q = (v) => { v = colocaValido(v); return v === 'sistema' ? 'Sistema' : v === 0 ? 'Tú' : n[v]; };
+  const r = q(p.colocaRecursos), m = q(p.colocaNumeros);
+  if (r === m) return r === 'Sistema' ? 'Sistema (al azar)' : r === 'Tú' ? 'Tú pones todo' : `${r} pone todo`;
+  return `${r} / ${m}`;
+}
+
+/** Ventana del anfitrión: quién pone los recursos y los números, y si ve las fichas o las saca a ciegas. */
+function abrirArmado() {
+  leerPrefsDelFormulario();
+  const p = app.prefs;
+  const pintarVentana = () => {
+    const n = nombresAsientos();
+    const fila = (et, k, kv) => {
+      const v = colocaValido(p[k]), vis = !!p[kv], sis = v === 'sistema';
+      const ops = [['sistema', 'Sistema (al azar)'], ...n.map((t, i) => [String(i), t])].map(([o, t]) => `<option value="${o}" ${String(v) === o ? 'selected' : ''}>${t}</option>`).join('');
+      return `<span class="et">${et}</span><select data-k="${k}" aria-label="Quién pone los ${et.toLowerCase()}">${ops}</select>`
+        + `<div class="segmentos" data-kv="${kv}" role="group" aria-label="Fichas de ${et.toLowerCase()}"><button type="button" data-v="0" class="${!vis ? 'sel' : ''}" ${sis ? 'disabled' : ''}>A ciegas</button><button type="button" data-v="1" class="${vis ? 'sel' : ''}" ${sis ? 'disabled' : ''}>A la vista</button></div>`;
+    };
+    const caja = abrirModal(`<div class="armado-ajustes"><h2>Armado de la isla<button type="button" class="ojo" data-ayuda="armado" aria-label="¿Cómo se arma la isla a mano?" title="¿Cómo funciona?">${OJO}</button></h2>
+      <div class="armado-tabla">${fila('Recursos', 'colocaRecursos', 'recursosVisibles')}${fila('Números', 'colocaNumeros', 'numerosVisibles')}</div>
+      <p class="nota">Quien coloca empieza en una ficha de la orilla, elige el sentido y llena la isla en espiral hacia el centro: primero los recursos y luego los números. Tiene 10 s por ficha.</p>
+      <div class="botones"><button class="oro" id="ar-ok">Listo</button></div></div>`);
+    $('#modal').dataset.tipo = 'armado';
+    $$('select[data-k]', caja).forEach((sel) => (sel.onchange = () => { p[sel.dataset.k] = sel.value === 'sistema' ? 'sistema' : Number(sel.value); guardarArmado(); pintarVentana(); }));
+    $$('[data-kv] button', caja).forEach((b) => (b.onclick = () => { p[b.parentElement.dataset.kv] = b.dataset.v === '1'; guardarArmado(); pintarVentana(); }));
+    $('.ojo', caja).onclick = () => ayudaRegla('armado', pintarVentana);
+    $('#ar-ok', caja).onclick = cerrarModal;
+  };
+  const guardarArmado = () => { localStorage.setItem(PREFS, JSON.stringify(p)); sincronizarSala(); pintarInicio(); };
+  pintarVentana();
 }
 
 /** Un amigo sentado: si ya aceptó las reglas, cuánto le queda para aceptar, y el botón para sacarlo. */
@@ -162,7 +221,8 @@ function pintarEstadoRed() {
 /** Reglas de la sala tal como las tiene el formulario del anfitrión. */
 function reglasDePrefs() {
   const p = app.prefs;
-  return { jugadores: p.jugadores, puntos: p.puntos, velocidad: p.velocidad, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOcho: p.seisYOcho, nombrar: p.nombrar, especial: p.especial, repartoDoble: p.repartoDoble !== false, ordenPuntos: p.ordenPuntos !== false, desarrolloLibre: !!p.desarrolloLibre };
+  return { jugadores: p.jugadores, puntos: p.puntos, velocidad: p.velocidad, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOcho: p.seisYOcho, nombrar: p.nombrar, especial: p.especial, repartoDoble: p.repartoDoble !== false, ordenPuntos: p.ordenPuntos !== false, desarrolloLibre: !!p.desarrolloLibre,
+    colocaRecursos: colocaValido(p.colocaRecursos), recursosVisibles: !!p.recursosVisibles, colocaNumeros: colocaValido(p.colocaNumeros), numerosVisibles: !!p.numerosVisibles };
 }
 const asientoDePref = (d) => (d === 'abierto' ? { tipo: 'abierto' } : { tipo: 'bot', dificultad: d || 'medio' });
 const nombreParaSala = () => (app.prefs.nombre && app.prefs.nombre !== 'Tú' ? app.prefs.nombre : '');
@@ -219,15 +279,16 @@ const AYUDA_REGLAS = {
   mapache: { t: 'Mapache amistoso', d: 'El mapache no puede meterse a una ficha donde viva un jugador con 2 puntos o menos (sin contar monumentos ocultos). Así nadie se queda atorado al principio.', c: 'Útil si juegan personas que van empezando.' },
   banco: { t: 'Banco ilimitado', d: 'El banco nunca se acaba: cada tirada reparte a todos lo que les toca, sin importar cuántas cartas haya afuera.', c: 'Apagada: el banco tiene 19 cartas de cada recurso (24 con 5 o 6 jugadores), como el juego de mesa. Si en una tirada no alcanzan para todos los que deben recibir un recurso, nadie recibe ese recurso.' },
   '68': { t: '6 y 8 pueden quedar juntos', d: 'Normalmente un 6 o un 8 nunca queda pegado a otro 6 u 8, para que no haya un rincón de la isla que produzca demasiado.', c: 'Marcada: los números se ponen sin esa restricción y puede haber zonas muy ricas.' },
+  armado: { t: 'Armado de la isla', d: 'Sistema: la isla se arma sola, al azar. Si eliges a un jugador, él pone las fichas una por una: primero todos los recursos y luego todos los números. Empieza en cualquier ficha de la orilla, elige el sentido (horario o antihorario) y sigue en espiral hacia el centro, sin saltarse lugares; el desierto no lleva número. Tiene 20 s para empezar y 10 s por ficha: si no, el sistema pone una al azar. Nunca quedan más de 3 recursos iguales juntos, ni un 6 pegado a un 8 (salvo que la regla lo permita).', c: 'A ciegas: toca el lugar marcado y sale una ficha al azar de la bolsa. A la vista: ve las fichas que quedan y elige cuál va en cada lugar. Si le toca a un bot, coloca al azar. Los demás ven la isla llenarse en vivo.' },
   especial: { t: 'Construcción especial (5–6)', d: 'Solo con 5 o 6 jugadores. Al terminar cada turno, los demás, en orden, pueden construir o comprar una carta de desarrollo, pero no comerciar ni jugar cartas.', c: 'Sirve para no esperar tanto con muchas cartas en la mano. Apagada: solo construyes en tu turno.' },
 };
 
-function ayudaRegla(k) {
+function ayudaRegla(k, volver = null) {
   const a = AYUDA_REGLAS[k];
   if (!a) return;
   abrirModal(`<div class="ayuda-regla"><h2>${a.t}</h2><p>${a.d}</p><p class="cuando">${a.c}</p><div class="botones"><button class="oro" id="ayuda-ok">Entendido</button></div></div>`);
   $('#modal').dataset.tipo = 'ayuda';
-  $('#ayuda-ok').onclick = cerrarModal;
+  $('#ayuda-ok').onclick = () => { cerrarModal(); if (volver) volver(); };
 }
 
 // ---------------------------------------------------------------- portada y sala
@@ -390,7 +451,22 @@ function resumenReglas(s) {
     ['ordenPuntos', 'Lista por puntos', si(r.ordenPuntos), 'orden'],
   ];
   if (r.jugadores >= 5) filas.push(['especial', 'Construcción especial', si(r.especial), 'especial']);
-  return filas.map(([k, t, v, ayuda]) => `<div class="rr ${s.cambios.includes(k) ? 'cambio' : ''}"><span class="rt">${t}</span><b>${v}</b>${ayuda ? `<button type="button" class="ojo" data-ayuda="${ayuda}" aria-label="¿Qué hace ${t.toLowerCase()}?" title="¿Qué hace?">${OJO}</button>` : '<span class="ojo-hueco"></span>'}</div>`).join('');
+  // armado de la isla: si lo hace el sistema, una sola casilla; a mano, una fila completa para cada etapa
+  const claves = ['colocaRecursos', 'recursosVisibles', 'colocaNumeros', 'numerosVisibles'];
+  if (r.colocaRecursos === 'sistema' && r.colocaNumeros === 'sistema') filas.push([claves, 'Armado de la isla', 'Sistema', 'armado']);
+  else {
+    filas.push([claves.slice(0, 2), 'Pone los recursos', quienColoca(s, r.colocaRecursos, r.recursosVisibles), 'armado', 'ancha']);
+    filas.push([claves.slice(2), 'Pone los números', quienColoca(s, r.colocaNumeros, r.numerosVisibles), 'armado', 'ancha']);
+  }
+  return filas.map(([k, t, v, ayuda, ancha = '']) => `<div class="rr ${ancha} ${[].concat(k).some((x) => s.cambios.includes(x)) ? 'cambio' : ''}"><span class="rt">${t}</span><b>${v}</b>${ayuda ? `<button type="button" class="ojo" data-ayuda="${ayuda}" aria-label="¿Qué hace ${t.toLowerCase()}?" title="¿Qué hace?">${OJO}</button>` : '<span class="ojo-hueco"></span>'}</div>`).join('');
+}
+
+/** Quién pone las fichas, para el resumen de reglas del invitado. */
+function quienColoca(s, v, visibles) {
+  if (v === 'sistema' || v == null) return 'Sistema';
+  const a = s.asientos[v];
+  const q = a?.pid === s.yo ? 'Tú' : a?.tipo === 'abierto' || !a ? `Asiento ${Number(v) + 1}` : a.nombre;
+  return `${q} · ${visibles ? 'a la vista' : 'a ciegas'}`;
 }
 
 function pintarInvitado() {
@@ -538,6 +614,7 @@ function enlazarPortada() {
 function enlazarInicio() {
   $('#inicio').addEventListener('click', (ev) => { const b = ev.target.closest('.ojo'); if (b) ayudaRegla(b.dataset.ayuda); });
   $('#inicio').addEventListener('change', (ev) => { if (!ev.target.matches('input, select')) return; leerPrefsDelFormulario(); if (ev.target.matches('#inicio-bots select')) pintarAsientos(); });
+  $('#inicio-armado').addEventListener('click', abrirArmado);
   $('#inicio-num').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; leerPrefsDelFormulario(); app.prefs.jugadores = Number(b.dataset.n); localStorage.setItem(PREFS, JSON.stringify(app.prefs)); sincronizarSala(); pintarInicio(); });
   $('#inicio-color').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; leerPrefsDelFormulario(); app.prefs.color = b.dataset.color; localStorage.setItem(PREFS, JSON.stringify(app.prefs)); sincronizarSala(); pintarInicio(); });
   $('#jugar').addEventListener('click', () => {
@@ -582,7 +659,9 @@ function nuevaPartida() {
   app.e = crearPartida({
     jugadores,
     semilla: Math.floor(Math.random() * 2 ** 31),
-    config: { puntosParaGanar: p.puntos, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOchoJuntos: p.seisYOcho, construccionEspecial: p.especial, repartoDoble: p.repartoDoble !== false, ...(p.desarrolloLibre ? DESARROLLO_LIBRE : {}) },
+    config: { puntosParaGanar: p.puntos, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOchoJuntos: p.seisYOcho, construccionEspecial: p.especial, repartoDoble: p.repartoDoble !== false, ...(p.desarrolloLibre ? DESARROLLO_LIBRE : {}),
+      colocaRecursos: jugadorQueColoca(colocaValido(p.colocaRecursos)), recursosVisibles: !!p.recursosVisibles,
+      colocaNumeros: jugadorQueColoca(colocaValido(p.colocaNumeros)), numerosVisibles: !!p.numerosVisibles },
   });
   app.yo = 'j1';
   empezarJuego(true);
@@ -601,6 +680,8 @@ function empezarJuego(mostrarSorteo) {
   app.vb = f.viewBox.slice();
   app.pos = posiciones(app.e);
   $('#capa-fondo').innerHTML = f.svg;
+  app.fondoClave = claveFondo(app.e);
+  app.inicioEspiral = null;
   aplicarViewBox();
   if (!app.dados) app.dados = crearDados($('#charola-dados'));
   app.dados.mostrar(app.e.dados || [3, 4]);
@@ -621,7 +702,13 @@ function leerGuardado() {
 // ---------------------------------------------------------------- ciclo de juego
 
 const vista = () => vistaPara(app.e, app.yo);
-const legales = () => (app.yo ? accionesLegales(app.e, app.yo) : []);
+// las jugadas legales se calculan una vez por estado (en el armado a la vista revisarlas cuesta)
+let memoLegales = { e: null, yo: null, l: [] };
+const legales = () => {
+  if (!app.yo || !app.e) return [];
+  if (memoLegales.e !== app.e || memoLegales.yo !== app.yo) memoLegales = { e: app.e, yo: app.yo, l: accionesLegales(app.e, app.yo) };
+  return memoLegales.l;
+};
 const esBot = (id) => jugadorPorId(app.e, id)?.tipo === 'bot';
 /** Quién juega solo: los bots y, en modo automático, también el humano. */
 const juegaSolo = (id) => esBot(id) || (app.auto && id === app.yo);
@@ -639,6 +726,7 @@ function avanzar() {
   if (e.fase === 'fin') return victoria();
   if (app.enLinea) return; // en línea los bots y los relojes los lleva el servidor
   if (app.ocupado || $('#sorteo:not([hidden])')) return;
+  relojArmadoLocal();
   if (e.fase === 'principal' && e.comercio) return; // la oferta la llevan sus propios relojes
   const quien = quienesActuan(e);
   const bots = quien.filter(juegaSolo);
@@ -650,6 +738,28 @@ function avanzar() {
     if (app.e.version !== version || !juegaSolo(id)) return; // el estado cambió mientras pensaba
     jugarBot(id, r.accion);
   }, e.fase === 'descartar' ? 250 : vel().paso);
+}
+
+/** Armado a mano contra bots: 20 s para empezar la espiral y 10 s por ficha; si no, el sistema pone una al azar. */
+function relojArmadoLocal() {
+  const e = app.e;
+  if (app.enLinea || e?.fase !== 'armado' || juegaSolo(e.armado.coloca)) {
+    if (app.relojArmado) { clearTimeout(app.relojArmado.t); app.relojArmado = null; }
+    return;
+  }
+  if (app.relojArmado?.version === e.version) return;
+  clearTimeout(app.relojArmado?.t);
+  const version = e.version;
+  const ms = e.armado.orden ? TIEMPOS_SALA.armadoFicha : TIEMPOS_SALA.armadoInicio;
+  app.relojArmado = {
+    version, vence: Date.now() + ms,
+    t: setTimeout(() => {
+      app.relojArmado = null;
+      if (!app.e || app.e.version !== version || app.e.fase !== 'armado' || $('#juego').hidden) return;
+      app.inicioEspiral = null;
+      ejecutar(app.e.armado.coloca, { tipo: 'colocarAuto' });
+    }, ms),
+  };
 }
 
 function jugarBot(id, accion) {
@@ -713,6 +823,7 @@ async function mostrarEventos(vistos, accion = null) {
       else aviso(`${nombre(ev.jugador)} le robó una carta a ${nombre(ev.datos.victima)}`);
     }
     if (ev.tipo === 'descarte') destellar(ev.jugador, null);
+    if (ev.tipo === 'fichaColocada' && ev.datos.auto && ev.jugador === yo) aviso('Se acabó el tiempo: el sistema puso la ficha');
     if (ev.tipo === 'respuestaOferta' && ev.jugador !== yo) frase(ev.jugador, ev.datos.acepta ? FRASES.trato : FRASES.niLoco);
     if (ev.tipo === 'contraoferta' && ev.jugador !== yo) frase(ev.jugador, FRASES.contra);
     if (ev.tipo === 'trato' && esBot(ev.datos.con)) frase(ev.datos.con, FRASES.gracias);
@@ -763,7 +874,7 @@ async function recibirPartida(m) {
     app.enLinea = true;
     app.e = nuevo;
     cerrarModal();
-    const recien = nuevo.fase === 'colocacion' && !Object.keys(nuevo.edificios).length && m.completa && !app.vioSorteo?.[app.sala?.codigo];
+    const recien = (nuevo.fase === 'armado' || (nuevo.fase === 'colocacion' && !Object.keys(nuevo.edificios).length)) && m.completa && !app.vioSorteo?.[app.sala?.codigo];
     if (recien) (app.vioSorteo ||= {})[app.sala?.codigo] = true;
     empezarJuego(recien);
     relojOfertaEnLinea();
@@ -791,6 +902,11 @@ function relojOfertaEnLinea() {
 function segundosDe(id) {
   const v = app.enLinea && app.relojes?.plazos?.[id];
   return v ? Math.max(0, Math.ceil((v - app.desfase - Date.now()) / 1000)) : null;
+}
+/** Segundos que le quedan a quien arma la isla para poner la ficha. */
+function segundosArmado() {
+  const v = app.enLinea ? app.relojes?.armado && app.relojes.armado - app.desfase : app.relojArmado?.vence;
+  return v ? Math.max(0, Math.ceil((v - Date.now()) / 1000)) : null;
 }
 const formatoReloj = (seg) => `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
 
@@ -868,7 +984,8 @@ function pintarRelojRecibida() {
 /** Cada cuarto de segundo: relojes de la sala, de la oferta y del turno. */
 function tickPantalla() {
   if (!$('#inicio').hidden || !$('#invitado').hidden) relojesSala();
-  if (!app.enLinea || !app.e || $('#juego').hidden) return;
+  if (!app.e || $('#juego').hidden) return;
+  if (!app.enLinea && app.e.fase !== 'armado') return;
   if (app.oferta) { pintarOferta(); pintarRelojRecibida(); }
   const ind = $('#indicacion');
   const txt = textoIndicacion();
@@ -900,7 +1017,11 @@ function resaltado() {
   const out = { vertices: [], aristas: [], hexes: [], total: 0 };
   if (app.ocupado || app.auto || e.fase === 'fin') return out;
   const l = legales();
-  if (e.fase === 'colocacion' && l.length) {
+  if (e.fase === 'armado' && l.length) {
+    // espiral: cualquier ficha de la orilla; a ciegas, el lugar que sigue (a la vista se elige la ficha abajo)
+    if (!e.armado.orden) out.hexes = [...new Set(l.map((a) => a.hex))];
+    else if (!e.armado.visibles) out.hexes = [e.armado.orden[e.armado.paso]];
+  } else if (e.fase === 'colocacion' && l.length) {
     if (app.elegido && !l.some((a) => a.vertice === app.elegido)) app.elegido = null;
     if (!app.elegido) out.vertices = [...new Set(l.map((a) => a.vertice))];
     else out.aristas = l.filter((a) => a.vertice === app.elegido).map((a) => a.arista);
@@ -928,7 +1049,12 @@ function tocarTablero(x, y) {
   const e = app.e;
   if (r.hexes.length) {
     const h = cerca(r.hexes, app.pos.hexes, 95);
-    if (h) jugar({ tipo: 'moverMapache', hex: h });
+    if (!h) return;
+    if (e.fase === 'armado') {
+      if (!e.armado.orden) { app.inicioEspiral = h; pintar(); return; } // falta el sentido (abajo)
+      return jugar({ tipo: 'colocarFicha' });
+    }
+    jugar({ tipo: 'moverMapache', hex: h });
     return;
   }
   if (r.vertices.length) {
@@ -967,6 +1093,12 @@ function indicacion() {
   const mio = quien.includes(yo);
   const enTurno = jugadorEnTurno(e) === yo;
   switch (e.fase) {
+    case 'armado': {
+      const a = e.armado, que = a.etapa === 'terrenos' ? 'recursos' : 'números';
+      if (!mio) return `${nombre(a.coloca)} está poniendo los ${que}…`;
+      if (!a.orden) return app.inicioEspiral ? 'Elige hacia dónde sigue la espiral' : `Toca una ficha de la orilla: ahí empiezan los ${que}`;
+      return a.visibles ? `Elige abajo ${a.etapa === 'terrenos' ? 'qué recurso' : 'qué número'} va en el lugar marcado` : 'Toca el lugar marcado: sale una ficha de la bolsa';
+    }
     case 'colocacion':
       if (!mio) return `${nombre(quien[0])} está colocando…`;
       return app.elegido ? 'Ahora toca dónde va tu camino' : `Toca dónde va tu ${e.colocacion.paso >= e.orden.length ? 'segundo' : 'primer'} poblado`;
@@ -997,6 +1129,10 @@ function textoIndicacion() {
   if (!app.yo && e.fase !== 'fin') return `Estás mirando · ${indicacion()}`;
   if (app.auto) return app.enLinea && app.autoServ[app.yo] === 'reloj' ? 'Se acabó tu tiempo: juega el bot. Toca el robot para retomar' : 'Automático: juega el bot Medio';
   let t = indicacion();
+  if (e.fase === 'armado') {
+    const seg = segundosArmado();
+    return seg != null && !app.ocupado ? `${t} · ${formatoReloj(seg)}` : t;
+  }
   if (app.enLinea && e.fase !== 'fin') {
     const quien = quienesActuan(e);
     const id = quien.includes(app.yo) ? app.yo : quien[0];
@@ -1006,11 +1142,25 @@ function textoIndicacion() {
   return t;
 }
 
+const claveFondo = (e) => JSON.stringify([e.terrenos, e.numeros]);
+
+/** Mientras se arma la isla el fondo cambia: se vuelve a dibujar y las fichas nuevas aparecen suavemente. */
+function redibujarFondo() {
+  const e = app.e;
+  const [t0, n0] = app.fondoClave ? JSON.parse(app.fondoClave) : [{}, {}];
+  const nuevas = { terrenos: Object.keys(e.terrenos).filter((h) => e.terrenos[h] !== t0[h]), numeros: Object.keys(e.numeros).filter((h) => e.numeros[h] !== n0[h]) };
+  $('#capa-fondo').innerHTML = dibujarFondo(e, { arte: 'arte', nuevas }).svg;
+  app.fondoClave = claveFondo(e);
+}
+
 function pintar() {
   if (!app.e) return;
   const e = app.e, yo = app.yo, v = vista();
+  if (claveFondo(e) !== app.fondoClave) redibujarFondo();
+  if (e.fase !== 'armado' || e.armado.orden || e.armado.coloca !== yo || app.auto) app.inicioEspiral = null;
   const r = resaltado();
-  $('#capa-piezas').innerHTML = dibujarPiezas(v, { resaltar: r, elegido: app.elegido, escala: unidadesPorPx() });
+  const marcaHex = e.fase === 'armado' && e.armado.orden ? e.armado.orden[e.armado.paso] : null;
+  $('#capa-piezas').innerHTML = dibujarPiezas(v, { resaltar: r, elegido: app.elegido, escala: unidadesPorPx(), marcaHex, elegidoHex: app.inicioEspiral });
   $('#tablero').classList.toggle('con-toque', r.total > 0);
   pintarJugadores(v);
   pintarMano(v);
@@ -1027,7 +1177,7 @@ function pintar() {
 
 function pintarJugadores(v) {
   const e = app.e, yo = app.yo;
-  const enTurno = e.fase === 'colocacion' ? quienesActuan(e)[0] : e.fase === 'construccionEspecial' ? e.especial.pendientes[0] : jugadorEnTurno(e);
+  const enTurno = e.fase === 'colocacion' || e.fase === 'armado' ? quienesActuan(e)[0] : e.fase === 'construccionEspecial' ? e.especial.pendientes[0] : jugadorEnTurno(e);
   // de mayor a menor por los puntos que se muestran; empates, en orden de turno
   const ptsDe = (id) => puntos(v, id, { incluirOcultos: id === yo });
   const porPuntos = app.prefs.ordenPuntos !== false;
@@ -1081,7 +1231,10 @@ function pintarJugadores(v) {
 
 function pintarMano(v) {
   const j = v.jugadores.find((x) => x.id === app.yo);
-  $('#mano').classList.toggle('mirando', !j);
+  const armado = v.fase === 'armado';
+  $('#mano').classList.toggle('armado', armado);
+  $('#mano').classList.toggle('mirando', !j && !armado);
+  if (armado) return pintarBolsa(v);
   if (!j) { $('#mano-recursos').innerHTML = ''; $('#mano-total').innerHTML = ''; $('#mano-desarrollo').innerHTML = '<span class="sin-cartas">Estás mirando la partida</span>'; $('#mano-piezas').innerHTML = ''; return; }
   $('#mano-recursos').innerHTML = RECURSOS.map((r) => cartaRecurso(r, j.recursos[r])).join('');
   // total de cartas: en rojo si con un 7 tendrías que descartar (más de 7)
@@ -1104,6 +1257,58 @@ function pintarMano(v) {
   ajustarCartasMini();
   const q = (t) => (app.e.config.piezasIlimitadas ? '∞' : j.piezas[t]);
   $('#mano-piezas').innerHTML = `<span title="Caminos que te quedan">${pieza('camino', j.color)}<b>${q('camino')}</b></span><span title="Poblados que te quedan">${pieza('poblado', j.color)}<b>${q('poblado')}</b></span><span title="Ciudades que te quedan">${pieza('ciudad', j.color)}<b>${q('ciudad')}</b></span>`;
+}
+
+const FLECHA_HORARIO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M18.5 3.5v4h-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const FLECHA_ANTIHORARIO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 3.5v4h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ORDEN_BOLSA = { terrenos: ['madera', 'arcilla', 'lana', 'heno', 'mineral', 'desierto'], numeros: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12] };
+
+/** En lugar de la mano, mientras se arma la isla: las fichas que quedan en la bolsa (o el sentido de la espiral). */
+function pintarBolsa(v) {
+  const a = v.armado, yo = app.yo;
+  const mio = a.coloca === yo && !app.auto && !app.ocupado;
+  const que = a.etapa === 'terrenos' ? 'Recursos' : 'Números';
+  let html;
+  if (mio && !a.orden && app.inicioEspiral) {
+    html = `<div class="bolsa-t">¿Hacia dónde sigue?<small>De la ficha marcada, en espiral hacia el centro</small></div>`
+      + `<div class="bolsa-btns"><button type="button" class="oro" data-sentido="horario">${FLECHA_HORARIO}Horario</button><button type="button" class="oro" data-sentido="antihorario">${FLECHA_ANTIHORARIO}Antihorario</button></div>`;
+  } else if (Array.isArray(a.bolsa)) {
+    // a la vista: quien coloca toca la ficha que va en el lugar marcado; las que romperían una regla, apagadas
+    const elige = mio && a.orden;
+    const permitidas = elige ? new Set(legales().filter((x) => x.tipo === 'colocarFicha').map((x) => String(x.ficha))) : null;
+    const cuenta = {};
+    for (const f of a.bolsa) cuenta[f] = (cuenta[f] || 0) + 1;
+    // las que ya se acabaron se quedan en su lugar, apagadas y en 0 (así nada brinca de lugar)
+    const fichas = ORDEN_BOLSA[a.etapa].map((f) => {
+      cuenta[f] ||= 0;
+      const nom = a.etapa === 'terrenos' ? (f === 'desierto' ? 'Desierto' : NOMBRE_RECURSO[f]) : `El ${f}`;
+      if (!elige) return `<div class="ficha-bolsa ${cuenta[f] ? '' : 'agotada'}" title="${nom}: ${cuenta[f]}">${fichaBolsa(a.etapa, f)}<span class="cuenta">${cuenta[f]}</span></div>`;
+      const ok = cuenta[f] > 0 && permitidas.has(String(f));
+      return `<button type="button" class="ficha-bolsa" data-ficha="${f}" ${ok ? '' : 'disabled'} title="${ok ? `Poner ${nom.toLowerCase()}` : cuenta[f] ? `${nom}: aquí rompe una regla` : `${nom}: ya no quedan`}" aria-label="${nom}, quedan ${cuenta[f]}">${fichaBolsa(a.etapa, f)}<span class="cuenta">${cuenta[f]}</span></button>`;
+    }).join('');
+    const nota = elige ? 'Toca la que va en el lugar marcado' : mio ? 'Primero toca dónde empieza' : `Quedan ${a.bolsa.length}`;
+    html = `<div class="bolsa-t">${que} a la vista<small>${nota}</small></div><div class="bolsa-fichas">${fichas}</div>`;
+  } else {
+    const n = a.bolsa.quedan;
+    html = `<div class="bolsa-t">${que} a ciegas<small>Quedan ${n} en la bolsa</small></div><div class="bolsa-fichas"><div class="ficha-bolsa" title="Fichas boca abajo: sale una al azar">${fichaBolsa(a.etapa, null)}<span class="cuenta">${n}</span></div></div>`;
+  }
+  const cont = $('#mano-bolsa');
+  if (cont.innerHTML !== html) cont.innerHTML = html;
+  ajustarBolsa();
+}
+
+/** Que las fichas de la bolsa quepan sin deslizar: si no caben con el título, el título se esconde (la indicación ya lo dice). */
+function ajustarBolsa() {
+  const cont = $('#mano-bolsa'), fila = $('.bolsa-fichas', cont);
+  if (!fila) return;
+  const fichas = $$('.ficha-bolsa', fila);
+  if (!fichas.length) return;
+  const HUECO = 6, MAX = 64;
+  const medir = () => Math.min(fila.clientHeight - 4, MAX, Math.floor((fila.clientWidth - 4 - HUECO * (fichas.length - 1)) / fichas.length));
+  cont.classList.toggle('sin-titulo', false);
+  let t = medir();
+  if (fichas.length > 1 && t < Math.min(fila.clientHeight - 4, MAX) * 0.85) { cont.classList.toggle('sin-titulo', true); t = medir(); }
+  for (const f of fichas) f.style.width = f.style.height = `${Math.max(20, t)}px`;
 }
 
 /** Que las cartas de desarrollo quepan a lo ancho sin encimarse: si no caben, se hacen más chicas. */
@@ -1759,6 +1964,7 @@ function enlazarTablero() {
 
 function salirAlInicio() {
   cancelarProgramado();
+  clearTimeout(app.relojArmado?.t); app.relojArmado = null;
   detenerRelojOferta();
   app.e = null;
   $('#juego').hidden = true;
@@ -1824,6 +2030,12 @@ function enlazarJuego() {
   $('#btn-costos').onclick = costos;
   $('#ver-todo').onclick = () => { app.verTodo = !app.verTodo; pintarBitacora(vista()); };
   $('#mano-desarrollo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-carta]'); if (b) verCarta(b.dataset.carta); });
+  $('#mano-bolsa').addEventListener('click', (ev) => {
+    const s = ev.target.closest('[data-sentido]');
+    if (s && app.inicioEspiral) { const hex = app.inicioEspiral; app.inicioEspiral = null; return jugar({ tipo: 'iniciarEspiral', hex, sentido: s.dataset.sentido }); }
+    const f = ev.target.closest('[data-ficha]:not(:disabled)');
+    if (f && app.e?.fase === 'armado') jugar({ tipo: 'colocarFicha', ficha: app.e.armado.etapa === 'numeros' ? Number(f.dataset.ficha) : f.dataset.ficha });
+  });
   $('#modal-cerrar').onclick = () => intentarCerrarModal();
   $('#modal').addEventListener('click', (ev) => { if (ev.target.id === 'modal') intentarCerrarModal(); });
   document.addEventListener('keydown', (ev) => {

@@ -25,6 +25,9 @@ export function textoEvento(e, ev, yo) {
   const d = ev.datos || {};
   switch (ev.tipo) {
     case 'sorteo': return `Sorteo con dados: empieza ${n(d.primero)}`;
+    case 'armado': return `El sistema puso los ${d.etapa === 'terrenos' ? 'recursos' : 'números'} al azar`;
+    case 'espiral': return `${n(ev.jugador)} ${ev.jugador === yo ? 'empiezas' : 'empieza'} a poner los ${d.etapa === 'terrenos' ? 'recursos' : 'números'} (sentido ${d.sentido})`;
+    case 'fichaColocada': return d.auto ? `Se acabó el tiempo: el sistema puso ${d.etapa === 'terrenos' ? (d.ficha === 'desierto' ? 'el desierto' : NOMBRE_RECURSO[d.ficha].toLowerCase()) : `un ${d.ficha}`}` : null;
     case 'colocacionInicial': return `${n(ev.jugador)} fundó ${d.nombre}${d.recibe && Object.values(d.recibe).some(Boolean) ? ` y recibió ${listaCartas(d.recibe)}` : ''}`;
     case 'dados': return `${n(ev.jugador)} tiró ${d.dados[0]} + ${d.dados[1]} = ${d.suma}`;
     case 'produccion': {

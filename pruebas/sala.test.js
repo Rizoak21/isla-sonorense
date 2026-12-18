@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Sala } from '../servidor/sala.js';
 import { unirVista } from '../web/red.js';
 import { crearAzar } from '../motor/azar.js';
-import { quienesActuan } from '../motor/reglas.js';
+import { quienesActuan, accionesLegales } from '../motor/reglas.js';
 import { elegirJugada } from '../ia/bots.js';
 import { TIEMPOS_SALA } from '../motor/sala.js';
 
@@ -273,4 +273,75 @@ test('sala: robo boca abajo entre humanos con sus relojes de 10 s y 15 s', () =>
   assert.equal(P().e.robo, null);
   const ev = P().e.bitacora.findLast((b) => b.tipo === 'robo');
   assert.deepEqual([ev.jugador, ev.datos.victima, ev.datos.recurso, ev.datos.posicion], [ladron, victima, r, p]);
+});
+
+test('sala: armado a mano — reglas, bot y humano con 20 s / 10 s por ficha', async () => {
+  const { limpiarReglas, configDeReglas } = await import('../motor/sala.js');
+  // reglas: 'sistema' o un asiento que exista; al quitar asientos vuelve a 'sistema'
+  assert.equal(limpiarReglas({}).colocaRecursos, 'sistema');
+  assert.equal(limpiarReglas({ jugadores: 4, colocaRecursos: 3 }).colocaRecursos, 3);
+  assert.equal(limpiarReglas({ jugadores: 3, colocaRecursos: 3 }).colocaRecursos, 'sistema');
+  assert.equal(limpiarReglas({ colocaNumeros: 'x' }).colocaNumeros, 'sistema');
+  const cfg = configDeReglas(limpiarReglas({ colocaRecursos: 0, recursosVisibles: true, colocaNumeros: 2 }));
+  assert.equal(cfg.colocaRecursos, 'j1');
+  assert.equal(cfg.recursosVisibles, true);
+  assert.equal(cfg.colocaNumeros, 'j3');
+  assert.equal(cfg.numerosVisibles, false);
+
+  // Ana (asiento 1) pone los recursos a la vista; el bot del asiento 2 los números
+  const { sala, vistas, ultimo, host, ana } = crearConInvitados();
+  sala.mensaje(host, { t: 'reglas', reglas: { colocaRecursos: 1, recursosVisibles: true, colocaNumeros: 2 } }, 1500);
+  assert.deepEqual(ultimo(ana, 'sala').sala.cambios.sort(), ['colocaNumeros', 'colocaRecursos', 'recursosVisibles']);
+  sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 2000);
+  sala.mensaje(host, { t: 'iniciar' }, 2100);
+  const P = sala.datos.partida;
+  const jAna = P.jugadorDe[ana];
+  assert.equal(jAna, 'j2');
+  assert.equal(P.e.fase, 'armado');
+  assert.equal(P.e.armado.coloca, 'j2');
+  // 20 s para empezar la espiral; la pantalla recibe el reloj
+  assert.equal(P.armado.vence, 2100 + TIEMPOS_SALA.armadoInicio);
+  assert.equal(ultimo(ana, 'partida').relojes.armado, 2100 + TIEMPOS_SALA.armadoInicio);
+  assert.ok(Array.isArray(vistas[host].v.armado.bolsa), 'a la vista todos ven la bolsa');
+  // Ana empieza la espiral y pone 3 fichas eligiendo; cada una reinicia los 10 s
+  let s = 0;
+  const jugada = (accion, t) => sala.mensaje(ana, { t: 'jugada', s: ++s, accion }, t);
+  const borde = elegirJugada(vistas[ana].v, jAna, 'medio');
+  assert.equal(borde.tipo, 'iniciarEspiral');
+  jugada({ tipo: 'iniciarEspiral', hex: borde.hex, sentido: 'antihorario' }, 3000);
+  assert.equal(P.armado.vence, 3000 + TIEMPOS_SALA.armadoFicha);
+  for (let i = 0; i < 3; i++) {
+    const v = vistas[ana].v;
+    assert.ok(Array.isArray(v.armado.bolsa));
+    const l = accionesLegales(v, jAna);
+    assert.ok(l.length && l.every((x) => x.tipo === 'colocarFicha' && v.armado.bolsa.includes(x.ficha)), 'elige entre las fichas de la bolsa');
+    jugada(l.at(-1), 3500 + i);
+  }
+  assert.equal(Object.keys(sala.datos.partida.e.terrenos).length, 3);
+  // Ana se queda quieta: a los 10 s el sistema pone una al azar, y así hasta acabar los recursos
+  let t = 3502;
+  for (let k = 0; k < 40 && sala.datos.partida.e.armado?.etapa === 'terrenos'; k++) { t = sala.datos.partida.armado.vence; sala.tick(t); }
+  const e = sala.datos.partida.e;
+  assert.equal(Object.keys(e.terrenos).length, e.tablero.ordenHexes.length, 'todos los recursos puestos');
+  assert.ok(e.bitacora.some((b) => b.tipo === 'fichaColocada' && b.datos.auto), 'el sistema puso las que faltaron');
+  // los números los pone el bot (sin reloj de armado), al azar, y luego empieza la colocación
+  assert.equal(e.armado.coloca, 'j3');
+  assert.equal(sala.datos.partida.armado, null);
+  for (let k = 0; k < 200 && sala.datos.partida.e.fase === 'armado'; k++) sala.tick(sala.datos.partida.botEn.cuando);
+  const f = sala.datos.partida.e;
+  assert.equal(f.fase, 'colocacion');
+  for (const id of f.tablero.ordenHexes) assert.equal(f.numeros[id] == null, f.terrenos[id] === 'desierto');
+});
+
+test('sala: armado a mano — si quien coloca se desconecta, el sistema no lo espera', () => {
+  const { sala, host, ana } = crearConInvitados();
+  sala.mensaje(host, { t: 'reglas', reglas: { colocaRecursos: 1, colocaNumeros: 1 } }, 1500);
+  sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 2000);
+  sala.mensaje(host, { t: 'iniciar' }, 2100);
+  sala.desconectar(ana, 2200);
+  const P = sala.datos.partida;
+  assert.ok(P.armado.vence < 2200 + 2000, 'sin esperar los 20 s');
+  let t = 2200;
+  for (let k = 0; k < 200 && sala.datos.partida.e.fase === 'armado'; k++) { t = Math.max(t, sala.proximo()); sala.tick(t); }
+  assert.equal(sala.datos.partida.e.fase, 'colocacion');
 });

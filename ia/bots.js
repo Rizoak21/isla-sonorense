@@ -1,5 +1,6 @@
 // Punto único para pedirle una jugada a un bot según su dificultad.
 // Siempre recibe la vista del bot, nunca el estado completo.
+import { accionesLegales } from '../motor/reglas.js';
 import { elegirAccion as principiante } from './principiante.js';
 import { elegirAccion as medio } from './medio.js';
 import { elegirAccion as dificil } from './dificil.js';
@@ -10,6 +11,11 @@ const BOTS = { principiante, medio, dificil, diablo };
 
 /** ajustes: solo para Diablo (p. ej. { tiempoMs } para pensar menos en las pruebas). */
 export function elegirJugada(vista, jugadorId, dificultad = 'medio', ajustes) {
+  // armado del tablero a mano: un bot coloca al azar (dónde empieza la espiral, sentido y fichas)
+  if (vista.fase === 'armado') {
+    const l = accionesLegales(vista, jugadorId);
+    return l[Math.floor(Math.random() * l.length)] || null;
+  }
   if (dificultad === 'diablo') return diablo(vista, jugadorId, { ...AJUSTES_DIABLO, ...ajustes });
   return (BOTS[dificultad] || medio)(vista, jugadorId);
 }

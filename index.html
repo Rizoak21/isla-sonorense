@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="cfc3dfbd">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== 'cfc3dfbd' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=cfc3dfbd">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=cfc3dfbd","./motor/datos.js":"./motor/datos.js?v=cfc3dfbd","./motor/reglas.js":"./motor/reglas.js?v=cfc3dfbd","./motor/sala.js":"./motor/sala.js?v=cfc3dfbd","./motor/tablero.js":"./motor/tablero.js?v=cfc3dfbd","./motor/vista.js":"./motor/vista.js?v=cfc3dfbd","./web/app.js":"./web/app.js?v=cfc3dfbd","./web/dados.js":"./web/dados.js?v=cfc3dfbd","./web/piezas.js":"./web/piezas.js?v=cfc3dfbd","./web/red.js":"./web/red.js?v=cfc3dfbd","./web/tablero-svg.js":"./web/tablero-svg.js?v=cfc3dfbd","./web/textos.js":"./web/textos.js?v=cfc3dfbd","./web/ui.js":"./web/ui.js?v=cfc3dfbd","./ia/bots.js":"./ia/bots.js?v=cfc3dfbd","./ia/cartas.js":"./ia/cartas.js?v=cfc3dfbd","./ia/diablo.js":"./ia/diablo.js?v=cfc3dfbd","./ia/dificil.js":"./ia/dificil.js?v=cfc3dfbd","./ia/evaluar.js":"./ia/evaluar.js?v=cfc3dfbd","./ia/medio.js":"./ia/medio.js?v=cfc3dfbd","./ia/mundo.js":"./ia/mundo.js?v=cfc3dfbd","./ia/principiante.js":"./ia/principiante.js?v=cfc3dfbd","./ia/valor.js":"./ia/valor.js?v=cfc3dfbd","./ia/worker.js":"./ia/worker.js?v=cfc3dfbd"}}</script>
+<meta name="version" content="a5f750e0">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== 'a5f750e0' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=a5f750e0">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=a5f750e0","./motor/datos.js":"./motor/datos.js?v=a5f750e0","./motor/reglas.js":"./motor/reglas.js?v=a5f750e0","./motor/sala.js":"./motor/sala.js?v=a5f750e0","./motor/tablero.js":"./motor/tablero.js?v=a5f750e0","./motor/vista.js":"./motor/vista.js?v=a5f750e0","./web/app.js":"./web/app.js?v=a5f750e0","./web/dados.js":"./web/dados.js?v=a5f750e0","./web/piezas.js":"./web/piezas.js?v=a5f750e0","./web/red.js":"./web/red.js?v=a5f750e0","./web/tablero-svg.js":"./web/tablero-svg.js?v=a5f750e0","./web/textos.js":"./web/textos.js?v=a5f750e0","./web/ui.js":"./web/ui.js?v=a5f750e0","./ia/bots.js":"./ia/bots.js?v=a5f750e0","./ia/cartas.js":"./ia/cartas.js?v=a5f750e0","./ia/diablo.js":"./ia/diablo.js?v=a5f750e0","./ia/dificil.js":"./ia/dificil.js?v=a5f750e0","./ia/evaluar.js":"./ia/evaluar.js?v=a5f750e0","./ia/medio.js":"./ia/medio.js?v=a5f750e0","./ia/mundo.js":"./ia/mundo.js?v=a5f750e0","./ia/principiante.js":"./ia/principiante.js?v=a5f750e0","./ia/valor.js":"./ia/valor.js?v=a5f750e0","./ia/worker.js":"./ia/worker.js?v=a5f750e0"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -68,7 +68,10 @@
         <label class="campo">Tu nombre <input id="inicio-nombre" maxlength="14" autocomplete="off"></label>
         <div class="campo">Tu color <div id="inicio-color" class="colores"></div></div>
         <div class="campo">Jugadores <div id="inicio-num" class="segmentos"><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button><button type="button" data-n="5">5</button><button type="button" data-n="6">6</button></div></div>
-        <label class="campo">Puntos para ganar <input id="inicio-puntos" type="number" min="8" max="15" inputmode="numeric"></label>
+        <div class="fila-meta">
+          <label class="campo">Puntos <input id="inicio-puntos" type="number" min="8" max="15" inputmode="numeric" title="Puntos para ganar"></label>
+          <div class="campo">Armado de la isla <button type="button" id="inicio-armado" class="boton-campo" title="Quién pone las fichas de recurso y de número"><span id="inicio-armado-txt">Sistema</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        </div>
       </section>
       <section>
         <div class="campo">Asientos <div id="inicio-bots"></div></div>
@@ -141,6 +144,7 @@
     <div id="mano-total" title="Cartas de recurso en tu mano"></div>
     <div id="mano-desarrollo"></div>
     <div id="mano-piezas"></div>
+    <div id="mano-bolsa"></div>
   </section>
 
   <aside id="panel">
@@ -177,6 +181,6 @@
   // Guarda el juego en el aparato (sw.js) para instalarlo y jugar contra bots sin internet
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=cfc3dfbd"></script>
+<script type="module" src="web/app.js?v=a5f750e0"></script>
 </body>
 </html>

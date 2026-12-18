@@ -22,6 +22,11 @@ export const REGLAS_DEFECTO = {
   ordenPuntos: true,
   desarrolloLibre: false, // Sin límites
   relojTurno: 120,        // segundos por decisión en línea (0 = sin límite)
+  // armado del tablero: 'sistema' o el número de asiento (0 = anfitrión) de quien pone las fichas
+  colocaRecursos: 'sistema',
+  recursosVisibles: false, // false = a ciegas: sale una ficha al azar de la bolsa
+  colocaNumeros: 'sistema',
+  numerosVisibles: false,
 };
 
 /** Tiempos de la sala en línea, en milisegundos. */
@@ -32,6 +37,8 @@ export const TIEMPOS_SALA = {
   ofertaTope: 60_000,     // sin pasar de esto lo que le queda
   roboAcomodar: 10_000,   // robo boca abajo: la víctima acomoda sus cartas
   roboElegir: 15_000,     // y quien roba elige una
+  armadoInicio: 20_000,   // armado a mano: para elegir dónde empieza la espiral y hacia dónde
+  armadoFicha: 10_000,    // y para cada ficha; si no, el sistema pone una al azar
   gracia: 60_000,         // antes de empezar: cuánto se guarda el asiento de quien se desconecta
   inactiva: 6 * 3600_000, // la sala se borra tras estas horas sin actividad
   trasFin: 30 * 60_000,   // y media hora después de terminar la partida
@@ -46,8 +53,9 @@ const entre = (v, a, b, d) => (Number.isFinite(Number(v)) ? Math.max(a, Math.min
 /** Deja solo valores válidos (lo que manda la pantalla nunca se usa tal cual). */
 export function limpiarReglas(r = {}) {
   const d = REGLAS_DEFECTO;
+  const jugadores = entre(r.jugadores, 3, 6, d.jugadores);
   return {
-    jugadores: entre(r.jugadores, 3, 6, d.jugadores),
+    jugadores,
     puntos: entre(r.puntos, 8, 20, d.puntos),
     velocidad: ['lenta', 'normal', 'rapida'].includes(r.velocidad) ? r.velocidad : d.velocidad,
     mapacheAmistoso: bool(r.mapacheAmistoso, d.mapacheAmistoso),
@@ -59,8 +67,21 @@ export function limpiarReglas(r = {}) {
     ordenPuntos: bool(r.ordenPuntos, d.ordenPuntos),
     desarrolloLibre: bool(r.desarrolloLibre, d.desarrolloLibre),
     relojTurno: [0, 60, 90, 120, 180, 300].includes(Number(r.relojTurno)) ? Number(r.relojTurno) : d.relojTurno,
+    colocaRecursos: asientoColoca(r.colocaRecursos, jugadores),
+    recursosVisibles: bool(r.recursosVisibles, d.recursosVisibles),
+    colocaNumeros: asientoColoca(r.colocaNumeros, jugadores),
+    numerosVisibles: bool(r.numerosVisibles, d.numerosVisibles),
   };
 }
+
+/** Quién pone las fichas: 'sistema' o un asiento que exista (0 = anfitrión). */
+function asientoColoca(v, jugadores) {
+  const n = Number(v);
+  return v !== 'sistema' && v !== null && v !== '' && Number.isInteger(n) && n >= 0 && n < jugadores ? n : 'sistema';
+}
+
+/** Id de jugador del motor para quien coloca (el asiento i es el jugador j{i+1}). */
+export const jugadorQueColoca = (v) => (v === 'sistema' || v == null ? 'sistema' : `j${Number(v) + 1}`);
 
 /** Config del motor a partir de las reglas de la sala. */
 export function configDeReglas(r) {
@@ -72,6 +93,10 @@ export function configDeReglas(r) {
     construccionEspecial: r.especial,
     repartoDoble: r.repartoDoble !== false,
     nombresPersonalizados: r.nombrar !== false,
+    colocaRecursos: jugadorQueColoca(r.colocaRecursos),
+    recursosVisibles: !!r.recursosVisibles,
+    colocaNumeros: jugadorQueColoca(r.colocaNumeros),
+    numerosVisibles: !!r.numerosVisibles,
     ...(r.desarrolloLibre ? { mazoIlimitado: true, piezasIlimitadas: true } : {}),
   };
 }

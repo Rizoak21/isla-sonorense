@@ -342,6 +342,7 @@ export class Sala {
       empezo: ahora,
     };
     for (const p of Object.values(d.personas)) p.vence = null;
+    this.reprogramar(ahora, []); // relojes y bots antes de mandar la primera vista (lleva los relojes)
     for (const pid of Object.keys(d.personas)) this.enviarPartida(pid, true);
     this.trasCambio(ahora, { inicio: true });
   }
@@ -417,7 +418,7 @@ export class Sala {
     const d = this.datos, P = d.partida, e = P.e;
     if (e.fase === 'fin') {
       if (!P.terminadaEn) P.terminadaEn = ahora;
-      P.plazos = {}; P.botEn = null; P.oferta = null; P.respuestasBot = {}; P.robo = null;
+      P.plazos = {}; P.botEn = null; P.oferta = null; P.respuestasBot = {}; P.robo = null; P.armado = null;
       return;
     }
     const vel = VELOCIDAD_BOTS[d.reglas.velocidad] || VELOCIDAD_BOTS.normal;
@@ -442,6 +443,7 @@ export class Sala {
       if (P.auto[jid] === 'reloj' && !actuan.includes(jid) && p?.conectado) delete P.auto[jid];
     }
     for (const jid of actuan) {
+      if (e.fase === 'armado') { delete P.plazos[jid]; continue; } // el armado lleva su propio reloj
       if (!reloj || !this.esHumano(jid) || P.auto[jid]) { delete P.plazos[jid]; continue; }
       if (!P.plazos[jid]) P.plazos[jid] = ahora + reloj;
     }
@@ -467,6 +469,13 @@ export class Sala {
       const clave = `${e.turno}:${e.bitacora.length}:${e.robo.etapa}`;
       if (P.robo?.clave !== clave) P.robo = { clave, vence: ahora + (e.robo.etapa === 'acomodar' ? TIEMPOS_SALA.roboAcomodar : TIEMPOS_SALA.roboElegir) };
     } else P.robo = null;
+    // armado a mano: 20 s para empezar la espiral y 10 s por ficha; si no, el sistema pone una al azar
+    if (e.fase === 'armado' && !this.juegaSolo(e.armado.coloca)) {
+      // si quien coloca no está conectado, el sistema sigue sin esperar
+      const fuera = !d.personas[this.pidDe(e.armado.coloca)]?.conectado;
+      const espera = fuera ? vel.paso : e.armado.orden ? TIEMPOS_SALA.armadoFicha : TIEMPOS_SALA.armadoInicio;
+      if (P.armado?.version !== e.version || (fuera && P.armado.vence > ahora + espera)) P.armado = { version: e.version, vence: ahora + espera };
+    } else P.armado = null;
     // siguiente bot (o jugador en automático)
     const conDados = eventos.some((ev) => ev.tipo === 'dados');
     const pendientesOferta = e.comercio ? Object.values(e.comercio.respuestas).includes('pendiente') : false;
@@ -509,6 +518,7 @@ export class Sala {
       t.push(...Object.values(P.plazos), ...Object.values(P.respuestasBot));
       if (P.oferta) t.push(P.oferta.vence);
       if (P.robo) t.push(P.robo.vence);
+      if (P.armado) t.push(P.armado.vence);
       if (P.botEn) t.push(P.botEn.cuando);
     }
     return Math.min(...t);
@@ -557,6 +567,12 @@ export class Sala {
       if (e.fase !== 'robarCarta') return this.trasCambio(ahora);
       const quien = quienesActuan(e)[0];
       this.aplicarJugada(quien, e.robo.etapa === 'acomodar' ? { tipo: 'listoCartas' } : { tipo: 'elegirCarta' }, ahora);
+      return;
+    }
+    if (P.armado && ahora >= P.armado.vence) {
+      P.armado = null;
+      if (e.fase !== 'armado') return this.trasCambio(ahora);
+      this.aplicarJugada(e.armado.coloca, { tipo: 'colocarAuto' }, ahora);
       return;
     }
     for (const [jid, vence] of Object.entries(P.plazos)) {
@@ -646,7 +662,7 @@ export class Sala {
     const conectados = Object.fromEntries(Object.entries(P.jugadorDe).map(([p, j]) => [j, !!d.personas[p]?.conectado]));
     this.enviar(pid, {
       t: 'partida', completa, yo: jid, vista: v, desde, nuevos,
-      relojes: { plazos: P.plazos, oferta: P.oferta?.vence || null, robo: P.robo?.vence || null },
+      relojes: { plazos: P.plazos, oferta: P.oferta?.vence || null, robo: P.robo?.vence || null, armado: P.armado?.vence || null },
       auto: P.auto, niveles: P.niveles, cambiosNivel: P.cambiosNivel, cambiadosRonda: P.cambiadosRonda, conectados,
       anfitrion: P.jugadorDe[d.anfitrion] || null, soyAnfitrion: pid === d.anfitrion,
       ahora: this.ahora,

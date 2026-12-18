@@ -53,6 +53,19 @@ function muelle(p, T, arte, i, P) {
     + `<g transform="translate(${px.toFixed(1)},${py.toFixed(1)})"><circle r="24" fill="#FBF3DF" stroke="url(#oro)" stroke-width="3.5"/>${ficha}</g>`;
 }
 
+/** Miniatura de una ficha de la bolsa del armado (terreno o número); ficha null = boca abajo. */
+export function fichaBolsa(etapa, ficha, arte = 'arte') {
+  if (etapa === 'numeros') {
+    const cara = ficha == null ? '<circle r="25" fill="#E8D9B5" stroke="url(#oro)" stroke-width="3"/><text y="8" text-anchor="middle" font-size="24" font-weight="700" fill="#5C4210">?</text>' : fichaNumero(ficha, false);
+    return `<svg viewBox="-29 -29 58 58" style="font-family:Cambria,Georgia,serif" aria-hidden="true">${cara}</svg>`;
+  }
+  const id = `bolsa-${ficha || 'oculta'}`;
+  const cara = ficha == null
+    ? `<polygon points="${HEX_PLANO}" fill="#E8D9B5"/><text y="22" text-anchor="middle" font-size="64" font-weight="700" fill="#5C4210">?</text>`
+    : `<clipPath id="${id}"><polygon points="${HEX_PLANO}"/></clipPath><image href="${arte}/terrenos/${ficha}.webp" x="-100" y="-100" width="200" height="200" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`;
+  return `<svg viewBox="-108 -108 216 216" style="font-family:Cambria,Georgia,serif" aria-hidden="true">${cara}<polygon points="${HEX_PLANO}" fill="none" stroke="url(#oro)" stroke-width="9" stroke-linejoin="round"/></svg>`;
+}
+
 const proyectar = (horizontal) => (horizontal ? (o) => ({ x: -o.y * S, y: o.x * S }) : (o) => ({ x: o.x * S, y: o.y * S }));
 const DEFS = `<defs>${ORO}<radialGradient id="mar" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="900"><stop offset=".55" stop-color="#2E8FCF"/><stop offset=".8" stop-color="#1E6BA8"/><stop offset="1" stop-color="#12477A"/></radialGradient></defs>`;
 
@@ -75,7 +88,8 @@ export function posiciones(e, { horizontal = true } = {}) {
  * No cambia durante la partida (después del armado), así que se dibuja una sola vez.
  * Devuelve { viewBox, svg } con el contenido interno (sin la etiqueta <svg>).
  */
-export function dibujarFondo(e, { arte = 'arte', horizontal = true } = {}) {
+export function dibujarFondo(e, { arte = 'arte', horizontal = true, nuevas = null } = {}) {
+  const terrenoNuevo = new Set(nuevas?.terrenos || []), numeroNuevo = new Set(nuevas?.numeros || []);
   const T = e.tablero;
   const P = proyectar(horizontal);
   const HEX = horizontal ? HEX_PLANO : HEX_PUNTA;
@@ -130,11 +144,11 @@ export function dibujarFondo(e, { arte = 'arte', horizontal = true } = {}) {
       continue;
     }
     const n = e.numeros[id];
-    out.push(`<g transform="translate(${x},${y})" data-hex="${id}" class="ficha"><clipPath id="c${id}"><polygon points="${HEX}"/></clipPath>`
+    out.push(`<g transform="translate(${x},${y})" data-hex="${id}" class="ficha${terrenoNuevo.has(id) ? ' nueva' : ''}"><clipPath id="c${id}"><polygon points="${HEX}"/></clipPath>`
       + `<image href="${arte}/terrenos/${t}.webp" x="-100" y="-100" width="200" height="200" preserveAspectRatio="xMidYMid slice" clip-path="url(#c${id})"/>`
       + `<polygon class="brillo" points="${HEX}" fill="#FFF3B0" opacity="0"/>`
       + `<polygon points="${HEX}" fill="none" stroke="url(#oro)" stroke-width="6" stroke-linejoin="round"/>`
-      + (n ? fichaNumero(n, false) : '')
+      + (n ? `<g class="${numeroNuevo.has(id) && !terrenoNuevo.has(id) ? 'num-nuevo' : ''}">${fichaNumero(n, false)}</g>` : '')
       + `<rect x="-40" y="50" width="80" height="20" rx="5" fill="url(#oro)" stroke="#5C4210" stroke-width="0.8"/><text y="64" text-anchor="middle" font-size="12.5" font-weight="700" fill="#3A2A12">${NOMBRES[t]}</text>`
       + '</g>');
   }
@@ -153,7 +167,7 @@ export function dibujarFondo(e, { arte = 'arte', horizontal = true } = {}) {
  * Capa que cambia con cada jugada: caminos, edificios, mapache y resaltados.
  * resaltar: { vertices:[], aristas:[], hexes:[] } jugadas posibles; elegido: vértice ya escogido.
  */
-export function dibujarPiezas(e, { resaltar = {}, horizontal = true, elegido = null, escala = 1 } = {}) {
+export function dibujarPiezas(e, { resaltar = {}, horizontal = true, elegido = null, escala = 1, marcaHex = null, elegidoHex = null } = {}) {
   // escala = unidades SVG por pixel de pantalla: los resaltados nunca quedan más chicos que un dedo
   const rV = Math.max(13, 7 * escala), gA = Math.max(10, 5 * escala), gH = Math.max(7, 3 * escala);
   const T = e.tablero;
@@ -162,7 +176,13 @@ export function dibujarPiezas(e, { resaltar = {}, horizontal = true, elegido = n
   const colorDe = Object.fromEntries(e.jugadores.map((j) => [j.id, j.color]));
   const out = [];
 
-  // fichas que se pueden elegir (mapache)
+  // armado: el lugar donde va la siguiente ficha (todos lo ven) y la ficha de la orilla elegida para empezar
+  for (const id of [marcaHex, elegidoHex]) {
+    if (!id) continue;
+    const p = P(T.hexes[id]);
+    out.push(`<g transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})"><polygon points="${HEX}" transform="scale(.93)" fill="#FFF7C2" fill-opacity=".38" stroke="#3A2A12" stroke-width="${(gH * 2.6).toFixed(1)}" stroke-linejoin="round" opacity=".5"/><polygon points="${HEX}" transform="scale(.93)" fill="none" stroke="#FFE27A" stroke-width="${(gH * 1.5).toFixed(1)}" stroke-linejoin="round" class="marca-hex"/></g>`);
+  }
+  // fichas que se pueden elegir (mapache, orilla del armado, lugar a ciegas)
   for (const id of resaltar.hexes || []) {
     const p = P(T.hexes[id]);
     out.push(`<polygon transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) scale(.9)" points="${HEX}" fill="#FFF7C2" fill-opacity=".32" stroke="#FFF7C2" stroke-width="${gH.toFixed(1)}" stroke-dasharray="${(gH * 2.4).toFixed(1)} ${(gH * 1.4).toFixed(1)}" class="toque-hex"/>`);

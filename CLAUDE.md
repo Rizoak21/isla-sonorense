@@ -104,6 +104,14 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
   saltar lugares y se sigue hacia adentro (base 12→6→1, grande 16→10→4).
 - Máximo 3 recursos iguales juntos. El desierto no lleva número y la espiral lo salta.
 - Quien coloca tiene 10 s por ficha; si no, el sistema pone una al azar respetando las reglas.
+- **Armado a mano (hecho, 18-dic-2026):** en "Tu sala", botón **Armado de la isla** (junto a Puntos) abre una ventana:
+  quién pone los recursos y quién los números (Sistema, tú o cualquier asiento) y, para cada uno, **A ciegas** (toca el
+  lugar marcado y sale una al azar) o **A la vista** (elige abajo cuál va; las que romperían una regla salen apagadas).
+  Se juega tocando una ficha de la orilla, luego Horario/Antihorario; 20 s para empezar y 10 s por ficha
+  (`TIEMPOS_SALA.armadoInicio`/`armadoFicha`). Mientras se arma, la mano se cambia por la bolsa (fichas con cuántas
+  quedan) y todos ven la isla llenarse. Los bots colocan al azar. Reglas de la sala `colocaRecursos`/`colocaNumeros`
+  ('sistema' o número de asiento, 0 = anfitrión) y `recursosVisibles`/`numerosVisibles`; en línea el reloj lo lleva el
+  servidor y si quien coloca no está conectado el sistema sigue sin esperar.
 
 ## Inicio y turnos
 
@@ -288,12 +296,13 @@ SQLite después de cada jugada.
 
 1. Motor y tablero — **lista** (`npm test` pasa; publicada en GitHub Pages)
 2. Interfaz local: 1 humano contra bots — **lista** (18-dic-2026: Rizo jugó una partida de 6 completa en su
-   celular sin fallos). Pendiente para después: armado del tablero a mano (hoy siempre Sistema)
-   y que los bots propongan tratos.
+   celular sin fallos). Armado del tablero a mano hecho (18-dic-2026). Pendiente para después: que los bots
+   propongan tratos.
 3. Bots Medio, Difícil y Diablo — **hecha** (18-dic-2026; medidas en "Bots"). Falta el criterio: que Rizo
    juegue contra Difícil y Diablo y los sienta más fuertes.
 4. En línea (salas, reconexión, reloj de comercio y contraofertas) — **en curso** (18-dic-2026): servidor,
    sala, partida en línea, ofertas entre humanos con reloj de 45 s, reloj de turno y reconexión hechos, probados
    en local (wrangler dev + dos navegadores) y servidor publicado en Cloudflare. Robo boca abajo y
-   contraofertas hechos (18-dic-2026). Falta: publicar el servidor con lo último y probarlo con amigos.
+   contraofertas hechos (18-dic-2026); armado a mano en línea hecho (18-dic-2026). Falta: publicar el servidor con lo
+   último y probarlo con amigos.
 5. Chat, bitácora, PWA, pulido (PWA instalable hecha el 18-dic-2026)
