@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="e5930de5">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== 'e5930de5' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=e5930de5">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=e5930de5","./motor/datos.js":"./motor/datos.js?v=e5930de5","./motor/reglas.js":"./motor/reglas.js?v=e5930de5","./motor/sala.js":"./motor/sala.js?v=e5930de5","./motor/tablero.js":"./motor/tablero.js?v=e5930de5","./motor/vista.js":"./motor/vista.js?v=e5930de5","./web/app.js":"./web/app.js?v=e5930de5","./web/chat.js":"./web/chat.js?v=e5930de5","./web/dados.js":"./web/dados.js?v=e5930de5","./web/piezas.js":"./web/piezas.js?v=e5930de5","./web/red.js":"./web/red.js?v=e5930de5","./web/tablero-svg.js":"./web/tablero-svg.js?v=e5930de5","./web/textos.js":"./web/textos.js?v=e5930de5","./web/ui.js":"./web/ui.js?v=e5930de5","./ia/bots.js":"./ia/bots.js?v=e5930de5","./ia/cartas.js":"./ia/cartas.js?v=e5930de5","./ia/diablo.js":"./ia/diablo.js?v=e5930de5","./ia/dificil.js":"./ia/dificil.js?v=e5930de5","./ia/evaluar.js":"./ia/evaluar.js?v=e5930de5","./ia/medio.js":"./ia/medio.js?v=e5930de5","./ia/mundo.js":"./ia/mundo.js?v=e5930de5","./ia/principiante.js":"./ia/principiante.js?v=e5930de5","./ia/valor.js":"./ia/valor.js?v=e5930de5","./ia/worker.js":"./ia/worker.js?v=e5930de5"}}</script>
+<meta name="version" content="e13505d5">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== 'e13505d5' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=e13505d5">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=e13505d5","./motor/datos.js":"./motor/datos.js?v=e13505d5","./motor/reglas.js":"./motor/reglas.js?v=e13505d5","./motor/sala.js":"./motor/sala.js?v=e13505d5","./motor/tablero.js":"./motor/tablero.js?v=e13505d5","./motor/vista.js":"./motor/vista.js?v=e13505d5","./web/app.js":"./web/app.js?v=e13505d5","./web/chat.js":"./web/chat.js?v=e13505d5","./web/dados.js":"./web/dados.js?v=e13505d5","./web/piezas.js":"./web/piezas.js?v=e13505d5","./web/red.js":"./web/red.js?v=e13505d5","./web/tablero-svg.js":"./web/tablero-svg.js?v=e13505d5","./web/textos.js":"./web/textos.js?v=e13505d5","./web/ui.js":"./web/ui.js?v=e13505d5","./ia/bots.js":"./ia/bots.js?v=e13505d5","./ia/cartas.js":"./ia/cartas.js?v=e13505d5","./ia/diablo.js":"./ia/diablo.js?v=e13505d5","./ia/dificil.js":"./ia/dificil.js?v=e13505d5","./ia/evaluar.js":"./ia/evaluar.js?v=e13505d5","./ia/medio.js":"./ia/medio.js?v=e13505d5","./ia/mundo.js":"./ia/mundo.js?v=e13505d5","./ia/principiante.js":"./ia/principiante.js?v=e13505d5","./ia/valor.js":"./ia/valor.js?v=e13505d5","./ia/worker.js":"./ia/worker.js?v=e13505d5"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -26,6 +26,29 @@
   <p class="tactil">Gira tu teléfono</p>
   <p class="raton">Agranda la ventana para jugar</p>
   <small>El juego es solo en horizontal.</small>
+  <!-- Pasos para instalar el juego como app (solo en celular y si todavía no está instalado) -->
+  <section id="instalar" class="tactil" hidden>
+    <h2>Instálalo como app</h2>
+    <p class="instalar-dice">Queda en tu pantalla de inicio como «Saguaro», a pantalla completa y sin barra del navegador.</p>
+    <ol id="instalar-android" hidden>
+      <li>Toca el menú <span class="tecla" aria-label="tres puntos">⋮</span> arriba a la derecha de Chrome.</li>
+      <li>Elige <b>Instalar app</b> (o <b>Agregar a pantalla principal</b>).</li>
+      <li>Confirma con <b>Instalar</b>.</li>
+    </ol>
+    <ol id="instalar-iphone" hidden>
+      <li>Toca <b>Compartir</b> <svg class="tecla" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M8 11H5.5v9.5h13V11H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> en la barra de Safari.</li>
+      <li>Desliza y elige <b>Agregar a inicio</b> (o <b>Agregar a pantalla de inicio</b>).</li>
+      <li>Toca <b>Agregar</b>.</li>
+    </ol>
+    <ol id="instalar-otro" hidden>
+      <li>Abre el menú del navegador.</li>
+      <li>Elige <b>Instalar app</b> o <b>Agregar a pantalla de inicio</b>.</li>
+    </ol>
+    <div class="instalar-botones">
+      <button type="button" id="instalar-ya" class="oro" hidden>Instalar Saguaro</button>
+      <button type="button" id="instalar-ocultar" class="enlace">Ya la tengo / no mostrar</button>
+    </div>
+  </section>
 </div>
 
 <!-- Pantalla de inicio -->
@@ -183,8 +206,10 @@
 </script>
 <script>
   // Guarda el juego en el aparato (sw.js) para instalarlo y jugar contra bots sin internet
+  // Chrome avisa una sola vez, a veces antes de que cargue app.js: se guarda para el botón "Instalar Saguaro"
+  addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); window.avisoInstalar = ev; dispatchEvent(new Event('instalable')); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=e5930de5"></script>
+<script type="module" src="web/app.js?v=e13505d5"></script>
 </body>
 </html>

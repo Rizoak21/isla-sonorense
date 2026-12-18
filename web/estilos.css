@@ -39,6 +39,19 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 #girar .raton { display: none; }
 @media (pointer: fine) { #girar .tactil { display: none; } #girar .raton { display: block; } }
 @media (orientation: portrait) { #girar { display: flex; } }
+/* Pasos para instalar como app: debajo del aviso de girar, más chicos para que girar siga mandando */
+#girar { overflow-y: auto; }
+#instalar { margin-top: 22px; width: min(100%, 340px); padding: 12px 14px 10px; border: 1px solid rgba(201, 162, 39, 0.45); border-radius: var(--radio); background: rgba(18, 62, 102, 0.6); text-align: left; font-size: 14px; color: var(--suave); }
+#instalar h2 { margin: 0 0 4px; font-size: 15px; color: var(--oro-claro); font-weight: 700; text-align: center; }
+#girar #instalar .instalar-dice { margin: 0 0 8px; font-size: 13px; font-weight: 400; color: var(--tenue); text-align: center; line-height: 1.3; }
+#instalar ol { margin: 0; padding-left: 1.4em; display: grid; gap: 5px; line-height: 1.3; }
+#instalar b { color: var(--tinta); }
+#instalar .tecla { margin: 0 0.15em; display: inline-grid; place-items: center; vertical-align: -0.2em; width: 1.35em; height: 1.35em; border: 1px solid var(--tenue); border-radius: 5px; color: var(--tinta); font-weight: 700; line-height: 1; }
+#instalar svg.tecla { padding: 1px; }
+#girar #instalar svg.tecla { animation: none; }
+.instalar-botones { margin-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+#instalar-ya { min-height: 40px; }
+@media (orientation: portrait) and (max-height: 560px) { #instalar { margin-top: 12px; } #instalar .instalar-dice { display: none; } }
 @keyframes girar { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 
 /* ------------------------------------------------ inicio */

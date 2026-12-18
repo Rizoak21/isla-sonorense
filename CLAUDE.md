@@ -319,6 +319,10 @@ SQLite después de cada jugada.
   primero a la red (4 s; si no, la copia guardada) y lo demás sale de la copia guardada, que cambia de caja con
   cada versión, así que con una recarga llega lo nuevo. Sin internet se juega contra bots; lo en línea necesita red.
   Instalar en Android: abrir la página en Chrome → menú ⋮ → "Instalar app" (o "Agregar a pantalla principal").
+  **Pasos en pantalla (18-dic-2026):** en el celular, debajo del aviso "Gira tu teléfono" (que sigue mandando), un
+  recuadro "Instálalo como app" con los pasos de Android (Chrome, menú ⋮) o de iPhone (Safari, Compartir → Agregar a
+  inicio); en Android con Chrome sale además el botón **Instalar Saguaro** (un toque). No sale en PC, ya instalada,
+  ni si tocaron "Ya la tengo / no mostrar" (`prepararInstalacion` en `web/app.js`).
 - El zip con el arte original en alta resolución no va en el repositorio (`diseño/*.zip` en `.gitignore`).
 
 ## Fases
