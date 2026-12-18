@@ -169,9 +169,13 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
   probablemente lo tiene (cuenta de cartas) y con quien el trato le conviene lo suficiente (al líder le pide más);
   Principiante, a veces (1 de cada 4 turnos que podría). Nunca a quien está a 1–2 puntos de ganar. Con una persona
   entre los destinos, el bot espera su respuesta (o los 45 s) y luego cierra el mejor trato o retira la oferta. La
-  persona ve "Bot X te ofrece un trato" con Ni loco / Contraoferta / Trato hecho; sin las cartas, el botón dice
-  "No tengo" y contesta que no con un toque. El bot dice "¿Tienen madera?" en su globo; si cierra con otro o
+  persona ve "Bot X te ofrece un trato" con Ni loco / Contraoferta / Trato hecho. El bot dice "¿Tienen madera?" en su globo; si cierra con otro o
   retira la oferta, aviso. Medido: unas 0.9 ofertas por turno de bot, 1 de cada 5 termina en trato.
+- **"No tengo" siempre (Rizo, 18-dic-2026):** en toda oferta recibida (de bot o de persona) salen Ni loco, **No tengo**,
+  Contraoferta y Trato hecho (apagado si no te alcanza), y también al armar la contraoferta; se puede decir aunque
+  tengas las cartas (no revela la mano). Motor: `responderOferta` con `noTengo: true`. Quien ofreció ve junto a cada
+  "Trato hecho" o contraoferta un **No tengo** además de "Cerrar trato": acción `declinarTrato { con }` (esa respuesta
+  queda en no, la oferta sigue abierta; evento `tratoDeclinado`); a quien se lo dicen le sale "X te dijo: No tengo".
 - Frases rápidas con un toque (se mandan como código, no texto). Los bots también las usan.
 - Chat solo entre humanos. La **bitácora** (últimos 3 turnos) va en panel aparte del chat.
 - **Chat (hecho, 18-dic-2026, `web/chat.js`):** solo en línea y solo si hay otro humano en la sala. En la espera,

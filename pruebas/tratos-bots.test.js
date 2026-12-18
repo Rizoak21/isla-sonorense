@@ -168,3 +168,38 @@ test('bots: si ofrecen o contraofrecen dos veces en un turno, la segunda mejora 
   console.log(`# segundas ofertas: ${segundas}, segundas contraofertas: ${contras2}`);
   assert.ok(segundas > 0 && contras2 > 0, 'hubo segundas ofertas y segundas contraofertas');
 });
+
+test('"No tengo": se puede contestar aunque tengas las cartas, y quien ofreció lo puede decir a quien aceptó', () => {
+  const jugadores = ['j1', 'j2', 'j3'].map((id) => ({ id, nombre: id, tipo: 'humano', dificultad: 'medio' }));
+  let e = crearPartida({ jugadores, semilla: 5 });
+  for (let paso = 0; paso < 20000; paso++) {
+    const yo = jugadorEnTurno(e);
+    const mia = jugadorPorId(e, yo).recursos;
+    const otros = e.jugadores.filter((j) => j.id !== yo);
+    if (e.fase === 'principal' && !e.comercio) {
+      const a = RECURSOS.find((r) => mia[r] > 0);
+      const b = a && RECURSOS.find((r) => r !== a && otros.every((j) => j.recursos[r] > 0));
+      if (b) {
+        const una = (r) => Object.fromEntries(RECURSOS.map((x) => [x, x === r ? 1 : 0]));
+        e = aplicar(e, yo, { tipo: 'proponerOferta', para: 'todos', da: una(a), pide: una(b) }).estado;
+        const [p, q] = otros.map((j) => j.id);
+        // p tiene la carta y aun así dice "No tengo"
+        e = aplicar(e, p, { tipo: 'responderOferta', acepta: false, noTengo: true }).estado;
+        assert.equal(e.comercio.respuestas[p], 'rechaza');
+        assert.deepEqual(e.bitacora.at(-1).datos, { acepta: false, noTengo: true });
+        // q acepta y quien ofreció le dice "No tengo": la oferta sigue abierta y q ya no puede cerrarse
+        e = aplicar(e, q, { tipo: 'responderOferta', acepta: true }).estado;
+        assert.throws(() => aplicar(e, p, { tipo: 'declinarTrato', con: q }), /No es tu turno|oferta/);
+        e = aplicar(e, yo, { tipo: 'declinarTrato', con: q }).estado;
+        assert.equal(e.comercio.respuestas[q], 'rechaza');
+        assert.equal(e.bitacora.at(-1).tipo, 'tratoDeclinado');
+        assert.throws(() => aplicar(e, yo, { tipo: 'cerrarOferta', con: q }), /no aceptó/);
+        return;
+      }
+    }
+    const q = quienesActuan(e);
+    const id = q.length > 1 ? q[1] : q[0];
+    e = aplicar(e, id, elegirJugada(vistaPara(e, id), id, 'medio')).estado;
+  }
+  assert.fail('no se llegó a una oferta');
+});

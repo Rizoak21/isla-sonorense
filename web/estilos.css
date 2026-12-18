@@ -344,6 +344,7 @@ button.ancho { width: 100%; margin: 6px 0; }
 .rr.rechaza { color: #F2A29C; font-weight: 700; }
 .rr.contra { color: var(--oro-claro); font-weight: 700; }
 .resp.con-contra { border-bottom: 0; }
+.resp-btns { display: flex; gap: 6px; }
 .contra-det { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0 0 6px 20px; border-bottom: 1px solid rgba(201, 162, 39, 0.25); color: var(--suave); font-size: 0.9em; }
 .contra-det .ico.chico { width: 1.5em; height: 1.5em; }
 .trato.dos { grid-template-columns: auto auto; justify-content: center; gap: 24px; }
