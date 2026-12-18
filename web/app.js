@@ -918,8 +918,9 @@ async function mostrarEventos(vistos, accion = null, antes = null) {
     }
     if (ev.tipo === 'descarte') destellar(ev.jugador, null);
     if (ev.tipo === 'fichaColocada' && ev.datos.auto && ev.jugador === yo) aviso('Se acabó el tiempo: el sistema puso la ficha');
-    if (ev.tipo === 'respuestaOferta' && ev.jugador !== yo) frase(ev.jugador, ev.datos.acepta ? FRASES.trato : FRASES.niLoco);
+    if (ev.tipo === 'respuestaOferta' && ev.jugador !== yo) frase(ev.jugador, ev.datos.acepta ? FRASES.trato : ev.datos.noTengo ? FRASES.noTengo : FRASES.niLoco);
     if (ev.tipo === 'contraoferta' && ev.jugador !== yo) frase(ev.jugador, FRASES.contra);
+    if (ev.tipo === 'tratoDeclinado' && ev.jugador !== yo) frase(ev.jugador, FRASES.noTengo);
     if (ev.tipo === 'trato' && esBot(ev.datos.con)) frase(ev.datos.con, FRASES.gracias);
     if (ev.tipo === 'trato' && ev.datos.con === yo) aviso(`Cerraste trato con ${nombre(ev.jugador)}`);
     else if (ev.tipo === 'trato' && ev.jugador !== yo && eraParaMi && !app.auto) aviso(`${nombre(ev.jugador)} cerró trato con ${nombre(ev.datos.con)}`);
@@ -1015,6 +1016,16 @@ function segundosArmado() {
 }
 const formatoReloj = (seg) => `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
 
+/** ¿Quien ofreció me dijo "No tengo" en la oferta abierta? */
+function declinoConmigo(e) {
+  for (let i = e.bitacora.length - 1; i >= 0; i--) {
+    const ev = e.bitacora[i];
+    if (ev.tipo === 'oferta') return false;
+    if (ev.tipo === 'tratoDeclinado' && ev.datos.con === app.yo) return true;
+  }
+  return false;
+}
+
 /** Oferta que te hicieron (en línea o un bot): Trato hecho, Ni loco o Contraoferta. */
 function ofertaRecibida() {
   const e = app.e, c = e.comercio;
@@ -1041,25 +1052,26 @@ function ofertaRecibida() {
       <div class="trato dos"><div class="col"><div class="sub">Doy</div>${selectorCantidades('cda', ct.da, j.recursos, Object.fromEntries(RECURSOS.map((r) => [r, `tienes ${j.recursos[r]}`])))}</div>
       <div class="col"><div class="sub">Pido</div>${selectorCantidades('cpide', ct.pide, Object.fromEntries(RECURSOS.map((r) => [r, 9])))}</div></div>
       ${reloj}
-      <div class="botones"><button class="sec" id="or-volver">Volver</button><button class="oro" id="or-mandar" ${ok ? '' : 'disabled'}>${igual ? 'Es la misma oferta' : 'Mandar contraoferta'}</button></div>`;
+      <div class="botones"><button class="sec" id="or-volver">Volver</button><button class="sec" id="or-nt">${FRASES.noTengo}</button><button class="oro" id="or-mandar" ${ok ? '' : 'disabled'}>${igual ? 'Es la misma oferta' : 'Mandar contraoferta'}</button></div>`;
   } else {
     const tuya = resp === 'contra' ? c.contras[app.yo] : null;
     const nota = resp === 'acepta' ? `Aceptaste. Espera a que ${nombre(c.de)} cierre el trato.`
       : tuya ? `<span class="oferta-res su-oferta"><span>Tu contraoferta: das</span>${costo(tuya.pide)}<span>por</span>${costo(tuya.da)}</span>Espera a ver si ${nombre(c.de)} la cierra.`
-      : 'Le dijiste que no.';
+      : declinoConmigo(e) ? `${nombre(c.de)} te dijo: ${FRASES.noTengo}.` : 'Le dijiste que no.';
     html = `<h2>${nombre(c.de)} te ofrece un trato</h2>
       <div class="oferta"><div class="oferta-res"><span>Te da</span>${costo(c.da)}<span>Te pide</span>${costo(c.pide)}</div>
       ${reloj}
-      ${resp === 'pendiente' ? `<div class="botones"><button class="sec" id="or-no">${FRASES.niLoco}</button><button class="sec" id="or-contra">${FRASES.contra}</button><button class="oro" id="or-si">${alcanza ? FRASES.trato : FRASES.noTengo}</button></div>`
+      ${resp === 'pendiente' ? `<div class="botones"><button class="sec" id="or-no">${FRASES.niLoco}</button><button class="sec" id="or-nt">${FRASES.noTengo}</button><button class="sec" id="or-contra">${FRASES.contra}</button><button class="oro" id="or-si" ${alcanza ? '' : 'disabled'}>${FRASES.trato}</button></div>`
         : `<p class="nota">${nota}</p>`}</div>`;
   }
   const caja = abrirModal(html, { cerrable: true, clase: ct ? 'ancho' : '' });
   $('#modal').dataset.tipo = 'ofertaRecibida';
   if (app.oferta) app.oferta.vista = true;
   caja.dataset.clave = clave;
-  const si = $('#or-si', caja), no = $('#or-no', caja), contra = $('#or-contra', caja);
-  // sin las cartas, "No tengo" contesta que no con un toque
-  if (si) si.onclick = () => jugar({ tipo: 'responderOferta', acepta: alcanza });
+  const si = $('#or-si', caja), no = $('#or-no', caja), nt = $('#or-nt', caja), contra = $('#or-contra', caja);
+  // "No tengo" sale siempre (Rizo): es un no, tengas o no las cartas
+  if (si) si.onclick = () => jugar({ tipo: 'responderOferta', acepta: true });
+  if (nt) nt.onclick = () => jugar({ tipo: 'responderOferta', acepta: false, noTengo: true });
   if (no) no.onclick = () => jugar({ tipo: 'responderOferta', acepta: false });
   if (contra) contra.onclick = () => { app.contra = { id: idOferta, da: { ...vacio(), ...c.pide }, pide: { ...vacio(), ...c.da } }; ofertaRecibida(); };
   if (ct) {
@@ -1998,7 +2010,8 @@ function pintarOferta() {
       const t = r === 'contra' ? c.contras[id] : null;
       const puede = !t || RECURSOS.every((x) => mano[x] >= (t.da[x] || 0));
       const texto = { pendiente: 'Pensando…', acepta: FRASES.trato, rechaza: FRASES.niLoco, contra: FRASES.contra }[r];
-      const boton = r === 'acepta' || r === 'contra' ? `<button class="oro chico" data-con="${id}" ${puede ? '' : 'disabled'}>${puede ? 'Cerrar trato' : FRASES.noTengo}</button>` : '';
+      // "No tengo" sale siempre junto a "Cerrar trato" (Rizo): le contesta que no a quien aceptó o contraofreció
+      const boton = r === 'acepta' || r === 'contra' ? `<span class="resp-btns"><button class="sec chico" data-nt="${id}">${FRASES.noTengo}</button><button class="oro chico" data-con="${id}" ${puede ? '' : 'disabled'}>Cerrar trato</button></span>` : '';
       const det = t ? `<div class="contra-det"><span>Das</span>${costo(t.da)}<span>Recibes</span>${costo(t.pide)}</div>` : '';
       return `<div class="resp${t ? ' con-contra' : ''}"><span class="punto" style="background:${COLORES_JUGADOR[jugadorPorId(app.e, id).color][0]}"></span><span class="rn">${nombre(id)}</span><span class="rr ${r}">${texto}</span>${boton}</div>${det}`;
     }).join('');
@@ -2006,6 +2019,7 @@ function pintarOferta() {
       <div class="reloj"><div class="barra"></div><span></span></div>${filas}
       <div class="botones"><button class="sec" id="o-cancelar">Retirar oferta</button></div></div>`;
     $$('[data-con]', cont).forEach((b) => (b.onclick = () => jugar({ tipo: 'cerrarOferta', con: b.dataset.con })));
+    $$('[data-nt]', cont).forEach((b) => (b.onclick = () => jugar({ tipo: 'declinarTrato', con: b.dataset.nt })));
     $('#o-cancelar', cont).onclick = () => jugar({ tipo: 'cancelarOferta' });
   }
   $('.reloj .barra', cont).style.width = `${Math.min(1, seg / RELOJ_OFERTA) * 100}%`;

@@ -782,13 +782,14 @@ function proponerOferta(e, jug, { para = 'todos', da, pide }) {
   registrar(e, jug.id, 'oferta', { da: d, pide: p, para: destinos });
 }
 
-function responderOferta(e, jug, { acepta, contra }) {
+function responderOferta(e, jug, { acepta, contra, noTengo }) {
   const c = e.comercio;
   if (!c || c.respuestas[jug.id] == null) falla('No hay oferta para ti');
   if (contra) return contraofertar(e, jug, contra);
   if (acepta && !alcanza(jug.recursos, c.pide)) falla('No tienes lo que te piden');
   c.respuestas[jug.id] = acepta ? 'acepta' : 'rechaza';
-  registrar(e, jug.id, 'respuestaOferta', { acepta: !!acepta });
+  // "No tengo" es un no dicho de otra forma (no revela la mano: se puede decir aunque se tengan las cartas)
+  registrar(e, jug.id, 'respuestaOferta', acepta ? { acepta: true } : { acepta: false, ...(noTengo ? { noTengo: true } : {}) });
 }
 
 /** Contraoferta: quien recibe la oferta propone otro trato solo a quien ofreció (da y pide desde su lado).
@@ -829,6 +830,15 @@ function cerrarOferta(e, jug, { con }) {
   }
   registrar(e, jug.id, 'trato', { con, da: t.da, recibe: t.pide, contra: c.respuestas[con] === 'contra' });
   e.comercio = null;
+}
+
+/** Quien ofreció le dice "No tengo" a quien aceptó o contraofreció: esa respuesta queda en no (la oferta sigue). */
+function declinarTrato(e, jug, { con }) {
+  const c = e.comercio;
+  if (!c || c.de !== jug.id) falla('No tienes una oferta abierta');
+  if (!terminosTrato(c, con)) falla('Ese jugador no aceptó');
+  c.respuestas[con] = 'rechaza';
+  registrar(e, jug.id, 'tratoDeclinado', { con });
 }
 
 function cancelarOferta(e, jug) {
@@ -925,7 +935,7 @@ const FASES = {
   mapache: ['moverMapache'],
   robar: ['robar'],
   robarCarta: ['acomodarCartas', 'listoCartas', 'apuntarCarta', 'elegirCarta'],
-  principal: ['construir', 'comprarDesarrollo', 'jugarDesarrollo', 'comerciarBanco', 'proponerOferta', 'responderOferta', 'cerrarOferta', 'cancelarOferta', 'terminarTurno'],
+  principal: ['construir', 'comprarDesarrollo', 'jugarDesarrollo', 'comerciarBanco', 'proponerOferta', 'responderOferta', 'cerrarOferta', 'declinarTrato', 'cancelarOferta', 'terminarTurno'],
   caminosGratis: ['caminoGratis'],
   construccionEspecial: ['construir', 'comprarDesarrollo', 'pasar'],
   fin: [],
@@ -972,11 +982,11 @@ export function aplicar(estado, jugadorId, accion) {
   if (!FASES[e.fase].includes(t)) falla('Esa acción no se puede hacer ahora');
   if (!quienesActuan(e).includes(jugadorId)) falla('No es tu turno');
   const enTurno = jugadorEnTurno(e) === jugadorId;
-  const soloEnTurno = ['tirarDados', 'jugarDesarrollo', 'moverMapache', 'robar', 'apuntarCarta', 'elegirCarta', 'comerciarBanco', 'proponerOferta', 'cerrarOferta', 'cancelarOferta', 'terminarTurno', 'caminoGratis'];
+  const soloEnTurno = ['tirarDados', 'jugarDesarrollo', 'moverMapache', 'robar', 'apuntarCarta', 'elegirCarta', 'comerciarBanco', 'proponerOferta', 'cerrarOferta', 'declinarTrato', 'cancelarOferta', 'terminarTurno', 'caminoGratis'];
   if (soloEnTurno.includes(t) && e.fase !== 'construccionEspecial' && !enTurno) falla('No es tu turno');
   if (t === 'responderOferta' && enTurno) falla('No puedes responder tu propia oferta');
   if (e.fase === 'principal' && !enTurno && t !== 'responderOferta') falla('No es tu turno');
-  if (e.fase === 'principal' && e.comercio && enTurno && !['cerrarOferta', 'cancelarOferta', 'terminarTurno'].includes(t)) {
+  if (e.fase === 'principal' && e.comercio && enTurno && !['cerrarOferta', 'declinarTrato', 'cancelarOferta', 'terminarTurno'].includes(t)) {
     falla('Primero cierra o cancela tu oferta');
   }
 
@@ -1001,6 +1011,7 @@ export function aplicar(estado, jugadorId, accion) {
     case 'proponerOferta': proponerOferta(e, jug, accion); break;
     case 'responderOferta': responderOferta(e, jug, accion); break;
     case 'cerrarOferta': cerrarOferta(e, jug, accion); break;
+    case 'declinarTrato': declinarTrato(e, jug, accion); break;
     case 'cancelarOferta': cancelarOferta(e, jug); break;
     case 'terminarTurno': terminarTurno(e, jug); break;
     case 'pasar': pasarEspecial(e, jug); break;
