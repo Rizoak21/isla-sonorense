@@ -8,10 +8,10 @@
 <meta name="claude:search" content="Juego de mesa web, sin fines de lucro, de colonizar una isla hexagonal con estilo sonorense: un humano contra bots, de 3 a 6 jugadores, con dados 3D, comercio, mapache y cartas de desarrollo propias.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Cpolygon points=%2250,4 90,27 90,73 50,96 10,73 10,27%22 fill=%22%23C9A227%22/%3E%3Cpolygon points=%2250,16 80,33 80,67 50,84 20,67 20,33%22 fill=%22%232E8FCF%22/%3E%3C/svg%3E">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="0f0dbc20">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '0f0dbc20' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=0f0dbc20">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=0f0dbc20","./motor/datos.js":"./motor/datos.js?v=0f0dbc20","./motor/reglas.js":"./motor/reglas.js?v=0f0dbc20","./motor/sala.js":"./motor/sala.js?v=0f0dbc20","./motor/tablero.js":"./motor/tablero.js?v=0f0dbc20","./motor/vista.js":"./motor/vista.js?v=0f0dbc20","./web/app.js":"./web/app.js?v=0f0dbc20","./web/dados.js":"./web/dados.js?v=0f0dbc20","./web/piezas.js":"./web/piezas.js?v=0f0dbc20","./web/red.js":"./web/red.js?v=0f0dbc20","./web/tablero-svg.js":"./web/tablero-svg.js?v=0f0dbc20","./web/textos.js":"./web/textos.js?v=0f0dbc20","./web/ui.js":"./web/ui.js?v=0f0dbc20","./ia/bots.js":"./ia/bots.js?v=0f0dbc20","./ia/cartas.js":"./ia/cartas.js?v=0f0dbc20","./ia/diablo.js":"./ia/diablo.js?v=0f0dbc20","./ia/dificil.js":"./ia/dificil.js?v=0f0dbc20","./ia/evaluar.js":"./ia/evaluar.js?v=0f0dbc20","./ia/medio.js":"./ia/medio.js?v=0f0dbc20","./ia/mundo.js":"./ia/mundo.js?v=0f0dbc20","./ia/principiante.js":"./ia/principiante.js?v=0f0dbc20","./ia/valor.js":"./ia/valor.js?v=0f0dbc20","./ia/worker.js":"./ia/worker.js?v=0f0dbc20"}}</script>
+<meta name="version" content="35d204fe">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '35d204fe' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=35d204fe">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=35d204fe","./motor/datos.js":"./motor/datos.js?v=35d204fe","./motor/reglas.js":"./motor/reglas.js?v=35d204fe","./motor/sala.js":"./motor/sala.js?v=35d204fe","./motor/tablero.js":"./motor/tablero.js?v=35d204fe","./motor/vista.js":"./motor/vista.js?v=35d204fe","./web/app.js":"./web/app.js?v=35d204fe","./web/dados.js":"./web/dados.js?v=35d204fe","./web/piezas.js":"./web/piezas.js?v=35d204fe","./web/red.js":"./web/red.js?v=35d204fe","./web/tablero-svg.js":"./web/tablero-svg.js?v=35d204fe","./web/textos.js":"./web/textos.js?v=35d204fe","./web/ui.js":"./web/ui.js?v=35d204fe","./ia/bots.js":"./ia/bots.js?v=35d204fe","./ia/cartas.js":"./ia/cartas.js?v=35d204fe","./ia/diablo.js":"./ia/diablo.js?v=35d204fe","./ia/dificil.js":"./ia/dificil.js?v=35d204fe","./ia/evaluar.js":"./ia/evaluar.js?v=35d204fe","./ia/medio.js":"./ia/medio.js?v=35d204fe","./ia/mundo.js":"./ia/mundo.js?v=35d204fe","./ia/principiante.js":"./ia/principiante.js?v=35d204fe","./ia/valor.js":"./ia/valor.js?v=35d204fe","./ia/worker.js":"./ia/worker.js?v=35d204fe"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -32,9 +32,9 @@
     <h1>Isla sonorense</h1>
     <p class="lema">Coloniza la isla con madera, arcilla, lana, heno y mineral.</p>
     <div id="portada-elegir">
-      <div class="elecciones">
-        <button type="button" id="ir-anfitrion" class="eleccion oro"><b>Anfitrión</b><span>Crea la sala: tú eliges las reglas y los bots. Para jugar solo, deja todos los lugares con bots.</span></button>
-        <button type="button" id="ir-unirse" class="eleccion sec"><b>Unirse a sala</b><span>Entra a la sala de un amigo con su código de 5 letras o su enlace.</span></button>
+      <div class="opciones-portada">
+        <button type="button" id="ir-anfitrion" class="opcion-portada oro"><b>Anfitrión</b><span>Crea la sala: tú eliges las reglas y los bots. Para jugar solo, deja todos los lugares con bots.</span></button>
+        <button type="button" id="ir-unirse" class="opcion-portada sec"><b>Unirse a sala</b><span>Entra a la sala de un amigo con su código de 5 letras o su enlace.</span></button>
       </div>
       <div class="botones portada-btns"><button id="continuar" class="sec grande" hidden>Continuar partida</button><button id="volver-sala" class="sec grande" hidden>Volver a la sala</button></div>
     </div>
@@ -165,6 +165,6 @@
   import { COSTOS } from './motor/datos.js';
   for (const k of Object.keys(COSTOS)) document.getElementById(`cc-${k}`).innerHTML = costo(COSTOS[k]);
 </script>
-<script type="module" src="web/app.js?v=0f0dbc20"></script>
+<script type="module" src="web/app.js?v=35d204fe"></script>
 </body>
 </html>

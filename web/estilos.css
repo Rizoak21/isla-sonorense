@@ -74,10 +74,10 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 .check input { width: 18px; height: 18px; accent-color: var(--oro); flex: none; margin: 0; }
 .botones { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: clamp(10px, 2vh, 18px); }
 .portada-caja { width: min(720px, 100%); }
-.elecciones { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 2vw, 18px); }
-.eleccion { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: clamp(10px, 2.5vh, 20px) 14px; min-height: clamp(96px, 26vh, 150px); border-radius: 14px; text-align: center; }
-.eleccion b { font-size: clamp(18px, 2.6vw, 24px); }
-.eleccion span { font-weight: 400; font-size: 0.9em; line-height: 1.3; max-width: 26ch; }
+.opciones-portada { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 2vw, 18px); }
+.opcion-portada { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: clamp(10px, 2.5vh, 20px) 14px; min-height: clamp(96px, 26vh, 150px); border-radius: 14px; text-align: center; }
+.opcion-portada b { font-size: clamp(18px, 2.6vw, 24px); }
+.opcion-portada span { font-weight: 400; font-size: 0.9em; line-height: 1.3; max-width: 26ch; }
 .portada-btns:has(> [hidden]:only-child) { display: none; }
 #portada-unirse { display: flex; flex-direction: column; gap: 8px; max-width: 360px; margin: 0 auto; }
 #unirse-codigo { font-size: 1.5em; letter-spacing: 0.3em; text-align: center; text-transform: uppercase; font-family: Cambria, Georgia, serif; font-weight: 700; }
