@@ -2159,6 +2159,35 @@ function intentarCerrarModal() {
   if (alCerrar) alCerrar();
 }
 
+// ---------------------------------------------------------------- instalar como app
+
+const SIN_INSTALAR = 'isla-sin-instalar';
+
+/** Pasos para instalar el juego, abajo del aviso de girar. No sale en PC, ya instalado, ni si lo ocultaron. */
+function prepararInstalacion() {
+  const caja = document.getElementById('instalar');
+  const instalada = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+  if (instalada || !matchMedia('(pointer: coarse)').matches || localStorage.getItem(SIN_INSTALAR)) return;
+  const ua = navigator.userAgent;
+  const iphone = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  document.getElementById(iphone ? 'instalar-iphone' : android ? 'instalar-android' : 'instalar-otro').hidden = false;
+  const boton = document.getElementById('instalar-ya');
+  const mostrarBoton = () => { boton.hidden = !window.avisoInstalar; };
+  mostrarBoton();
+  addEventListener('instalable', mostrarBoton);
+  boton.addEventListener('click', async () => {
+    const ev = window.avisoInstalar; if (!ev) return;
+    window.avisoInstalar = null; boton.hidden = true;
+    ev.prompt();
+    const { outcome } = await ev.userChoice.catch(() => ({}));
+    if (outcome === 'accepted') caja.hidden = true;
+  });
+  addEventListener('appinstalled', () => { caja.hidden = true; });
+  document.getElementById('instalar-ocultar').addEventListener('click', () => { localStorage.setItem(SIN_INSTALAR, '1'); caja.hidden = true; });
+  caja.hidden = false;
+}
+
 // ---------------------------------------------------------------- arranque
 
 app.prefs = cargarPrefs();
@@ -2167,6 +2196,7 @@ enlazarInicio();
 enlazarTablero();
 enlazarJuego();
 enlazarInvitado();
+prepararInstalacion();
 mostrarPantalla('portada');
 setInterval(tickPantalla, 250);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) app.red?.despertar(); });
