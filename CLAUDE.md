@@ -199,6 +199,8 @@ mesa (60 partidas de 3 y 6): Diablo 28, Difícil 17, Medio 15. En el navegador p
   con lados planos arriba y abajo, más ancho que alto; así llena mejor la pantalla horizontal.
   Solo giran las posiciones (`dibujarTablero(estado, { horizontal: true })`, por defecto).
 - Textos y números siempre derechos.
+- **Celular acostado** (pantalla táctil de 500 px de alto o menos): ventanas y avisos van más grandes (letra ×1.28,
+  ×1.22 en pantallas de 700 px de ancho o menos) para leerse sin acercarse (Rizo, 18-dic-2026).
 - **Pantalla de juego (Fase 2):** columna de jugadores a la izquierda (**ordenada por puntos**, de mayor a
   menor; empates en orden de turno; se desliza al subir o bajar; el de turno va resaltado; opción de la sala
   "Listado por puntos", encendida por defecto; apagada = orden de turno), tablero al
