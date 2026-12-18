@@ -68,14 +68,20 @@ function jugarPartida(n, config, semilla, maxJugadas = 20000) {
 
 test('partidas completas de 3 a 6 jugadores terminan con un ganador válido', () => {
   const resumen = [];
-  let semilla = 1;
+  let semilla = 1, estancadas = 0;
   for (const n of [3, 4, 5, 6]) {
     for (const bancoLimitado of [false, true]) {
       for (let k = 0; k < 8; k++) {
         const { e, jugadas } = jugarPartida(n, { bancoLimitado }, semilla++);
         assert.equal(e.fase, 'fin', `partida sin terminar (${n} jugadores, semilla ${semilla - 1})`);
-        assert.ok(puntos(e, e.ganador) >= 10);
-        assert.equal(jugadorEnTurno(e), e.ganador, 'solo se gana en tu propio turno');
+        const fin = e.bitacora.findLast((b) => b.tipo === 'victoria');
+        if (fin.datos.estancamiento) { // nadie sumó en 10 rondas: gana quien iba arriba
+          assert.equal(puntos(e, e.ganador), Math.max(...e.jugadores.map((j) => puntos(e, j.id))));
+          estancadas++;
+        } else {
+          assert.ok(puntos(e, e.ganador) >= 10);
+          assert.equal(jugadorEnTurno(e), e.ganador, 'solo se gana en tu propio turno');
+        }
         resumen.push({ n, turnos: e.turno, jugadas });
       }
     }
@@ -84,7 +90,7 @@ test('partidas completas de 3 a 6 jugadores terminan con un ganador válido', ()
     const r = resumen.filter((x) => x.n === n);
     return Math.round(r.reduce((s, x) => s + x.turnos, 0) / r.length);
   };
-  console.log(`  ${resumen.length} partidas · turnos promedio: 3j=${prom(3)} 4j=${prom(4)} 5j=${prom(5)} 6j=${prom(6)}`);
+  console.log(`  ${resumen.length} partidas (${estancadas} por estancamiento) · turnos promedio: 3j=${prom(3)} 4j=${prom(4)} 5j=${prom(5)} 6j=${prom(6)}`);
 });
 
 test('armado a mano: espiral, fichas visibles y ocultas, 6 y 8 bloqueados', () => {

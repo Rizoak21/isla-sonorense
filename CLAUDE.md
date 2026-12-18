@@ -99,6 +99,12 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
 - 5–6 jugadores: fase de construcción especial al final de cada turno **solo si se activa** (opción de
   la sala, apagada por defecto: así juegan Rizo y sus amigos). Se activa en la pantalla de inicio.
 - Se gana solo en tu propio turno.
+- **Final por estancamiento (Rizo):** si la partida está atorada (nadie puede sumar directo: sin lugar para
+  poblado, sin poblados que subir a ciudad y el mazo vacío) y en **10 rondas** seguidas nadie sube su mejor
+  puntaje, gana quien va arriba. Aviso a la **5ª ronda**. Desempate: más puntos, luego camino más largo, luego quien
+  sigue en el orden de turno. (`rondasEstancamiento`, `avisoEstancamiento` en `motor/datos.js`.)
+- **Aviso de meta alta:** al tocar Jugar con más de 12 puntos y sin "Sin límites", se avisa que la partida se puede
+  atorar y se ofrece prender Sin límites o jugar así.
 
 ## Comercio, chat y bitácora
 

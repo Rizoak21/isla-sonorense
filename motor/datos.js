@@ -65,7 +65,9 @@ export const CONFIG_DEFECTO = {
   // desarrollo sin límites (opción de la sala, para partidas caóticas):
   mazoIlimitado: false,            // el mazo se baraja de nuevo completo al acabarse (La jauría y Gran camino siguen únicos)
   tiposIlimitados: null,           // null = todas las cartas del mazo; o una lista de tipos
-  piezasIlimitadas: false,         // caminos, poblados y ciudades nunca se acaban
+  piezasIlimitadas: false,
+  rondasEstancamiento: 10,         // si nadie sube su puntaje en estas rondas, gana quien va arriba (0 = nunca)
+  avisoEstancamiento: 5,           // ronda sin avances en que se avisa         // caminos, poblados y ciudades nunca se acaban
   desarrolloSinTope: false,        // jugar todas las cartas que quieras en tu turno
   desarrolloRecienComprada: false, // jugar la carta el mismo turno que la compras
   construccionEspecial: false,     // opcional; solo aplica con 5-6 jugadores

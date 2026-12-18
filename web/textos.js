@@ -49,7 +49,8 @@ export function textoEvento(e, ev, yo) {
     case 'granCamino': return d.a ? `${n(d.a)} ganó el Gran camino (${d.largo})` : 'Nadie tiene el Gran camino';
     case 'jauria': return `${n(d.a)} ganó La jauría`;
     case 'bancoSinCartas': return `El banco no alcanza: nadie recibe ${NOMBRE_RECURSO[d.recurso].toLowerCase()}`;
-    case 'victoria': return `¡${n(ev.jugador)} ganó con ${d.puntos} puntos!`;
+    case 'victoria': return d.estancamiento ? `${d.rondas} rondas sin que nadie sumara: ¡${n(ev.jugador)} ganó con ${d.puntos} puntos!` : `¡${n(ev.jugador)} ganó con ${d.puntos} puntos!`;
+    case 'avisoEstancamiento': return `${d.rondas} rondas sin que nadie sume puntos: si siguen así ${d.faltan} rondas más, gana quien vaya arriba`;
     default: return null;
   }
 }

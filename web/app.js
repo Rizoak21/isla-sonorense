@@ -116,6 +116,9 @@ function leerPrefsDelFormulario() {
 // La jauría y Gran camino siguen únicos.
 const DESARROLLO_LIBRE = { mazoIlimitado: true, piezasIlimitadas: true };
 
+/** Meta de puntos que se alcanza bien con las piezas y el mazo normales. */
+const META_SEGURA = 12;
+
 // Qué hace cada opción de las reglas (el ojito junto a cada casilla).
 const AYUDA_REGLAS = {
   nombrar: { t: 'Ponerle nombre a mis poblados', d: 'Cada vez que fundas un poblado aparece un campo para ponerle nombre (hasta 20 letras). Es opcional: si lo dejas vacío, le toca un pueblo de Cajeme.', c: 'Apagada: tus poblados reciben nombre solos, sin preguntarte. Los bots siempre usan nombres de la lista.' },
@@ -140,7 +143,20 @@ function enlazarInicio() {
   $('#inicio').addEventListener('click', (ev) => { const b = ev.target.closest('.ojo'); if (b) ayudaRegla(b.dataset.ayuda); });
   $('#inicio-num').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; leerPrefsDelFormulario(); app.prefs.jugadores = Number(b.dataset.n); pintarInicio(); });
   $('#inicio-color').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; leerPrefsDelFormulario(); app.prefs.color = b.dataset.color; pintarInicio(); });
-  $('#jugar').addEventListener('click', () => { leerPrefsDelFormulario(); pantallaCompleta(); nuevaPartida(); });
+  $('#jugar').addEventListener('click', () => {
+    leerPrefsDelFormulario();
+    const arrancar = () => { pantallaCompleta(); nuevaPartida(); };
+    const p = app.prefs;
+    // con piezas normales casi nadie pasa de 12 o 13 puntos: avisar antes de que la partida se atore
+    if (p.puntos > META_SEGURA && !p.desarrolloLibre) {
+      const caja = abrirModal(`<h2>Meta de ${p.puntos} puntos</h2><p>Con las piezas normales (5 poblados y 4 ciudades) y el mazo de siempre, casi nadie pasa de ${META_SEGURA} puntos: la partida se puede atorar sin que nadie gane.</p><p class="nota">Si nadie suma en ${CONFIG_DEFECTO.rondasEstancamiento} rondas, gana quien vaya arriba.</p><div class="botones"><button class="sec" id="m-asi">Jugar así</button><button class="oro" id="m-libre">Prender Sin límites</button></div>`);
+      $('#modal').dataset.tipo = 'meta';
+      $('#m-asi', caja).onclick = () => { cerrarModal(); arrancar(); };
+      $('#m-libre', caja).onclick = () => { cerrarModal(); $('#inicio-libre').checked = true; leerPrefsDelFormulario(); arrancar(); };
+      return;
+    }
+    arrancar();
+  });
   $('#continuar').addEventListener('click', () => { const g = leerGuardado(); if (!g) return; pantallaCompleta(); app.e = g.e; app.yo = g.yo; app.prefs.velocidad = g.velocidad || app.prefs.velocidad; empezarJuego(false); });
 }
 
@@ -280,6 +296,7 @@ async function ejecutar(id, accion) {
     if (ev.tipo === 'trato' && esBot(ev.datos.con)) frase(ev.datos.con, FRASES.gracias);
     if (ev.tipo === 'embargo' && ev.jugador !== yo) aviso(`${nombre(ev.jugador)} jugó Embargo de ${NOMBRE_RECURSO[ev.datos.recurso].toLowerCase()}`);
     if (ev.tipo === 'granCamino' && ev.datos.a) aviso(`${nombre(ev.datos.a)} ${ev.datos.a === yo ? 'ganaste' : 'ganó'} el Gran camino`);
+    if (ev.tipo === 'avisoEstancamiento') avisoRobo(`${ev.datos.rondas} rondas sin que nadie sume. Si siguen así ${ev.datos.faltan} más, gana quien vaya arriba.`, null, 'alerta');
     if (ev.tipo === 'jauria') aviso(`${nombre(ev.datos.a)} ${ev.datos.a === yo ? 'ganaste' : 'ganó'} La jauría`);
   }
   // el modo de construir sigue mientras se pueda; se limpia si ya no aplica
@@ -586,10 +603,10 @@ function avisoRobo(texto, recurso, clase) {
   const el = $('#aviso-robo');
   clearTimeout(el._t);
   el.className = clase;
-  el.innerHTML = `<span class="carta-robo" style="background-image:url(arte/terrenos/${recurso}.webp)"></span><span class="txt">${texto}</span>`;
+  el.innerHTML = `${recurso ? `<span class="carta-robo" style="background-image:url(arte/terrenos/${recurso}.webp)"></span>` : ''}<span class="txt">${texto}</span>`;
   el.hidden = false;
   el.onclick = () => { el.hidden = true; };
-  el._t = setTimeout(() => { el.hidden = true; }, clase === 'pierdes' ? 5000 : 3500);
+  el._t = setTimeout(() => { el.hidden = true; }, clase === 'ganas' ? 3500 : clase === 'alerta' ? 7000 : 5000);
 }
 
 function aviso(texto, tipo = '') {
@@ -632,7 +649,9 @@ function victoria() {
   const filas = e.orden.map((id) => ({ id, p: puntos(e, id), mon: jugadorPorId(e, id).desarrollo.filter((c) => c.tipo === 'monumento').length }))
     .sort((a, b) => b.p - a.p)
     .map((x) => `<div class="tirada ${x.id === e.ganador ? 'gana' : ''}"><span class="punto" style="background:${COLORES_JUGADOR[jugadorPorId(e, x.id).color][0]}"></span><span class="tn">${nombre(x.id)}</span><span class="tv"><b>${x.p}</b> puntos${x.mon ? ` · ${x.mon} monumento${x.mon > 1 ? 's' : ''}` : ''}</span></div>`).join('');
-  abrirModal(`<h2>${e.ganador === app.yo ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</h2><div class="rondas">${filas}</div><div class="botones"><button class="sec" id="v-tablero">Ver el tablero</button><button class="oro" id="v-nueva">Nueva partida</button></div>`, { cerrable: true });
+  const fin = e.bitacora.findLast?.((b) => b.tipo === 'victoria');
+  const porEst = fin?.datos?.estancamiento ? `<p class="nota">Nadie sumó puntos en ${fin.datos.rondas} rondas: gana quien iba arriba.</p>` : '';
+  abrirModal(`<h2>${e.ganador === app.yo ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</h2>${porEst}<div class="rondas">${filas}</div><div class="botones"><button class="sec" id="v-tablero">Ver el tablero</button><button class="oro" id="v-nueva">Nueva partida</button></div>`, { cerrable: true });
   $('#modal').dataset.tipo = 'victoria';
   $('#v-tablero').onclick = cerrarModal;
   $('#v-nueva').onclick = () => { cerrarModal(); localStorage.removeItem(GUARDADO); salirAlInicio(); };

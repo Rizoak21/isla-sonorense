@@ -746,6 +746,51 @@ function siguienteTurno(e) {
   e.ofertasTurno = 0;
   for (const j of e.jugadores) j.jugoDesarrolloEsteTurno = false;
   revisarVictoria(e); // p. ej. puntos alcanzados en la construcción especial
+  revisarEstancamiento(e);
+}
+
+/** ¿Le queda a alguien una forma directa de sumar? Poblado en un lugar libre ya conectado, ciudad sobre
+ *  un poblado o una carta del mazo. Los caminos no cuentan: abrir un lugar nuevo tarda menos de 10 rondas. */
+function alguienPuedeSumar(e) {
+  if (e.mazo.length || e.config.mazoIlimitado) return true;
+  const T = e.tablero;
+  return e.jugadores.some((j) => {
+    const lleno = (t) => !e.config.piezasIlimitadas && j.piezas[t] <= 0;
+    if (!lleno('ciudad') && Object.values(e.edificios).some((ed) => ed.jugador === j.id && ed.tipo === 'poblado')) return true;
+    if (!lleno('poblado') && Object.keys(T.vertices).some((v) => puedePoblado(e, j.id, v))) return true;
+    return false;
+  });
+}
+
+/** Final por estancamiento: si la partida está atorada (nadie puede sumar) y en N rondas seguidas nadie
+ *  sube su mejor puntaje, gana quien va arriba.
+ *  Desempate: más puntos, luego el camino más largo, luego quien está más cerca en el orden de turno. */
+function revisarEstancamiento(e) {
+  const N = e.config.rondasEstancamiento;
+  if (!N || e.fase === 'fin') return;
+  const est = (e.estancamiento ||= { mejor: {}, turnos: 0, avisado: false });
+  let subio = false;
+  for (const j of e.jugadores) {
+    const p = puntos(e, j.id);
+    if (p > (est.mejor[j.id] ?? -1)) { est.mejor[j.id] = p; subio = true; }
+  }
+  // solo cuenta mientras la partida está atorada: nadie puede sumar construyendo ni comprando cartas
+  if (subio || alguienPuedeSumar(e)) { est.turnos = 0; est.avisado = false; return; }
+  est.turnos++;
+  const n = e.orden.length;
+  const rondas = Math.floor(est.turnos / n);
+  const aviso = e.config.avisoEstancamiento;
+  if (aviso && rondas >= aviso && !est.avisado) {
+    est.avisado = true;
+    registrar(e, null, 'avisoEstancamiento', { rondas, faltan: N - rondas });
+  }
+  if (rondas >= N) {
+    const lista = e.orden.map((id, k) => ({ id, p: puntos(e, id), c: largoCamino(e, id), k: (k - e.actual + n) % n }));
+    lista.sort((a, b) => b.p - a.p || b.c - a.c || a.k - b.k);
+    e.fase = 'fin';
+    e.ganador = lista[0].id;
+    registrar(e, lista[0].id, 'victoria', { puntos: lista[0].p, estancamiento: true, rondas: N });
+  }
 }
 
 function pasarEspecial(e, jug) {

@@ -150,6 +150,7 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 #aviso-robo[hidden] { display: none; }
 #aviso-robo.pierdes { background: #8E1F19; color: #fff; }
 #aviso-robo.ganas { background: #1F5E30; color: #fff; }
+#aviso-robo.alerta { background: var(--crema); color: var(--cafe); border-color: var(--oro); }
 #aviso-robo .carta-robo { flex: none; width: clamp(36px, 9vh, 60px); aspect-ratio: 5 / 7; border-radius: 6px; border: 2px solid var(--oro); background: center / cover no-repeat; }
 #aviso-robo .txt { font-weight: 700; font-size: clamp(14px, 3.4vh, 20px); line-height: 1.25; }
 @keyframes entra-robo { from { transform: translate(-50%, -50%) scale(0.6); opacity: 0; } }

@@ -2,7 +2,7 @@
 // Revisa que Medio termine partidas y que le gane a Principiante la mayoría de las veces.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crearPartida, aplicar, quienesActuan, jugadorEnTurno, accionesLegales } from '../motor/reglas.js';
+import { crearPartida, aplicar, quienesActuan, jugadorEnTurno, accionesLegales, puntos } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { elegirJugada } from '../ia/bots.js';
 
@@ -80,4 +80,13 @@ test('sin límites: piezas que no se acaban y meta alta alcanzable', () => {
   assert.ok(e.ganador);
   const g = e.jugadores.find((j) => j.id === e.ganador);
   assert.deepEqual(g.piezas, { camino: 15, poblado: 5, ciudad: 4 }, 'las piezas no deben gastarse');
+});
+
+test('final por estancamiento: con meta inalcanzable gana quien va arriba tras 10 rondas sin sumar', () => {
+  const e = partida(Array(4).fill('medio'), 94, { puntosParaGanar: 40 });
+  const fin = e.bitacora.findLast((b) => b.tipo === 'victoria');
+  assert.ok(fin.datos.estancamiento, 'debió terminar por estancamiento');
+  assert.ok(e.bitacora.some((b) => b.tipo === 'avisoEstancamiento' && b.datos.faltan === 5), 'faltó el aviso de la ronda 5');
+  const max = Math.max(...e.jugadores.map((j) => puntos(e, j.id)));
+  assert.equal(puntos(e, e.ganador), max);
 });
