@@ -346,6 +346,33 @@ button.ancho { width: 100%; margin: 6px 0; }
   .pestanas button { min-height: 28px; }
 }
 
+/* celular acostado: las ventanas y los avisos van más grandes, que se lean sin acercarse (Rizo) */
+@media (pointer: coarse) and (max-height: 500px) {
+  .modal-marco, #sorteo .modal-caja { font-size: 1.28em; width: min(740px, 100%); }
+  .modal.ancho .modal-marco { width: 100%; }
+  .modal.costos .modal-marco { width: auto; font-size: 1em; }
+  .modal h2 { font-size: 1.12em; }
+  .modal .nota { font-size: 0.9em; }
+  .modal-caja { padding: 10px 14px; }
+  .modal .botones { margin-top: 8px; }
+  .modal button.icono-btn { width: 38px; height: 38px; font-size: 18px; }
+  .fila-sel button { min-height: 34px; }
+  .selector { grid-template-columns: auto max-content 44px 2.2em 44px; gap: 3px 8px; }
+  .detalle-carta { grid-template-columns: minmax(170px, 250px) 1fr; }
+  .carta-des { max-height: 80vh; }
+  .aviso { font-size: 1.12em; padding: 5px 14px; }
+  #avisos { width: min(94%, 520px); }
+  #aviso-robo { max-width: min(94%, 560px); padding: 12px 20px 12px 12px; }
+  #aviso-robo .carta-robo { width: clamp(48px, 15vh, 72px); }
+  #aviso-robo .txt { font-size: clamp(18px, 5.6vh, 26px); }
+  #toast { font-size: 1.15em; }
+}
+@media (pointer: coarse) and (max-height: 500px) and (max-width: 700px) {
+  .modal-marco, #sorteo .modal-caja { font-size: 1.22em; }
+  .selector { grid-template-columns: auto max-content 38px 2em 38px; gap: 3px 6px; }
+  .fila-sel button { min-height: 31px; }
+}
+
 /* ------------------------------------------------ sala en línea (Fase 4) */
 .sala-estado { margin: 2px 0 0; font-size: 0.85em; line-height: 1.3; min-height: 1.3em; }
 .bot-fila.libre .bot-nombre { color: var(--suave); font-style: italic; }
