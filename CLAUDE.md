@@ -150,14 +150,17 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
   `contraofertasCercanas`); Principiante no. Si un bot juega por quien ofreció, cierra la que le convenga.
 - **Bots que proponen tratos (hecho, 18-dic-2026):** en su turno, después de construir y antes de ir al banco,
   un bot ofrece 1 carta por 1 (o 2 por 1 de lo que le sobra, si el banco no se lo da 2:1) **solo si ese cambio le
-  completa algo que construir**, y **una oferta por turno** (`OFERTAS_BOT` en `ia/valor.js`; `proponerTrato`,
-  `candidatasOferta`). A quién: Medio, a quien tiene cartas y produce lo que pide; Difícil y Diablo, a quien
+  completa algo que construir**, y **hasta dos ofertas por turno** (`OFERTAS_BOT` en `ia/valor.js`; `proponerTrato`,
+  `candidatasOferta`). **La segunda mejora la primera** (Rizo, 18-dic-2026): solo si nadie tomó la primera, y da una
+  carta más o pide una menos (`mejorasDe`, `mejoraA`). Igual con las contraofertas: si un bot le contraofrece por
+  segunda vez en el turno a quien ofrece, la nueva da lo mismo o más y pide lo mismo o menos que su contraoferta
+  anterior (`contrasPosibles`). A quién: Medio, a quien tiene cartas y produce lo que pide; Difícil y Diablo, a quien
   probablemente lo tiene (cuenta de cartas) y con quien el trato le conviene lo suficiente (al líder le pide más);
   Principiante, a veces (1 de cada 4 turnos que podría). Nunca a quien está a 1–2 puntos de ganar. Con una persona
   entre los destinos, el bot espera su respuesta (o los 45 s) y luego cierra el mejor trato o retira la oferta. La
   persona ve "Bot X te ofrece un trato" con Ni loco / Contraoferta / Trato hecho; sin las cartas, el botón dice
   "No tengo" y contesta que no con un toque. El bot dice "¿Tienen madera?" en su globo; si cierra con otro o
-  retira la oferta, aviso. Medido: unas 0.6 ofertas por turno de bot, 1 de cada 4 termina en trato.
+  retira la oferta, aviso. Medido: unas 0.9 ofertas por turno de bot, 1 de cada 5 termina en trato.
 - Frases rápidas con un toque (se mandan como código, no texto). Los bots también las usan.
 - Chat solo entre humanos. La **bitácora** (últimos 3 turnos) va en panel aparte del chat.
 - **Chat (hecho, 18-dic-2026, `web/chat.js`):** solo en línea y solo si hay otro humano en la sala. En la espera,

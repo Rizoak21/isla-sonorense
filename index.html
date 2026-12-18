@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="7f76a088">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '7f76a088' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=7f76a088">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=7f76a088","./motor/datos.js":"./motor/datos.js?v=7f76a088","./motor/reglas.js":"./motor/reglas.js?v=7f76a088","./motor/sala.js":"./motor/sala.js?v=7f76a088","./motor/tablero.js":"./motor/tablero.js?v=7f76a088","./motor/vista.js":"./motor/vista.js?v=7f76a088","./web/app.js":"./web/app.js?v=7f76a088","./web/chat.js":"./web/chat.js?v=7f76a088","./web/dados.js":"./web/dados.js?v=7f76a088","./web/piezas.js":"./web/piezas.js?v=7f76a088","./web/red.js":"./web/red.js?v=7f76a088","./web/tablero-svg.js":"./web/tablero-svg.js?v=7f76a088","./web/textos.js":"./web/textos.js?v=7f76a088","./web/ui.js":"./web/ui.js?v=7f76a088","./ia/bots.js":"./ia/bots.js?v=7f76a088","./ia/cartas.js":"./ia/cartas.js?v=7f76a088","./ia/diablo.js":"./ia/diablo.js?v=7f76a088","./ia/dificil.js":"./ia/dificil.js?v=7f76a088","./ia/evaluar.js":"./ia/evaluar.js?v=7f76a088","./ia/medio.js":"./ia/medio.js?v=7f76a088","./ia/mundo.js":"./ia/mundo.js?v=7f76a088","./ia/principiante.js":"./ia/principiante.js?v=7f76a088","./ia/valor.js":"./ia/valor.js?v=7f76a088","./ia/worker.js":"./ia/worker.js?v=7f76a088"}}</script>
+<meta name="version" content="74954644">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '74954644' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=74954644">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=74954644","./motor/datos.js":"./motor/datos.js?v=74954644","./motor/reglas.js":"./motor/reglas.js?v=74954644","./motor/sala.js":"./motor/sala.js?v=74954644","./motor/tablero.js":"./motor/tablero.js?v=74954644","./motor/vista.js":"./motor/vista.js?v=74954644","./web/app.js":"./web/app.js?v=74954644","./web/chat.js":"./web/chat.js?v=74954644","./web/dados.js":"./web/dados.js?v=74954644","./web/piezas.js":"./web/piezas.js?v=74954644","./web/red.js":"./web/red.js?v=74954644","./web/tablero-svg.js":"./web/tablero-svg.js?v=74954644","./web/textos.js":"./web/textos.js?v=74954644","./web/ui.js":"./web/ui.js?v=74954644","./ia/bots.js":"./ia/bots.js?v=74954644","./ia/cartas.js":"./ia/cartas.js?v=74954644","./ia/diablo.js":"./ia/diablo.js?v=74954644","./ia/dificil.js":"./ia/dificil.js?v=74954644","./ia/evaluar.js":"./ia/evaluar.js?v=74954644","./ia/medio.js":"./ia/medio.js?v=74954644","./ia/mundo.js":"./ia/mundo.js?v=74954644","./ia/principiante.js":"./ia/principiante.js?v=74954644","./ia/valor.js":"./ia/valor.js?v=74954644","./ia/worker.js":"./ia/worker.js?v=74954644"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -184,6 +184,6 @@
   // Guarda el juego en el aparato (sw.js) para instalarlo y jugar contra bots sin internet
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=7f76a088"></script>
+<script type="module" src="web/app.js?v=74954644"></script>
 </body>
 </html>

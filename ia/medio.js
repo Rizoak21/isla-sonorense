@@ -3,7 +3,7 @@ import { RECURSOS, COSTOS } from '../motor/datos.js';
 import { accionesLegales, terminosTrato, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco, largoCamino } from '../motor/reglas.js';
 import {
   PESOS_MEDIO as P, produccion, valorVertice, valorCamino, pipsHex, faltantes, mejorObjetivo, objetivos, valorMano,
-  cercaDeGanar, gananciaOferta, gananciaTrato, proponerTrato, destinosSimples,
+  cercaDeGanar, gananciaOferta, gananciaTrato, proponerTrato, destinosSimples, contrasPosibles,
 } from './valor.js';
 
 const mejorPor = (lista, f) => {
@@ -200,7 +200,7 @@ export function aceptaOferta(e, yo) {
 function contestarOferta(e, yo, opciones) {
   if (aceptaOferta(e, yo)) return { tipo: 'responderOferta', acepta: true };
   if (!cercaDeGanar(e, e.comercio.de)) {
-    const contra = mejorPor(opciones.filter((a) => a.contra), (a) => gananciaTrato(e, yo, a.contra.pide, a.contra.da));
+    const contra = mejorPor(contrasPosibles(e, yo, opciones), (a) => gananciaTrato(e, yo, a.contra.pide, a.contra.da));
     if (contra && gananciaTrato(e, yo, contra.contra.pide, contra.contra.da) >= P.umbralTrato) return contra;
   }
   return { tipo: 'responderOferta', acepta: false };

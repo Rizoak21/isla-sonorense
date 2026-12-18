@@ -18,7 +18,7 @@ const azarPruebas = crearAzar(20261219);
 Math.random = () => azarPruebas.siguiente();
 const AJUSTES_PRUEBA = { tiempoMs: 0, minMundos: 2, maxMundos: 2, muestrasColocacion: 2 };
 
-test('bots: proponen tratos que les completan una construcción, uno por turno y a nadie cerca de ganar', () => {
+test('bots: proponen tratos que les completan una construcción, a lo más dos por turno y a nadie cerca de ganar', () => {
   let ofertas = 0, tratos = 0;
   for (const [n, difs] of [[0, ['medio', 'dificil', 'diablo', 'principiante']], [1, ['dificil', 'medio', 'medio']], [2, ['medio', 'medio', 'dificil', 'medio', 'dificil']]]) {
     const jugadores = difs.map((d, i) => ({ id: `j${i + 1}`, nombre: d, tipo: 'bot', dificultad: d }));
@@ -32,7 +32,7 @@ test('bots: proponen tratos que les completan una construcción, uno por turno y
       if (acc.tipo === 'proponerOferta') {
         ofertas++;
         assert.equal(id, jugadorEnTurno(e));
-        assert.ok(e.ofertasTurno < OFERTAS_BOT.porTurno, 'una oferta por turno');
+        assert.ok(e.ofertasTurno < OFERTAS_BOT.porTurno, 'a lo más dos ofertas por turno');
         // le completa algo que construir y no le falta nada de lo que da
         const tras = Object.fromEntries(RECURSOS.map((r) => [r, j.recursos[r] + (acc.pide[r] || 0) - (acc.da[r] || 0)]));
         assert.ok(RECURSOS.every((r) => tras[r] >= 0));
@@ -50,7 +50,7 @@ test('bots: proponen tratos que les completan una construcción, uno por turno y
   assert.ok(ofertas > 20 && tratos > 3, 'los bots proponen y a veces cierran tratos');
 });
 
-test('bots: no le ofrecen a quien está a 1–2 puntos de ganar ni ofrecen dos veces en un turno', () => {
+test('bots: no le ofrecen a quien está a 1–2 puntos de ganar; la segunda oferta mejora la primera y no hay tercera', () => {
   const jugadores = ['j1', 'j2', 'j3'].map((id) => ({ id, nombre: id, tipo: 'bot', dificultad: 'medio' }));
   let e = crearPartida({ jugadores, semilla: 3 });
   // jugar hasta un turno en que Medio quiera ofrecer
@@ -69,9 +69,16 @@ test('bots: no le ofrecen a quien está a 1–2 puntos de ganar ni ofrecen dos v
   cerca.config.puntosParaGanar = 4;
   assert.ok(cerca.jugadores.filter((j) => j.id !== yo).every((j) => cercaDeGanar(cerca, j.id)));
   assert.equal(ofrecerTrato(vistaPara(cerca, yo), yo), null);
-  // tras ofrecer y que se retire, ya no ofrece más en ese turno
+  // tras ofrecer y que se retire, la segunda (si la hay) da más o pide menos; una tercera ya no
   let e2 = aplicar(e, yo, oferta).estado;
   e2 = aplicar(e2, yo, { tipo: 'cancelarOferta' }).estado;
+  const segunda = ofrecerTrato(vistaPara(e2, yo), yo);
+  if (segunda) {
+    assert.ok(RECURSOS.every((r) => segunda.da[r] >= oferta.da[r] && segunda.pide[r] <= oferta.pide[r]));
+    assert.ok(RECURSOS.some((r) => segunda.da[r] !== oferta.da[r] || segunda.pide[r] !== oferta.pide[r]));
+    e2 = aplicar(e2, yo, segunda).estado;
+    e2 = aplicar(e2, yo, { tipo: 'cancelarOferta' }).estado;
+  }
   assert.equal(ofrecerTrato(vistaPara(e2, yo), yo), null);
 });
 
@@ -126,4 +133,38 @@ test('sala: la oferta de un bot espera a la persona; si acepta, el bot cierra el
   console.log(`# ofertas de bots a personas: ${probadas}, aceptadas y cerradas: ${aceptadas}`);
   assert.ok(probadas > 0, 'algún bot le ofreció a una persona');
   assert.equal(aceptadas, 1, 'el bot cerró el trato que la persona aceptó');
+});
+
+test('bots: si ofrecen o contraofrecen dos veces en un turno, la segunda mejora la primera', () => {
+  let segundas = 0, contras2 = 0;
+  for (const [n, difs] of [[0, ['medio', 'dificil', 'medio']], [1, ['dificil', 'medio', 'dificil', 'medio']], [2, ['medio', 'medio', 'medio', 'dificil', 'dificil']]]) {
+    const jugadores = difs.map((d, i) => ({ id: `j${i + 1}`, nombre: d, tipo: 'bot', dificultad: d }));
+    let e = crearPartida({ jugadores, semilla: 8200 + n });
+    // hace que el primero en turno repita su oferta a medias para provocar contraofertas seguidas
+    for (let paso = 0; paso < 30000 && e.fase !== 'fin'; paso++) {
+      const q = quienesActuan(e);
+      const id = q.length > 1 ? q[1] : q[0];
+      const j = jugadorPorId(e, id);
+      const acc = elegirJugada(vistaPara(e, id), id, j.dificultad, AJUSTES_PRUEBA);
+      const delTurno = (tipo, f) => e.bitacora.filter((b) => b.turno === e.turno && b.tipo === tipo && f(b)).map((b) => b.datos);
+      const mejora = (a, o) => RECURSOS.every((r) => (o.da[r] || 0) >= (a.da[r] || 0) && (o.pide[r] || 0) <= (a.pide[r] || 0))
+        && RECURSOS.some((r) => (o.da[r] || 0) !== (a.da[r] || 0) || (o.pide[r] || 0) !== (a.pide[r] || 0));
+      if (acc.tipo === 'proponerOferta') {
+        const antes = delTurno('oferta', (b) => b.jugador === id);
+        assert.ok(antes.length < OFERTAS_BOT.porTurno);
+        if (antes.length) {
+          segundas++;
+          assert.ok(mejora(antes.at(-1), acc), 'la segunda oferta da más o pide menos');
+          assert.ok(!e.bitacora.some((b) => b.turno === e.turno && b.tipo === 'trato'), 'solo si nadie tomó la primera');
+        }
+      }
+      if (acc.tipo === 'responderOferta' && acc.contra) {
+        const antes = delTurno('contraoferta', (b) => b.jugador === id && b.datos.para === e.comercio.de);
+        if (antes.length) { contras2++; assert.ok(mejora(antes.at(-1), acc.contra), 'la segunda contraoferta mejora la primera'); }
+      }
+      e = aplicar(e, id, acc).estado;
+    }
+  }
+  console.log(`# segundas ofertas: ${segundas}, segundas contraofertas: ${contras2}`);
+  assert.ok(segundas > 0 && contras2 > 0, 'hubo segundas ofertas y segundas contraofertas');
 });

@@ -9,7 +9,7 @@ import { crearAzar } from '../motor/azar.js';
 import {
   accionesLegales, terminosTrato, aplicar, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco,
 } from '../motor/reglas.js';
-import { produccion, valorVertice, valorCamino, pipsHex, cercaDeGanar, proponerTrato } from './valor.js';
+import { produccion, valorVertice, valorCamino, pipsHex, cercaDeGanar, proponerTrato, contrasPosibles } from './valor.js';
 import { PESOS_DIFICIL, valorJugador, valorManoCompleta, valorCartaEsperada } from './evaluar.js';
 import { estimarManos, probDesarrollo, puntosEstimados, lider } from './cartas.js';
 import { determinizar } from './mundo.js';
@@ -360,7 +360,7 @@ function contestarOferta(e, yo, opciones) {
   const c = e.comercio;
   if (!cercaDeGanar(e, c.de)) {
     const g = (a) => gananciaTrato(e, yo, a.contra.pide, a.contra.da);
-    const contra = mejorPor(opciones.filter((a) => a.contra), g);
+    const contra = mejorPor(contrasPosibles(e, yo, opciones), g);
     if (contra && g(contra) >= umbralTrato(e, yo, c.de)) return contra;
   }
   return { tipo: 'responderOferta', acepta: false };

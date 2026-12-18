@@ -19,7 +19,8 @@ export const PESOS_MEDIO = {
 };
 
 // Ofertas que proponen los bots: pocas por turno para no cansar a las personas con ventanas.
-export const OFERTAS_BOT = { porTurno: 1 };
+// La segunda solo si nadie tomó la primera, y siempre mejor que ella (Rizo, 18-dic-2026).
+export const OFERTAS_BOT = { porTurno: 2, umbralSegunda: 0.5 }; // umbralSegunda: × el umbral de la primera
 
 export const pipsHex = (e, h) => (e.terrenos[h] === 'desierto' || !e.numeros[h] ? 0 : PUNTITOS[e.numeros[h]]);
 
@@ -152,7 +153,7 @@ export function candidatasOferta(e, jugId) {
   return out;
 }
 
-const mismaOferta = (a, b) => RECURSOS.every((r) => (a.da[r] || 0) === (b.da[r] || 0) && (a.pide[r] || 0) === (b.pide[r] || 0));
+export const mismaOferta = (a, b) => RECURSOS.every((r) => (a.da[r] || 0) === (b.da[r] || 0) && (a.pide[r] || 0) === (b.pide[r] || 0));
 
 /** Ofertas que el jugador ya hizo en este turno (son públicas: están en la bitácora). */
 export function ofertasDelTurno(e, jugId) {
@@ -164,21 +165,49 @@ export function ofertasDelTurno(e, jugId) {
   return out;
 }
 
+/** ¿`o` mejora `antes` para el otro lado? Da lo mismo o más, pide lo mismo o menos, y no es igual. */
+export const mejoraA = (antes, o) => !mismaOferta(antes, o)
+  && RECURSOS.every((r) => (o.da[r] || 0) >= (antes.da[r] || 0) && (o.pide[r] || 0) <= (antes.pide[r] || 0));
+
+/** La oferta `antes` un poco mejor: una carta más de lo que da, o una menos de lo que pide. */
+export function mejorasDe(antes, mano) {
+  const out = [];
+  const nada = () => Object.fromEntries(RECURSOS.map((r) => [r, 0]));
+  const da = { ...nada(), ...antes.da }, pide = { ...nada(), ...antes.pide };
+  for (const r of RECURSOS) {
+    if (!pide[r] && da[r] < mano[r]) out.push({ da: { ...da, [r]: da[r] + 1 }, pide: { ...pide } });
+    if (pide[r] && totalCartas(pide) > 1) out.push({ da: { ...da }, pide: { ...pide, [r]: pide[r] - 1 } });
+  }
+  return out.filter((o) => RECURSOS.every((r) => o.da[r] <= mano[r]));
+}
+
+/** ¿Cerró algún trato en este turno? */
+function tratoEnElTurno(e, jugId) {
+  for (let i = e.bitacora.length - 1; i >= 0 && e.bitacora[i].turno === e.turno; i--) {
+    const ev = e.bitacora[i];
+    if (ev.tipo === 'trato' && (ev.jugador === jugId || ev.datos.con === jugId)) return true;
+  }
+  return false;
+}
+
 /**
- * Oferta que un bot propone en su turno, o null. Solo propone cambios que le completan algo que construir. `ganancia(recibe, da)` mide cuánto mejora su mano;
- * `destinos(oferta, g)` dice a quién se la hace (vacío = a nadie). Nunca repite una oferta del mismo
- * turno ni pasa de OFERTAS_BOT.porTurno (ni del máximo de la sala).
+ * Oferta que un bot propone en su turno, o null. Solo propone cambios que le completan algo que construir.
+ * `ganancia(recibe, da)` mide cuánto mejora su mano; `destinos(oferta, g)` dice a quién se la hace (vacío = a
+ * nadie). Hasta OFERTAS_BOT.porTurno (y el máximo de la sala); la segunda solo si nadie tomó la primera y
+ * mejorándola: da una carta más o pide una menos.
  */
 export function proponerTrato(e, jugId, { ganancia, umbral, destinos }) {
   if (e.fase !== 'principal' || e.comercio) return null;
   if (e.ofertasTurno >= Math.min(OFERTAS_BOT.porTurno, e.config.maxOfertasPorTurno)) return null;
   const hechas = ofertasDelTurno(e, jugId);
+  if (hechas.length && tratoEnElTurno(e, jugId)) return null;
   // solo si el cambio le deja construir algo ahora mismo (así no llena de ventanas a las personas)
   const mano = jugadorPorId(e, jugId).recursos;
   const objs = objetivos(e, jugId).filter((o) => faltantes(o.costo, mano) > 0);
   if (!objs.length) return null;
-  let mejor = null, mv = umbral;
-  for (const o of candidatasOferta(e, jugId)) {
+  let mejor = null, mv = hechas.length ? umbral * OFERTAS_BOT.umbralSegunda : umbral;
+  const candidatas = hechas.length ? mejorasDe(hechas[0], mano) : candidatasOferta(e, jugId);
+  for (const o of candidatas) {
     if (hechas.some((h) => mismaOferta(h, o))) continue;
     const tras = Object.fromEntries(RECURSOS.map((r) => [r, mano[r] + o.pide[r] - o.da[r]]));
     if (!objs.some((x) => faltantes(x.costo, tras) === 0)) continue;
@@ -190,6 +219,37 @@ export function proponerTrato(e, jugId, { ganancia, umbral, destinos }) {
     mv = g; mejor = { tipo: 'proponerOferta', para, da: o.da, pide: o.pide };
   }
   return mejor;
+}
+
+/** Contraofertas que manda un bot en este turno a `para` (las más nuevas primero; desde su lado). */
+export function contrasDelTurno(e, jugId, para) {
+  const out = [];
+  for (let i = e.bitacora.length - 1; i >= 0 && e.bitacora[i].turno === e.turno; i--) {
+    const ev = e.bitacora[i];
+    if (ev.tipo === 'contraoferta' && ev.jugador === jugId && ev.datos.para === para) out.push({ da: ev.datos.da, pide: ev.datos.pide });
+  }
+  return out;
+}
+
+/**
+ * Contraofertas que un bot puede mandar a la oferta abierta. Si ya le contraofreció a esa persona en este
+ * turno, solo las que mejoran su contraoferta anterior (da lo mismo o más, pide lo mismo o menos), incluida
+ * la anterior con una carta más o una menos pedida.
+ */
+export function contrasPosibles(e, jugId, opciones) {
+  const todas = opciones.filter((a) => a.contra);
+  const c = e.comercio;
+  const antes = contrasDelTurno(e, jugId, c.de)[0];
+  if (!antes) return todas;
+  const mano = jugadorPorId(e, jugId).recursos;
+  // la oferta tal cual, vista desde este lado (contraofrecer eso sería aceptarla)
+  const tal = { da: c.pide, pide: c.da };
+  const out = todas.filter((a) => mejoraA(antes, a.contra));
+  for (const o of mejorasDe(antes, mano)) {
+    if (mismaOferta(tal, o) || out.some((a) => mismaOferta(a.contra, o))) continue;
+    out.push({ tipo: 'responderOferta', contra: o });
+  }
+  return out;
 }
 
 /** A quién le ofrece Medio: a quien tiene cartas, produce lo que pide y no está a 1–2 puntos de ganar. */
