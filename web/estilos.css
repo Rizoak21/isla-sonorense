@@ -42,7 +42,7 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 @keyframes girar { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 
 /* ------------------------------------------------ inicio */
-#inicio { position: fixed; inset: 0; overflow: auto; display: flex; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
+#inicio, #portada { position: fixed; inset: 0; overflow: auto; display: flex; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); }
 .inicio-caja { margin: auto; width: min(960px, 100%); background: var(--panel); border: 2px solid var(--oro); border-radius: 16px; padding: clamp(12px, 2.5vh, 24px) clamp(14px, 2.5vw, 28px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
 .inicio-caja h1 { margin: 0; text-align: center; font-size: clamp(22px, 3.4vw, 34px); color: var(--oro-claro); font-weight: 700; }
 .lema { margin: 2px 0 clamp(8px, 2vh, 16px); text-align: center; color: var(--suave); }
@@ -61,6 +61,7 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 #inicio-bots { display: flex; flex-direction: column; gap: 5px; }
 .bot-fila { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 8px; font-weight: 400; color: var(--tinta); }
 .bot-fila select { min-height: 28px; padding: 0.15em 0.4em; width: auto; background: var(--crema); color: var(--cafe); border-radius: 6px; border: 1px solid #5C4210; }
+.tu-rol { color: var(--suave); font-size: 0.85em; padding-right: 4px; }
 .bot-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .regla { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .regla .check { flex: 1; min-width: 0; }
@@ -72,6 +73,28 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 .check { display: flex; align-items: center; gap: 8px; font-weight: 400; color: var(--tinta); min-height: 28px; }
 .check input { width: 18px; height: 18px; accent-color: var(--oro); flex: none; margin: 0; }
 .botones { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: clamp(10px, 2vh, 18px); }
+.portada-caja { width: min(720px, 100%); }
+.elecciones { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 2vw, 18px); }
+.eleccion { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: clamp(10px, 2.5vh, 20px) 14px; min-height: clamp(96px, 26vh, 150px); border-radius: 14px; text-align: center; }
+.eleccion b { font-size: clamp(18px, 2.6vw, 24px); }
+.eleccion span { font-weight: 400; font-size: 0.9em; line-height: 1.3; max-width: 26ch; }
+.portada-btns:has(> [hidden]:only-child) { display: none; }
+#portada-unirse { display: flex; flex-direction: column; gap: 8px; max-width: 360px; margin: 0 auto; }
+#unirse-codigo { font-size: 1.5em; letter-spacing: 0.3em; text-align: center; text-transform: uppercase; font-family: Cambria, Georgia, serif; font-weight: 700; }
+#unirse-msg { margin: 0; text-align: center; min-height: 2.6em; }
+#unirse-msg.error { color: #FF9C8C; }
+.sala-cab { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: clamp(8px, 2vh, 16px); }
+.sala-cab h1 { grid-column: 2; }
+.sala-cab #sala-volver { justify-self: start; display: flex; align-items: center; gap: 3px; padding-left: 0.4em; }
+#sala-volver svg { width: 14px; height: 14px; }
+.sala-invitar { justify-self: end; display: flex; align-items: center; gap: 5px; }
+.sala-codigo { display: flex; align-items: baseline; gap: 4px; padding: 2px 8px; border: 1px dashed rgba(201, 162, 39, 0.8); border-radius: 8px; color: var(--oro-claro); white-space: nowrap; }
+.sala-codigo small { color: var(--suave); font-size: 0.78em; }
+.sala-codigo b { font-family: Cambria, Georgia, serif; letter-spacing: 0.12em; font-size: 1.05em; }
+.icono-inv { display: flex; align-items: center; gap: 4px; min-height: 30px; padding: 0.2em 0.55em; background: var(--crema); color: var(--cafe); font-size: 0.85em; }
+.icono-inv svg { width: 16px; height: 16px; flex: none; }
+@media (max-width: 900px) { .icono-inv span { display: none; } .icono-inv { padding: 0.2em 0.45em; } }
+#toast { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; background: var(--panel); color: var(--oro-claro); border: 1px solid var(--oro); border-radius: 10px; padding: 0.45em 1em; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); max-width: 92vw; text-align: center; pointer-events: none; }
 .inicio-btns { margin-top: auto; padding-top: 10px; justify-content: stretch; }
 .inicio-btns button { flex: 1; }
 @media (max-height: 430px) {
@@ -89,7 +112,11 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
   .ojo { width: 28px; height: 28px; }
   .inicio-btns { padding-top: 6px; }
   .inicio-btns .grande { min-height: 40px; padding-top: 0.3em; padding-bottom: 0.3em; }
-  #inicio { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; }
+  #inicio, #portada { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; }
+  .sala-cab { margin-bottom: 6px; }
+  .sala-cab h1 { margin-bottom: 0; }
+  .sala-codigo { padding: 1px 6px; }
+  .icono-inv { min-height: 28px; }
 }
 
 /* ------------------------------------------------ juego: rejilla */

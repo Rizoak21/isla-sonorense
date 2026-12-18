@@ -58,6 +58,11 @@ Esperanza, Pueblo Yaqui…), luego Sonora; está en `motor/datos.js`.
 - Un solo anfitrión por sala (quien la crea). Solo él elige y cambia reglas.
 - Invitación: código de 5 caracteres sin letras confusas o enlace `…/?sala=CODIGO`;
   botón "Invitar" con el menú de compartir del teléfono.
+- **Portada (hecha, 18-dic-2026):** dos botones, **Anfitrión** (crea la sala; jugar solo = todos los asientos con
+  bots) y **Unirse a sala** (escribir el código; el enlace `?sala=` lo abre ya escrito). Menú del anfitrión ("Tu
+  sala"): código visible, Copiar código, Copiar enlace, Invitar (menú de compartir, si el aparato lo tiene),
+  asientos (tú + bots con nivel), reglas con su ojito y Jugar. Hasta la Fase 4 el código no conecta a nadie:
+  Unirse solo revisa el código y avisa que lo en línea todavía no está.
 - Quien entra ve el resumen de reglas y tiene **90 s para aceptar**; si el anfitrión cambia
   algo, se marca el cambio y los 90 s vuelven a empezar. Quien no acepta queda de espectador.
 - Si el anfitrión se va antes de empezar, el rol pasa al humano con más tiempo en la sala.
@@ -212,8 +217,8 @@ SQLite después de cada jugada.
   - **Puede esperar:** ajustes chicos (textos, un valor por defecto de la interfaz, detalles de diseño);
     se juntan y se copian al cerrar la fase o cuando Rizo lo pida. Rizo decide en caso de duda.
 - **GitHub (conectado desde el 17-dic-2026):** Claude hace commit y push a `main` al terminar cada tarea
-  (no por cada archivo) y deja los mismos archivos en la carpeta de la PC. Si Rizo edita algo a mano,
-  primero `git pull` en Git Bash.
+  (no por cada archivo). **No** copia archivos a la carpeta de la PC (es un clon de git y se traba el pull):
+  Rizo hace `git pull` en Git Bash para traer lo nuevo.
 - **Caché:** GitHub Pages guarda los archivos 10 min en el navegador. Antes de cada commit que toque `motor/`,
   `web/` o `ia/`, correr `npm run versionar`: pone `?v=<huella>` a los módulos y al CSS en `index.html`, así
   basta recargar (F5) para ver lo nuevo.

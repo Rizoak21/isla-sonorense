@@ -74,7 +74,7 @@ function pintarInicio() {
   const p = app.prefs;
   const n = p.jugadores;
   const libres = COLORES.filter((c) => c !== p.color);
-  $('#inicio-bots').innerHTML = Array.from({ length: n - 1 }, (_, i) => `
+  $('#inicio-bots').innerHTML = `<div class="bot-fila tu-fila"><span class="punto" style="background:${COLORES_JUGADOR[p.color][0]}"></span><span class="bot-nombre">Tú</span><span class="tu-rol">Anfitrión</span></div>` + Array.from({ length: n - 1 }, (_, i) => `
     <label class="bot-fila"><span class="punto" style="background:${COLORES_JUGADOR[libres[i]][0]}"></span><span class="bot-nombre">Bot ${NOMBRE_COLOR[libres[i]]}</span>
       <select data-bot="${i}">${Object.entries(DIFICULTADES).map(([k, v]) => `<option value="${k}" ${p.dificultades[i] === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`).join('');
   $('#inicio-color').innerHTML = COLORES.map((c) => `<button type="button" class="color ${c === p.color ? 'sel' : ''}" data-color="${c}" style="background:${COLORES_JUGADOR[c][0]}" aria-label="${NOMBRE_COLOR[c]}"></button>`).join('');
@@ -91,8 +91,7 @@ function pintarInicio() {
   $('#inicio-orden').checked = p.ordenPuntos !== false;
   $('#inicio-libre').checked = !!p.desarrolloLibre;
   $('#fila-especial').hidden = n < 5; // solo existe con 5 o 6 jugadores
-  const g = leerGuardado();
-  $('#continuar').hidden = !g;
+  $('#sala-codigo').textContent = codigoSala();
 }
 
 function leerPrefsDelFormulario() {
@@ -139,6 +138,86 @@ function ayudaRegla(k) {
   $('#ayuda-ok').onclick = cerrarModal;
 }
 
+// ---------------------------------------------------------------- portada y sala
+
+// Código de sala: 5 caracteres sin letras que se confundan (ni 0/O ni 1/I/L).
+const LETRAS_SALA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const SALA = 'isla-sala';
+
+function codigoSala() {
+  let c = sessionStorage.getItem(SALA);
+  if (!c || !/^[A-Z2-9]{5}$/.test(c)) {
+    const n = crypto.getRandomValues(new Uint32Array(5));
+    c = [...n].map((x) => LETRAS_SALA[x % LETRAS_SALA.length]).join('');
+    sessionStorage.setItem(SALA, c);
+  }
+  return c;
+}
+const enlaceSala = () => `${location.origin}${location.pathname}?sala=${codigoSala()}`;
+const limpiarCodigo = (t) => (t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+const codigoValido = (c) => c.length === 5 && [...c].every((x) => LETRAS_SALA.includes(x));
+
+function toast(texto, ms = 2200) {
+  const t = $('#toast');
+  t.textContent = texto; t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms);
+}
+
+async function copiar(texto, aviso) {
+  try { await navigator.clipboard.writeText(texto); }
+  catch {
+    const a = Object.assign(document.createElement('textarea'), { value: texto });
+    document.body.append(a); a.select();
+    try { document.execCommand('copy'); } catch { /* sin portapapeles */ }
+    a.remove();
+  }
+  toast(aviso);
+}
+
+function mostrarPantalla(cual) {
+  $('#portada').hidden = cual !== 'portada';
+  $('#inicio').hidden = cual !== 'inicio';
+  if (cual === 'portada') { $('#continuar').hidden = !leerGuardado(); }
+  if (cual === 'inicio') pintarInicio();
+}
+
+function verUnirse(si, codigo = '') {
+  $('#portada-elegir').hidden = si;
+  $('#portada-unirse').hidden = !si;
+  if (si) {
+    $('#unirse-codigo').value = codigo;
+    $('#unirse-msg').textContent = 'Pídele el código al anfitrión, o abre el enlace que te mandó.';
+    $('#unirse-msg').classList.remove('error');
+    if (!codigo) $('#unirse-codigo').focus();
+  }
+}
+
+function enlazarPortada() {
+  $('#ir-anfitrion').addEventListener('click', () => mostrarPantalla('inicio'));
+  $('#ir-unirse').addEventListener('click', () => verUnirse(true));
+  $('#unirse-volver').addEventListener('click', () => verUnirse(false));
+  $('#unirse-codigo').addEventListener('input', (ev) => { ev.target.value = limpiarCodigo(ev.target.value); });
+  $('#portada-unirse').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const c = limpiarCodigo($('#unirse-codigo').value);
+    const msg = $('#unirse-msg');
+    msg.classList.toggle('error', !codigoValido(c));
+    // Las salas en línea (servidor) llegan en la Fase 4; por ahora solo se revisa el código.
+    msg.textContent = codigoValido(c)
+      ? `Sala ${c}: las partidas en línea todavía no están listas. Por ahora puedes jugar como anfitrión contra bots.`
+      : 'El código tiene 5 letras o números, como K7MQ2.';
+  });
+  $('#sala-volver').addEventListener('click', () => { leerPrefsDelFormulario(); mostrarPantalla('portada'); });
+  $('#sala-copiar-codigo').addEventListener('click', () => copiar(codigoSala(), `Código ${codigoSala()} copiado`));
+  $('#sala-copiar-enlace').addEventListener('click', () => copiar(enlaceSala(), 'Enlace copiado'));
+  if (navigator.share) {
+    $('#sala-compartir').hidden = false;
+    $('#sala-compartir').addEventListener('click', () => {
+      navigator.share({ title: 'Isla sonorense', text: `Únete a mi sala de Isla sonorense. Código: ${codigoSala()}`, url: enlaceSala() }).catch(() => {});
+    });
+  }
+}
+
 function enlazarInicio() {
   $('#inicio').addEventListener('click', (ev) => { const b = ev.target.closest('.ojo'); if (b) ayudaRegla(b.dataset.ayuda); });
   $('#inicio-num').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; leerPrefsDelFormulario(); app.prefs.jugadores = Number(b.dataset.n); pintarInicio(); });
@@ -183,6 +262,7 @@ function nuevaPartida() {
 
 function empezarJuego(mostrarSorteo) {
   $('#inicio').hidden = true;
+  $('#portada').hidden = true;
   $('#juego').hidden = false;
   app.modo = null; app.elegido = null; app.ocupado = false; app.verTodo = false; app.auto = false;
   cancelarProgramado();
@@ -977,8 +1057,7 @@ function salirAlInicio() {
   detenerRelojOferta();
   app.e = null;
   $('#juego').hidden = true;
-  $('#inicio').hidden = false;
-  pintarInicio();
+  mostrarPantalla('portada');
 }
 
 function menu() {
@@ -1040,10 +1119,15 @@ function intentarCerrarModal() {
 // ---------------------------------------------------------------- arranque
 
 app.prefs = cargarPrefs();
+enlazarPortada();
 enlazarInicio();
 enlazarTablero();
 enlazarJuego();
-pintarInicio();
+mostrarPantalla('portada');
+{ // enlace de invitación …/?sala=CODIGO: abre "Unirse a sala" con el código puesto
+  const c = limpiarCodigo(new URLSearchParams(location.search).get('sala'));
+  if (c) verUnirse(true, c);
+}
 window.addEventListener('resize', () => { if (app.e) pintar(); });
 new ResizeObserver(() => { if (app.e) ajustarCartasMini(); }).observe(document.getElementById('mano-desarrollo'));
 // para pruebas desde la consola
