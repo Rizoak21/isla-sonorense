@@ -394,6 +394,28 @@ function salirDeLinea(salir = true) {
   mostrarPantalla('portada');
 }
 
+/** Se deja la pantalla de la partida en línea sin salir de la sala (la sala volvió a la espera). */
+function dejarPartidaEnLinea() {
+  app.enLinea = false;
+  cancelarProgramado();
+  detenerRelojOferta();
+  cerrarModal();
+  cerrarCajonChat();
+  $('#sorteo').hidden = true;
+  app.e = null;
+  app.auto = false;
+  $('#juego').hidden = true;
+}
+
+/** Las reglas y asientos de la sala pasan al formulario del anfitrión. */
+function prefsDeSala(s) {
+  const p = app.prefs, r = s.reglas;
+  for (const k of ['jugadores', 'puntos', 'velocidad', 'mapacheAmistoso', 'bancoLimitado', 'seisYOcho', 'nombrar', 'especial', 'repartoDoble', 'ordenPuntos', 'desarrolloLibre', 'colocaRecursos', 'recursosVisibles', 'colocaNumeros', 'numerosVisibles']) if (r[k] !== undefined) p[k] = r[k];
+  s.asientos.slice(1).forEach((a, i) => { if (a.tipo === 'bot') p.dificultades[i] = a.dificultad; else if (a.tipo === 'abierto') p.dificultades[i] = 'abierto'; });
+  if (s.asientos[0]?.color) p.color = s.asientos[0].color;
+  localStorage.setItem(PREFS, JSON.stringify(p));
+}
+
 function mensajeServidor(m) {
   const enJuego = app.enLinea && !$('#juego').hidden;
   switch (m.t) {
@@ -407,8 +429,10 @@ function mensajeServidor(m) {
       app.desfase = m.ahora - Date.now();
       pintarBotonesChat();
       if (m.sala.enJuego) break;
+      if (app.enLinea) dejarPartidaEnLinea(); // revancha: la sala volvió a la espera
       if (m.sala.anfitrion === m.sala.yo) {
-        if ($('#inicio').hidden) { sessionStorage.setItem(SALA, m.sala.codigo); app.creando = true; mostrarPantalla('inicio'); } else pintarInicio();
+        // el formulario toma lo que tiene la sala (si no, mis preferencias guardadas pisarían las reglas acordadas)
+        if ($('#inicio').hidden) { prefsDeSala(m.sala); sessionStorage.setItem(SALA, m.sala.codigo); app.creando = true; mostrarPantalla('inicio'); } else pintarInicio();
         sincronizarSala(); // asientos nuevos (p. ej. al cambiar el número de jugadores) toman lo del formulario
       } else if ($('#invitado').hidden) mostrarPantalla('invitado');
       else pintarInvitado();
@@ -924,7 +948,11 @@ const jugar = (accion) => {
 
 /** Llega la vista de la partida desde el servidor (completa al entrar o volver; si no, lo nuevo). */
 async function recibirPartida(m) {
-  const enJuego = app.enLinea && !$('#juego').hidden && app.e;
+  // revancha: llega otra partida (otro número) mientras se ve la anterior
+  const otra = app.partidaN != null && m.n != null && m.n !== app.partidaN;
+  const enJuego = app.enLinea && !$('#juego').hidden && app.e && !otra;
+  if (otra && !m.completa) { app.red?.mandar({ t: 'refrescar' }); return; }
+  app.partidaN = m.n;
   const nuevo = unirVista(enJuego ? app.e : null, m);
   if (!nuevo) { app.red?.mandar({ t: 'refrescar' }); return; }
   app.relojes = m.relojes;
@@ -942,8 +970,9 @@ async function recibirPartida(m) {
     app.enLinea = true;
     app.e = nuevo;
     cerrarModal();
-    const recien = (nuevo.fase === 'armado' || (nuevo.fase === 'colocacion' && !Object.keys(nuevo.edificios).length)) && m.completa && !app.vioSorteo?.[app.sala?.codigo];
-    if (recien) (app.vioSorteo ||= {})[app.sala?.codigo] = true;
+    const clave = `${app.sala?.codigo}:${m.n || 1}`;
+    const recien = (nuevo.fase === 'armado' || (nuevo.fase === 'colocacion' && !Object.keys(nuevo.edificios).length)) && m.completa && !app.vioSorteo?.[clave];
+    if (recien) (app.vioSorteo ||= {})[clave] = true;
     empezarJuego(recien);
     relojOfertaEnLinea();
     return;
@@ -1249,7 +1278,9 @@ function pintarJugadores(v) {
   const e = app.e, yo = app.yo;
   const enTurno = e.fase === 'colocacion' || e.fase === 'armado' ? quienesActuan(e)[0] : e.fase === 'construccionEspecial' ? e.especial.pendientes[0] : jugadorEnTurno(e);
   // de mayor a menor por los puntos que se muestran; empates, en orden de turno
-  const ptsDe = (id) => puntos(v, id, { incluirOcultos: id === yo });
+  // al terminar se ve todo: cuentan los monumentos de todos (si no, el ganador sale con menos puntos)
+  const fin = e.fase === 'fin';
+  const ptsDe = (id) => (fin ? puntos(e, id) : puntos(v, id, { incluirOcultos: id === yo }));
   const porPuntos = app.prefs.ordenPuntos !== false;
   const orden = e.orden.map((id, i) => ({ id, i, p: porPuntos ? ptsDe(id) : 0 })).sort((a, b) => b.p - a.p || a.i - b.i).map((x) => x.id);
   const html = orden.map((id) => {
@@ -1257,8 +1288,9 @@ function pintarJugadores(v) {
     const mio = id === yo;
     const cartas = mio ? RECURSOS.reduce((s, r) => s + j.recursos[r], 0) : j.recursos.total;
     const des = mio ? j.desarrollo.length : j.desarrollo.total;
-    const pts = puntos(v, id, { incluirOcultos: mio });
-    const ocultos = mio ? j.desarrollo.filter((c) => c.tipo === 'monumento').length : 0;
+    const pts = ptsDe(id);
+    const desTodas = jugadorPorId(e, id).desarrollo;
+    const ocultos = (mio || fin) && Array.isArray(desTodas) ? desTodas.filter((c) => c.tipo === 'monumento').length : 0;
     const premios = [e.granCamino?.jugador === id ? `<span class="premio" title="Gran camino (${e.granCamino.largo})">GC</span>` : '', e.jauria?.jugador === id ? '<span class="premio" title="La jauría">LJ</span>' : ''].join('');
     const descarta = e.fase === 'descartar' && e.descartes[id] != null ? 'descarta' : '';
     const obras = { camino: Object.values(e.caminos).filter((c) => c === id).length, poblado: 0, ciudad: 0 };
@@ -1408,9 +1440,11 @@ function pintarPanel(v) {
   btnTirar.disabled = !puede('tirarDados');
   btnTirar.hidden = e.fase === 'construccionEspecial' && quienesActuan(e)[0] === yo;
   const especial = e.fase === 'construccionEspecial' && quienesActuan(e)[0] === yo;
-  const html = especial ? 'Pasar<kbd>Enter</kbd>' : 'Terminar<span class="largo"> turno</span><kbd>Enter</kbd>';
+  const fin = e.fase === 'fin';
+  const html = fin ? 'Resultados<span class="largo"> y revancha</span>' : especial ? 'Pasar<kbd>Enter</kbd>' : 'Terminar<span class="largo"> turno</span><kbd>Enter</kbd>';
   if (btnFin.innerHTML !== html) btnFin.innerHTML = html;
-  btnFin.disabled = !(puede('terminarTurno') || puede('pasar')) || !!e.comercio;
+  btnFin.classList.toggle('resultados', fin);
+  btnFin.disabled = fin ? false : !(puede('terminarTurno') || puede('pasar')) || !!e.comercio;
   for (const que of ['camino', 'poblado', 'ciudad']) {
     const b = $(`#btn-${que}`);
     b.disabled = !puede('construir', (a) => a.que === que);
@@ -1553,10 +1587,36 @@ function victoria() {
     .map((x) => `<div class="tirada ${x.id === e.ganador ? 'gana' : ''}"><span class="punto" style="background:${COLORES_JUGADOR[jugadorPorId(e, x.id).color][0]}"></span><span class="tn">${nombre(x.id)}</span><span class="tv"><b>${x.p}</b> puntos${x.mon ? ` · ${x.mon} monumento${x.mon > 1 ? 's' : ''}` : ''}</span></div>`).join('');
   const fin = e.bitacora.findLast?.((b) => b.tipo === 'victoria');
   const porEst = fin?.datos?.estancamiento ? `<p class="nota">Nadie sumó puntos en ${fin.datos.rondas} rondas: gana quien iba arriba.</p>` : '';
-  abrirModal(`<h2>${e.ganador === app.yo ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</h2>${porEst}<div class="rondas">${filas}</div><div class="botones"><button class="sec" id="v-tablero">Ver el tablero</button><button class="oro" id="v-nueva">${app.enLinea ? 'Salir de la sala' : 'Nueva partida'}</button></div>`, { cerrable: true });
+  // revancha: misma sala, mismas reglas. Contra bots la decides tú; en línea, el anfitrión.
+  const decide = !app.enLinea || app.soyAnfitrion;
+  const nota = decide ? '' : `<p class="nota">${app.yo ? 'El anfitrión decide si hay revancha: si la pide, empieza sola aquí mismo.' : 'Estás mirando: si hay revancha, la ves aquí mismo.'}</p>`;
+  const salir = `<button class="sec" id="v-salir">${app.enLinea ? 'Salir de la sala' : 'Salir al inicio'}</button>`;
+  const botones = decide
+    ? `<div class="botones"><button class="sec" id="v-reglas" title="Vuelves a la sala para cambiar reglas o asientos${app.enLinea ? '; los demás aceptan los cambios' : ''}">Cambiar reglas</button><button class="oro" id="v-revancha" title="Otra partida con las mismas reglas y los mismos jugadores">Revancha</button></div>
+       <div class="botones"><button class="sec" id="v-tablero">Ver el tablero</button>${salir}</div>`
+    : `<div class="botones"><button class="sec" id="v-tablero">Ver el tablero</button>${salir}</div>`;
+  abrirModal(`<h2>${e.ganador === app.yo ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</h2>${porEst}<div class="rondas">${filas}</div>${nota}${botones}`, { cerrable: true });
   $('#modal').dataset.tipo = 'victoria';
   $('#v-tablero').onclick = cerrarModal;
-  $('#v-nueva').onclick = () => { cerrarModal(); if (app.enLinea) return salirDeLinea(true); localStorage.removeItem(GUARDADO); salirAlInicio(); };
+  $('#v-salir').onclick = () => { cerrarModal(); if (app.enLinea) return salirDeLinea(true); localStorage.removeItem(GUARDADO); salirAlInicio(); };
+  if (!decide) return;
+  $('#v-revancha').onclick = () => { cerrarModal(); if (app.enLinea) return app.red?.mandar({ t: 'revancha', directo: true }); revanchaLocal(); };
+  $('#v-reglas').onclick = () => {
+    cerrarModal();
+    if (app.enLinea) return app.red?.mandar({ t: 'revancha', directo: false });
+    localStorage.removeItem(GUARDADO);
+    salirAlInicio('inicio');
+  };
+}
+
+/** Revancha contra bots: los mismos jugadores (nombres, colores y niveles) y las mismas reglas, isla nueva. */
+function revanchaLocal() {
+  const e = app.e;
+  localStorage.removeItem(GUARDADO);
+  const jugadores = [...e.jugadores].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).map((j) => ({ id: j.id, nombre: j.nombre, color: j.color, tipo: j.tipo, dificultad: j.dificultad }));
+  app.e = crearPartida({ jugadores, semilla: Math.floor(Math.random() * 2 ** 31), config: structuredClone(e.config) });
+  pantallaCompleta();
+  empezarJuego(true);
 }
 
 function pedirNombre(listo, cancelado = () => {}) {
@@ -2057,13 +2117,13 @@ function enlazarTablero() {
 
 // ---------------------------------------------------------------- botones y teclado
 
-function salirAlInicio() {
+function salirAlInicio(pantalla = 'portada') {
   cancelarProgramado();
   clearTimeout(app.relojArmado?.t); app.relojArmado = null;
   detenerRelojOferta();
   app.e = null;
   $('#juego').hidden = true;
-  mostrarPantalla('portada');
+  mostrarPantalla(pantalla);
 }
 
 function menu() {
@@ -2105,6 +2165,7 @@ function costos() {
 function enlazarJuego() {
   $('#btn-tirar').onclick = () => jugar({ tipo: 'tirarDados' });
   $('#btn-fin').onclick = () => {
+    if (app.e?.fase === 'fin') return victoria();
     app.modo = null;
     const l = legales();
     jugar(l.find((a) => a.tipo === 'pasar') || { tipo: 'terminarTurno' });

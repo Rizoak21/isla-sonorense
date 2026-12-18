@@ -88,6 +88,13 @@ Esperanza, Pueblo Yaqui…), luego Sonora; está en `motor/datos.js`.
   retira en cuanto esa decisión quedó hecha. Mientras corre una oferta, el reloj de quien ofrece espera.
   En el listado: "Sin red" (recuadro atenuado) y "Con bot" cuando un bot juega por alguien.
 - **Espectadores:** quien entra con la partida empezada (o sin asiento) la ve sin cartas de nadie.
+- **Revancha (hecha, 18-dic-2026, Rizo):** al terminar, la ventana de resultados trae **Revancha** (otra partida ya,
+  mismas reglas, mismos jugadores y niveles, isla nueva) y **Cambiar reglas** (vuelve a "Tu sala" sin salir ni crear
+  otra sala; si el anfitrión cambia algo, los demás lo aceptan con sus 90 s, si no, ya están aceptados). En línea solo
+  el anfitrión las ve; los demás ven "El anfitrión decide si hay revancha" y la nueva partida les empieza sola. Los
+  asientos de quien se fue quedan abiertos (bot Medio al empezar). Si cierras los resultados, el botón de terminar
+  turno dice "Resultados y revancha". Servidor: mensaje `revancha` (`directo: true|false`), `partida.n` cuenta las
+  partidas de la sala. Al terminar, el listado cuenta los monumentos de todos.
 
 ## Opciones de la sala (por defecto)
 
@@ -280,7 +287,7 @@ SQLite después de cada jugada.
   Durable Object `SalaDO` con WebSockets que duermen (hibernación) y alarma para relojes y bots;
   `wrangler.toml` en la raíz. Reglas de la sala compartidas en `motor/sala.js`; conexión de la página en `web/red.js`.
 - Mensajes: la página manda `hola` (llave, nombre, color, y `crear` si es el anfitrión), `aceptar`, `perfil`,
-  `sentarse`, `reglas`/`asiento`/`sacar`/`cerrar`/`iniciar` (anfitrión), `jugada` (numerada: el servidor ignora
+  `sentarse`, `reglas`/`asiento`/`sacar`/`cerrar`/`iniciar`/`revancha` (anfitrión), `jugada` (numerada: el servidor ignora
   repetidas), `auto`, `nivelBot`, `chat` (texto), `frase` (código, y `recurso` para "¿Alguien tiene…?"), `salir`.
   El servidor manda `sala`, `partida` (vista completa la primera vez; luego sin tablero y solo la bitácora nueva),
   `chat` (`historial` al entrar o `m` con cada mensaje), `chatEspera`, `aviso`, `error`, `fuera`, `rechazo`. Al terminar se ve todo.

@@ -144,6 +144,7 @@ export class Sala {
       if (t === 'auto') return this.auto(pid, !!msg.si, ahora);
       if (t === 'nivelBot') return this.nivelBot(pid, msg.id, msg.dificultad, ahora);
       if (t === 'sacar' && anf) return this.sacar(msg.pid, ahora);
+      if (t === 'revancha') return anf ? this.revancha(!!msg.directo, ahora) : this.error(pid, 'Solo el anfitrión decide la revancha');
     } catch (err) {
       this.error(pid, 'Algo falló en el servidor');
       console.error(err);
@@ -338,6 +339,7 @@ export class Sala {
     const jugadorDe = {};
     d.asientos.forEach((a, i) => { if (a.tipo === 'humano') jugadorDe[a.pid] = `j${i + 1}`; });
     const niveles = Object.fromEntries(jugadores.filter((j) => j.tipo === 'bot').map((j) => [j.id, j.dificultad]));
+    d.partidas = (d.partidas || 0) + 1;
     d.partida = {
       e, jugadorDe, niveles, auto: {}, plazos: {}, oferta: null, respuestasBot: {}, botEn: null,
       cambiosNivel: {}, cambiadosRonda: [], rondaTurno: 0, jugadasBot: { turno: -1, n: 0 }, enviados: {}, terminadaEn: null,
@@ -347,6 +349,43 @@ export class Sala {
     this.reprogramar(ahora, []); // relojes y bots antes de mandar la primera vista (lleva los relojes)
     for (const pid of Object.keys(d.personas)) this.enviarPartida(pid, true);
     this.trasCambio(ahora, { inicio: true });
+  }
+
+  /**
+   * Revancha al terminar: la sala vuelve a la espera con los mismos asientos y reglas (sin salir ni crear otra).
+   * Quien sigue en la sala ya aceptó estas reglas; los bots quedan con su nivel de ahora y los asientos de quien
+   * se fue quedan abiertos (al empezar, un bot Medio). directo: empieza ya; si no, el anfitrión puede cambiar
+   * reglas y los demás las vuelven a aceptar (90 s).
+   */
+  revancha(directo, ahora) {
+    const d = this.datos, P = d.partida;
+    if (!P || P.e.fase !== 'fin') return this.error(d.anfitrion, 'La partida todavía no termina');
+    const niveles = { ...P.niveles, ...P.cambiosNivel };
+    d.asientos = d.asientos.map((a, i) => {
+      const jid = `j${i + 1}`;
+      if (a.tipo === 'humano') return d.personas[a.pid]?.conectado ? a : { tipo: 'abierto' };
+      return { tipo: 'bot', dificultad: NIVELES.includes(niveles[jid]) ? niveles[jid] : a.dificultad || 'medio' };
+    });
+    // el anfitrión va en el primer asiento (si el rol pasó a otro durante la partida)
+    if (this.asientoDe(d.anfitrion) < 0) {
+      const libre = d.asientos.findIndex((a) => a.tipo !== 'humano');
+      if (libre >= 0) d.asientos[libre] = { tipo: 'humano', pid: d.anfitrion };
+    }
+    const j = this.asientoDe(d.anfitrion);
+    if (j > 0) [d.asientos[0], d.asientos[j]] = [d.asientos[j], d.asientos[0]];
+    d.partida = null;
+    d.cambios = [];
+    for (const [pid, p] of Object.entries(d.personas)) {
+      p.vence = null;
+      if (!p.conectado) { p.seFue = p.seFue || ahora; p.acepto = null; continue; }
+      p.acepto = this.asientoDe(pid) >= 0 ? d.version : null;
+    }
+    if (directo) {
+      this.avisoTodos('¡Revancha! Misma sala y mismas reglas');
+      return this.iniciar(ahora);
+    }
+    this.sentarEspectadores(ahora);
+    this.avisoTodos('Revancha: el anfitrión está viendo las reglas');
   }
 
   // ------------------------------------------------------------ partida
@@ -684,7 +723,7 @@ export class Sala {
     if (!completa) delete v.tablero;
     const conectados = Object.fromEntries(Object.entries(P.jugadorDe).map(([p, j]) => [j, !!d.personas[p]?.conectado]));
     this.enviar(pid, {
-      t: 'partida', completa, yo: jid, vista: v, desde, nuevos,
+      t: 'partida', n: d.partidas || 1, completa, yo: jid, vista: v, desde, nuevos,
       relojes: { plazos: P.plazos, oferta: P.oferta?.vence || null, robo: P.robo?.vence || null, armado: P.armado?.vence || null },
       auto: P.auto, niveles: P.niveles, cambiosNivel: P.cambiosNivel, cambiadosRonda: P.cambiadosRonda, conectados,
       anfitrion: P.jugadorDe[d.anfitrion] || null, soyAnfitrion: pid === d.anfitrion,

@@ -391,3 +391,49 @@ test('chat: solo texto limpio, 200 caracteres, 1 por segundo, frases con código
   const h = buzon[ana].find((x) => x.t === 'chat' && x.historial);
   assert.equal(h.historial.length, 100);
 });
+
+test('sala: revancha al terminar — directa con las mismas reglas, o de vuelta a la espera para cambiarlas', () => {
+  const { sala, ultimo, buzon, host, ana } = crearConInvitados();
+  sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 2000);
+  sala.mensaje(host, { t: 'iniciar' }, 2100);
+  const terminar = (t) => { const e = sala.datos.partida.e; e.fase = 'fin'; e.ganador = 'j3'; sala.trasCambio(t); };
+  // antes de terminar no hay revancha, y solo la pide el anfitrión
+  sala.mensaje(host, { t: 'revancha', directo: true }, 2200);
+  assert.match(ultimo(host, 'error').texto, /no termina/);
+  terminar(2300);
+  sala.mensaje(ana, { t: 'revancha', directo: true }, 2400);
+  assert.match(ultimo(ana, 'error').texto, /anfitrión/);
+  const reglas = { ...sala.datos.reglas };
+  const n1 = ultimo(host, 'partida').n;
+  // directa: otra partida en la misma sala, mismos asientos y reglas
+  sala.mensaje(host, { t: 'revancha', directo: true }, 2500);
+  const P = sala.datos.partida;
+  assert.ok(P && P.e.fase !== 'fin', 'empezó otra');
+  assert.deepEqual(sala.datos.reglas, reglas);
+  assert.equal(P.e.jugadores.filter((j) => j.tipo === 'humano').length, 2);
+  assert.equal(P.jugadorDe[host], 'j1');
+  const m = ultimo(ana, 'partida');
+  assert.ok(m.completa && m.n === n1 + 1, 'la pantalla sabe que es otra partida');
+  // cambiar reglas: vuelve a la espera; los dos ya aceptaron, el anfitrión cambia algo y Ana tiene 90 s otra vez
+  terminar(3000);
+  sala.mensaje(host, { t: 'revancha', directo: false }, 3100);
+  assert.equal(sala.datos.partida, null);
+  const s = ultimo(ana, 'sala').sala;
+  assert.equal(s.enJuego, false);
+  assert.ok(s.asientos.find((a) => a.pid === ana).acepto, 'ya aceptó estas reglas');
+  sala.mensaje(host, { t: 'reglas', reglas: { puntos: 12 } }, 3200);
+  const s2 = ultimo(ana, 'sala').sala;
+  assert.ok(!s2.asientos.find((a) => a.pid === ana).acepto);
+  assert.deepEqual(s2.cambios, ['puntos']);
+  sala.mensaje(host, { t: 'iniciar' }, 3300);
+  assert.equal(sala.datos.partida, null, 'sin aceptar no empieza');
+  sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 3400);
+  sala.mensaje(host, { t: 'iniciar' }, 3500);
+  assert.equal(sala.datos.partida.e.config.puntosParaGanar, 12);
+  // quien se fue durante la partida deja su asiento a un bot en la revancha
+  terminar(4000);
+  sala.mensaje(ana, { t: 'salir' }, 4100);
+  sala.mensaje(host, { t: 'revancha', directo: true }, 4200);
+  assert.equal(sala.datos.partida.e.jugadores.filter((j) => j.tipo === 'humano').length, 1);
+  assert.ok(buzon[host].some((x) => x.t === 'aviso' && /Revancha/.test(x.texto)));
+});
