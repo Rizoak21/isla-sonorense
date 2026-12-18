@@ -161,8 +161,10 @@ mesa (60 partidas de 3 y 6): Diablo 28, Difícil 17, Medio 15. En el navegador p
   en rojo**, puntitos de probabilidad debajo.
 - **Mapache:** arriba del número con brillo blanco; el número lleva círculo rojo sólido y raya
   roja transparente mientras esté ahí. La ficha no se oscurece.
-- **Piezas:** SVG plano con el color del jugador. Colores provisionales: azul, rojo, naranja,
-  blanco, verde, morado.
+- **Piezas:** SVG plano con el color del jugador. **Paleta de 12 colores (aprobada 18-dic-2026):** azul, rojo,
+  naranja, blanco, verde, morado, rosa, turquesa, negro, amarillo, rosa claro y lima (`COLORES` en `motor/datos.js`,
+  tonos en `web/piezas.js`). Cada humano elige el suyo al entrar a la sala, sin repetir; los bots toman los que
+  queden. Descartados por perderse en el tablero: café, guinda y azul marino.
 - **Camino:** empedrado; cada piedra del color del jugador, juntas oscuras.
 - **Mar:** un gran hexágono con marco dorado (lados planos arriba y abajo), olas, espuma en la costa.
 - **Puertos:** muelles de madera con 2 pasarelas a sus vértices, plataforma con pilotes,

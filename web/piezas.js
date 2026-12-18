@@ -7,6 +7,13 @@ export const COLORES_JUGADOR = {
   blanco: ['#F4F1EA', '#CFC8B8', '#5F5E5A'],
   verde: ['#43A84F', '#25702F', '#0E3A16'],
   morado: ['#8E5CC9', '#5E3A93', '#2A1648'],
+  // paleta ampliada (18-dic-2026): probados sobre todos los terrenos y el mar
+  rosa: ['#E5197F', '#A10F58', '#4A0628'],
+  turquesa: ['#20C4BE', '#128581', '#063E3C'],
+  negro: ['#34343B', '#1C1C21', '#C4C4CC'],
+  amarillo: ['#FFE11A', '#C9AC00', '#4D4100'],
+  rosaClaro: ['#F49AC1', '#C9668F', '#5C2440'],
+  lima: ['#B5E61D', '#7FA312', '#2F3D05'],
 };
 
 /** Poblado de adobe, centrado en (0,0). */

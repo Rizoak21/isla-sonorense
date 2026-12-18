@@ -2,7 +2,7 @@
 import { RECURSOS } from '../motor/datos.js';
 
 export const NOMBRE_RECURSO = { madera: 'Madera', arcilla: 'Arcilla', lana: 'Lana', heno: 'Heno', mineral: 'Mineral' };
-export const NOMBRE_COLOR = { azul: 'Azul', rojo: 'Rojo', naranja: 'Naranja', blanco: 'Blanco', verde: 'Verde', morado: 'Morado' };
+export const NOMBRE_COLOR = { azul: 'Azul', rojo: 'Rojo', naranja: 'Naranja', blanco: 'Blanco', verde: 'Verde', morado: 'Morado', rosa: 'Rosa', turquesa: 'Turquesa', negro: 'Negro', amarillo: 'Amarillo', rosaClaro: 'Rosa claro', lima: 'Lima' };
 const TERRENO = { madera: 'al bosque', arcilla: 'al cerro', lana: 'al pasto', heno: 'al henar', mineral: 'a la montaña', desierto: 'al desierto' };
 
 export const CARTAS = {

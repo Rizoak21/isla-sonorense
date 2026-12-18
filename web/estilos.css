@@ -50,7 +50,7 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 .inicio-grid section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .campo { display: flex; flex-direction: column; gap: 4px; color: var(--oro-claro); font-weight: 700; font-size: 0.95em; }
 .campo input, .campo select { background: var(--crema); color: var(--cafe); border: 1px solid #5C4210; border-radius: 8px; padding: 0.4em 0.6em; min-height: 34px; font-weight: 400; width: 100%; }
-.colores { display: flex; gap: 6px; flex-wrap: wrap; }
+.colores { display: grid; grid-template-columns: repeat(6, max-content); gap: 7px; padding: 3px 0 0 3px; }
 .color { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid rgba(0, 0, 0, 0.5); }
 .color.sel { outline: 3px solid var(--oro-claro); outline-offset: 2px; }
 .segmentos { display: flex; gap: 0; }
@@ -101,8 +101,9 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
   .inicio-grid section { gap: 6px; }
   .campo input, .campo select { min-height: 30px; padding: 0.25em 0.5em; }
   .campo .bot-fila select { min-height: 28px; padding: 0.1em 0.4em; }
-  .color { width: 26px; height: 26px; }
-  .colores { gap: 5px; }
+  .color { width: 23px; height: 23px; }
+  .color.sel { outline-width: 2px; }
+  .colores { gap: 6px; }
   .lema { display: none; }
   .inicio-caja h1 { margin-bottom: 6px; }
   .opciones { gap: 3px !important; }
@@ -404,3 +405,10 @@ button.jug-nivel.cambiar { background: transparent; border: 1px dashed rgba(201,
   .rr { gap: 4px; padding: 1px 2px; }
 }
 #mano.mirando > :not(#mano-desarrollo) { display: none; }
+@media (max-height: 430px) {
+  /* invitado en celular acostado: el nombre va en una sola línea para que quepan los 12 colores */
+  #invitado .fila-perfil label.campo { flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; }
+  #invitado .fila-perfil label.campo input { flex: 1; min-width: 0; }
+  #invitado .inicio-grid section { gap: 5px; }
+}
+@media (max-height: 430px) { #invitado .asientos-lista .bot-fila { min-height: 20px; } }
