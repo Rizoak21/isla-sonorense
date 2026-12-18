@@ -169,7 +169,11 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 @keyframes brilla { 0% { opacity: 0; } 20% { opacity: 0.55; } 100% { opacity: 0; } }
 .mapache.brinca { animation: brinca 0.45s ease-in-out 3; transform-box: fill-box; }
 @keyframes brinca { 0%, 100% { translate: 0 0; } 50% { translate: 0 -28px; } }
-.flotante { position: absolute; right: 4px; bottom: 4px; background: var(--crema); color: var(--cafe); min-height: 28px; padding: 0.2em 0.7em; font-size: 0.85em; }
+#zoom-btns { position: absolute; right: 4px; bottom: 4px; z-index: 3; display: flex; flex-direction: column; gap: 5px; }
+#zoom-btns.fila { flex-direction: row; }
+#zoom-btns button { width: 38px; min-height: 32px; height: 32px; padding: 0; background: var(--crema); color: var(--cafe); border: 2px solid var(--oro); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45); font-size: 24px; line-height: 1; }
+#zoom-btns #zoom-100 { font-size: 11px; }
+#zoom-btns button:disabled { opacity: 0.5; }
 .jug.pierde { animation: pierde 0.9s ease-out; }
 .jug.recibe { animation: recibe 0.9s ease-out; }
 @keyframes pierde { 30% { background: #7A1C17; } }

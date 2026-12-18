@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="b7cecbaf">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== 'b7cecbaf' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=b7cecbaf">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=b7cecbaf","./motor/datos.js":"./motor/datos.js?v=b7cecbaf","./motor/reglas.js":"./motor/reglas.js?v=b7cecbaf","./motor/sala.js":"./motor/sala.js?v=b7cecbaf","./motor/tablero.js":"./motor/tablero.js?v=b7cecbaf","./motor/vista.js":"./motor/vista.js?v=b7cecbaf","./web/app.js":"./web/app.js?v=b7cecbaf","./web/dados.js":"./web/dados.js?v=b7cecbaf","./web/piezas.js":"./web/piezas.js?v=b7cecbaf","./web/red.js":"./web/red.js?v=b7cecbaf","./web/tablero-svg.js":"./web/tablero-svg.js?v=b7cecbaf","./web/textos.js":"./web/textos.js?v=b7cecbaf","./web/ui.js":"./web/ui.js?v=b7cecbaf","./ia/bots.js":"./ia/bots.js?v=b7cecbaf","./ia/cartas.js":"./ia/cartas.js?v=b7cecbaf","./ia/diablo.js":"./ia/diablo.js?v=b7cecbaf","./ia/dificil.js":"./ia/dificil.js?v=b7cecbaf","./ia/evaluar.js":"./ia/evaluar.js?v=b7cecbaf","./ia/medio.js":"./ia/medio.js?v=b7cecbaf","./ia/mundo.js":"./ia/mundo.js?v=b7cecbaf","./ia/principiante.js":"./ia/principiante.js?v=b7cecbaf","./ia/valor.js":"./ia/valor.js?v=b7cecbaf","./ia/worker.js":"./ia/worker.js?v=b7cecbaf"}}</script>
+<meta name="version" content="f234172e">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== 'f234172e' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=f234172e">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=f234172e","./motor/datos.js":"./motor/datos.js?v=f234172e","./motor/reglas.js":"./motor/reglas.js?v=f234172e","./motor/sala.js":"./motor/sala.js?v=f234172e","./motor/tablero.js":"./motor/tablero.js?v=f234172e","./motor/vista.js":"./motor/vista.js?v=f234172e","./web/app.js":"./web/app.js?v=f234172e","./web/dados.js":"./web/dados.js?v=f234172e","./web/piezas.js":"./web/piezas.js?v=f234172e","./web/red.js":"./web/red.js?v=f234172e","./web/tablero-svg.js":"./web/tablero-svg.js?v=f234172e","./web/textos.js":"./web/textos.js?v=f234172e","./web/ui.js":"./web/ui.js?v=f234172e","./ia/bots.js":"./ia/bots.js?v=f234172e","./ia/cartas.js":"./ia/cartas.js?v=f234172e","./ia/diablo.js":"./ia/diablo.js?v=f234172e","./ia/dificil.js":"./ia/dificil.js?v=f234172e","./ia/evaluar.js":"./ia/evaluar.js?v=f234172e","./ia/medio.js":"./ia/medio.js?v=f234172e","./ia/mundo.js":"./ia/mundo.js?v=f234172e","./ia/principiante.js":"./ia/principiante.js?v=f234172e","./ia/valor.js":"./ia/valor.js?v=f234172e","./ia/worker.js":"./ia/worker.js?v=f234172e"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -127,7 +127,11 @@
 
   <section id="zona-tablero">
     <svg id="tablero" xmlns="http://www.w3.org/2000/svg" style="font-family:Cambria,Georgia,serif" aria-label="Tablero"><g id="capa-fondo"></g><g id="capa-piezas"></g></svg>
-    <button id="btn-zoom" class="flotante" hidden aria-label="Ver todo el tablero">Ver todo</button>
+    <div id="zoom-btns" role="group" aria-label="Zoom del tablero">
+      <button id="zoom-mas" title="Acercar" aria-label="Acercar">+</button>
+      <button id="zoom-menos" title="Alejar" aria-label="Alejar" disabled>−</button>
+      <button id="zoom-100" title="Ver todo el tablero" aria-label="Ver todo el tablero (100 %)" disabled>100%</button>
+    </div>
     <div id="avisos" aria-live="polite"></div>
     <div id="aviso-robo" role="alert" hidden></div>
   </section>
@@ -173,6 +177,6 @@
   // Guarda el juego en el aparato (sw.js) para instalarlo y jugar contra bots sin internet
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=b7cecbaf"></script>
+<script type="module" src="web/app.js?v=f234172e"></script>
 </body>
 </html>

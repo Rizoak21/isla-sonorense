@@ -1446,7 +1446,9 @@ function unidadesPorPx() {
 function aplicarViewBox() {
   $('#tablero').setAttribute('viewBox', app.vb.map((n) => n.toFixed(1)).join(' '));
   const zoom = app.base[2] / app.vb[2];
-  $('#btn-zoom').hidden = zoom < 1.02;
+  $('#zoom-menos').disabled = $('#zoom-100').disabled = zoom < 1.02;
+  $('#zoom-mas').disabled = zoom > ZOOM_MAX - 0.02;
+  acomodarZoom();
 }
 
 function puntoSVG(cx, cy) {
@@ -1456,10 +1458,19 @@ function puntoSVG(cx, cy) {
   return pt.matrixTransform(svg.getScreenCTM().inverse());
 }
 
+const ZOOM_MAX = 3.5;
+
+/** Los botones de zoom van en la franja vacía junto a la isla: abajo en fila si sobra alto, a la derecha si sobra ancho. */
+function acomodarZoom() {
+  const svg = $('#tablero');
+  if (!app.base || !svg.clientHeight) return;
+  $('#zoom-btns').classList.toggle('fila', svg.clientWidth / svg.clientHeight < app.base[2] / app.base[3]);
+}
+
 function zoomEn(cx, cy, factor) {
   const p = puntoSVG(cx, cy);
   const [x, y, w, h] = app.vb;
-  const nw = Math.min(app.base[2], Math.max(app.base[2] / 3.5, w / factor));
+  const nw = Math.min(app.base[2], Math.max(app.base[2] / ZOOM_MAX, w / factor));
   const nh = nw * (h / w);
   let nx = p.x - (p.x - x) * (nw / w), ny = p.y - (p.y - y) * (nh / h);
   app.vb = limitar([nx, ny, nw, nh]);
@@ -1522,7 +1533,16 @@ function enlazarTablero() {
   svg.addEventListener('pointerup', fin);
   svg.addEventListener('pointercancel', fin);
   svg.addEventListener('wheel', (ev) => { ev.preventDefault(); zoomEn(ev.clientX, ev.clientY, ev.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
-  $('#btn-zoom').onclick = () => { app.vb = app.base.slice(); aplicarViewBox(); repintarResaltados(); };
+  // botones: acercan o alejan desde el centro de lo que se ve
+  const zoomCentro = (factor) => {
+    const r = svg.getBoundingClientRect();
+    zoomEn(r.left + r.width / 2, r.top + r.height / 2, factor);
+  };
+  $('#zoom-mas').onclick = () => zoomCentro(1.4);
+  $('#zoom-menos').onclick = () => zoomCentro(1 / 1.4);
+  $('#zoom-100').onclick = () => { app.vb = app.base.slice(); aplicarViewBox(); repintarResaltados(); };
+  // que el botón no se quede con el foco (si no, la barra espaciadora lo volvería a tocar)
+  $$('#zoom-btns button').forEach((btn) => btn.addEventListener('click', () => btn.blur()));
 }
 
 // ---------------------------------------------------------------- botones y teclado
@@ -1602,6 +1622,9 @@ function enlazarJuego() {
     if (!$('#modal').hidden || !$('#sorteo').hidden) return;
     if (ev.key === ' ' && !$('#btn-tirar').disabled) { ev.preventDefault(); $('#btn-tirar').click(); }
     if (ev.key === 'Enter' && !$('#btn-fin').disabled) { ev.preventDefault(); $('#btn-fin').click(); }
+    // zoom: + acerca, - aleja, 0 vuelve al 100 %
+    const tecla = { '+': '#zoom-mas', '=': '#zoom-mas', '-': '#zoom-menos', '0': '#zoom-100' }[ev.key];
+    if (tecla && !$(tecla).disabled) { ev.preventDefault(); $(tecla).click(); }
   });
 }
 
@@ -1632,7 +1655,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) app.
   // si es la sala en la que estabas (recargaste la página), vuelves solo a tu asiento
   if (c && ultimaSala()?.codigo === c && urlServidor()) { app.codigoUnirse = c; $('#unirse-msg').textContent = `Volviendo a la sala ${c}…`; conectar(c); }
 }
-window.addEventListener('resize', () => { if (app.e) pintar(); });
+window.addEventListener('resize', () => { if (app.e) { pintar(); acomodarZoom(); } });
 new ResizeObserver(() => { if (app.e) ajustarCartasMini(); }).observe(document.getElementById('mano-desarrollo'));
 // para pruebas desde la consola
 window.isla = Object.assign(app, { legales, vistaHumana: vista, jugarHumano: jugar, quienesActuan,

@@ -202,7 +202,7 @@ mesa (60 partidas de 3 y 6): Diablo 28, Difícil 17, Medio 15. En el navegador p
 - **Pantalla de juego (Fase 2):** columna de jugadores a la izquierda (**ordenada por puntos**, de mayor a
   menor; empates en orden de turno; se desliza al subir o bajar; el de turno va resaltado; opción de la sala
   "Listado por puntos", encendida por defecto; apagada = orden de turno), tablero al
-  centro con zoom (pellizco o rueda) y arrastre, tu mano abajo (5 recursos, cartas de desarrollo,
+  centro con zoom (pellizco, rueda o botones +, − y 100 % abajo a la derecha, en la franja libre junto a la isla; teclas + − 0) y arrastre, tu mano abajo (5 recursos, cartas de desarrollo,
   piezas que te quedan) y panel a la derecha: indicación, charola de dados con Tirar/Terminar,
   construir (con su costo), Comerciar, Costos y bitácora de los últimos 3 turnos. Los lugares
   donde se puede jugar se resaltan y nunca quedan más chicos que un dedo; tocar cerca basta.
