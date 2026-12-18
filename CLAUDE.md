@@ -217,7 +217,7 @@ Difícil y simula 3 turnos ajenos con Medio. **Solo se aparta de la jugada de Di
 sale mejor con claridad** (`confianza`: 1 error estándar); con pocos mundos juega como Difícil en vez de al azar.
 La colocación inicial simula lo que tomarán los demás. Piensa 0.7 s por decisión (`AJUSTES_DIABLO`; en el
 servidor, 16 mundos fijos). Medido (asientos parejos): Difícil 240 de 400 contra Medio (60 %) en mesas de 3 a 6,
-pero en mesas de 6 Difícil y Medio quedan parejos. **19-dic-2026 (Rizo le ganó fácil a Diablo):** sin la regla de
+pero en mesas de 6 Difícil y Medio quedan parejos. **18-dic-2026 (Rizo le ganó fácil a Diablo):** sin la regla de
 confianza, en mesas de 6 Diablo alcanzaba ~20 mundos y elegía casi al azar; con ella, Diablo le gana a Difícil 31 de
 40 en mesas de 6 y 66 de 100 en mesas de 4, y a Medio 28 de 40 en mesas de 6. Un "humano de prueba" que propone
 muchos tratos no gana más que uno que no trata: los tratos con los bots no son la fuga. En el navegador piensan en un Web Worker (`ia/worker.js`).
