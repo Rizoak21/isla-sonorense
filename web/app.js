@@ -270,7 +270,7 @@ function leerPrefsDelFormulario() {
 // La jauría y Gran camino siguen únicos.
 const DESARROLLO_LIBRE = { mazoIlimitado: true, piezasIlimitadas: true };
 
-/** Cartas de desarrollo por turno (regla de la sala): 1, 2, 3 o 0 = sin tope. */
+/** Cartas de desarrollo por turno (regla de la sala): de 1 a 5 o 0 = sin tope. */
 const cartasPorTurno = (v) => (CARTAS_POR_TURNO.includes(Number(v)) ? Number(v) : 1);
 const textoCartasPorTurno = (n) => (n ? String(n) : 'Todas');
 
@@ -281,7 +281,7 @@ const META_SEGURA = 12;
 const AYUDA_REGLAS = {
   nombrar: { t: 'Ponerle nombre a mis poblados', d: 'Cada vez que fundas un poblado aparece un campo para ponerle nombre (hasta 20 letras). Es opcional: si lo dejas vacío, le toca un pueblo de Cajeme.', c: 'Apagada: tus poblados reciben nombre solos, sin preguntarte. Los bots siempre usan nombres de la lista.' },
   libre: { t: 'Sin límites', d: 'Para partidas caóticas o con meta alta de puntos. El mazo de desarrollo nunca se acaba (cuando se vacía se baraja uno nuevo completo) y tus caminos, poblados y ciudades tampoco: puedes construir todos los que te alcancen. Se siguen jugando las cartas por turno que diga la regla "Desarrollo por turno" (1 si no la cambias), nunca la que compraste ese turno, y La jauría y el Gran camino siguen siendo únicos.', c: 'Apagada: el mazo trae 25 cartas (34 con 5 o 6 jugadores) y cada quien tiene 15 caminos, 5 poblados y 4 ciudades.' },
-  cartas: { t: 'Cartas de desarrollo por turno', d: 'Cuántas cartas de desarrollo puedes jugar en tu turno: 1, 2, 3 o todas las que quieras. Se pueden jugar antes o después de tirar los dados, pero nunca la que compraste ese mismo turno, y el monumento no se juega.', c: 'Lo normal es 1. Con más, los turnos rinden más: un perro y luego una obra pública, o dos embargos seguidos.' },
+  cartas: { t: 'Cartas de desarrollo por turno', d: 'Cuántas cartas de desarrollo puedes jugar en tu turno: de 1 a 5, o todas las que quieras. Se pueden jugar antes o después de tirar los dados, pero nunca la que compraste ese mismo turno, y el monumento no se juega.', c: 'Lo normal es 1. Con más, los turnos rinden más: un perro y luego una obra pública, o dos embargos seguidos.' },
   orden: { t: 'Listado por puntos', d: 'El listado de jugadores (la columna de la izquierda) se ordena de mayor a menor puntaje, para ver de un vistazo quién va ganando y quién va atrás. Si empatan, van en orden de turno. Cuando alguien sube o baja de lugar, su recuadro se desliza; el que tiene el turno siempre va resaltado.', c: 'Apagada: el listado va en orden de turno.' },
   doble: { t: 'Reparto en ambas casas', d: 'Al inicio cada quien pone dos casas. Marcada: cada casa, en cuanto se pone, te da 1 recurso por cada ficha que toca (el desierto no da nada). Así el reparto inicial se hace dos veces.', c: 'Apagada: solo la segunda casa da recursos, como en las reglas de siempre.' },
   mapache: { t: 'Mapache amistoso', d: 'El mapache no puede meterse a una ficha donde viva un jugador con 2 puntos o menos (sin contar monumentos ocultos). Así nadie se queda atorado al principio.', c: 'Útil si juegan personas que van empezando.' },

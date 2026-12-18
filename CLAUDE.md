@@ -129,7 +129,7 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
   Apagada: solo la segunda casa reparte.
 - Con 7: quien tenga más de 7 cartas descarta la mitad; luego se mueve el mapache y se roba.
 - Una carta de desarrollo por turno; no la comprada ese turno. El monumento no se juega.
-  **Desarrollo por turno** (opción de la sala, 18-dic-2026, Rizo): 1 (defecto), 2, 3 o Todas (sin tope), en las
+  **Desarrollo por turno** (opción de la sala, 18-dic-2026, Rizo): 1 (defecto) a 5, o Todas (sin tope), en las
   reglas de "Tu sala" con su ojito y en el resumen del invitado. Motor: `desarrolloPorTurno` en la config (0 = sin
   tope), contador `desarrollosEsteTurno` por jugador, `topeDesarrollo`/`desarrollosRestantes`; regla de la sala
   `desarrolloPorTurno` (`CARTAS_POR_TURNO` en `motor/sala.js`). Los bots juegan las que les convengan dentro del tope.

@@ -49,7 +49,7 @@ export const TIEMPOS_SALA = {
 export const venceTrasContra = (vence, ahora) => Math.max(vence, Math.min(vence + TIEMPOS_SALA.contraoferta, ahora + TIEMPOS_SALA.ofertaTope));
 
 /** Opciones de "Desarrollo por turno" (0 = sin tope). */
-export const CARTAS_POR_TURNO = [1, 2, 3, 0];
+export const CARTAS_POR_TURNO = [1, 2, 3, 4, 5, 0];
 
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
 const entre = (v, a, b, d) => (Number.isFinite(Number(v)) ? Math.max(a, Math.min(b, Math.round(Number(v)))) : d);
