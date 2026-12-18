@@ -162,3 +162,20 @@ test('cuenta de cartas y mundos posibles: cuadran con lo que se ve y no tocan el
     e = aplicar(e, id, elegirJugada(vistaPara(e, id), id, 'medio')).estado;
   }
 });
+
+test('bots con "Desarrollo por turno" en 3 y sin tope (con Sin límites) terminan sin atorarse', () => {
+  for (const [config, semilla] of [[{ desarrolloPorTurno: 3 }, 7101], [{ desarrolloPorTurno: 0, mazoIlimitado: true, piezasIlimitadas: true }, 7102]]) {
+    const e = partida(['principiante', 'medio', 'dificil', 'diablo'], semilla, config);
+    const tope = config.desarrolloPorTurno || Infinity;
+    // ningún jugador pasó del tope en un mismo turno
+    const porTurno = {};
+    let turno = 0;
+    for (const ev of e.bitacora) {
+      if (ev.turno != null) turno = ev.turno;
+      if (ev.tipo !== 'jugarDesarrollo') continue;
+      const k = `${turno}-${ev.jugador}`;
+      porTurno[k] = (porTurno[k] || 0) + 1;
+      assert.ok(porTurno[k] <= tope, `${ev.jugador} jugó ${porTurno[k]} cartas en el turno ${turno}`);
+    }
+  }
+});

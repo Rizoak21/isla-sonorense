@@ -102,7 +102,7 @@ Puntos para ganar 10 · quién coloca recursos y números: Sistema / anfitrión 
 (defecto Sistema) · fichas visibles u ocultas para quien coloca (defecto ocultas) · 6 y 8
 juntos: bloqueados (el anfitrión decide) · puertos fijos · **banco ilimitado** (opción
 limitado) · nombres personalizados permitidos · reloj de comercio 45 s por oferta · reloj de
-turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · mapache amistoso apagado · reparto en ambas casas iniciales encendido · listado por puntos encendido · sin límites (mazo y piezas) apagado · construcción especial (5–6) apagada.
+turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · mapache amistoso apagado · reparto en ambas casas iniciales encendido · listado por puntos encendido · sin límites (mazo y piezas) apagado · desarrollo por turno 1 · construcción especial (5–6) apagada.
 
 ## Armado del tablero
 
@@ -129,9 +129,13 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
   Apagada: solo la segunda casa reparte.
 - Con 7: quien tenga más de 7 cartas descarta la mitad; luego se mueve el mapache y se roba.
 - Una carta de desarrollo por turno; no la comprada ese turno. El monumento no se juega.
+  **Desarrollo por turno** (opción de la sala, 18-dic-2026, Rizo): 1 (defecto), 2, 3 o Todas (sin tope), en las
+  reglas de "Tu sala" con su ojito y en el resumen del invitado. Motor: `desarrolloPorTurno` en la config (0 = sin
+  tope), contador `desarrollosEsteTurno` por jugador, `topeDesarrollo`/`desarrollosRestantes`; regla de la sala
+  `desarrolloPorTurno` (`CARTAS_POR_TURNO` en `motor/sala.js`). Los bots juegan las que les convengan dentro del tope.
 - **Sin límites** (opción de la sala, apagada por defecto, para partidas caóticas o metas altas): al vaciarse el
   mazo de desarrollo se baraja uno completo nuevo (ninguna carta tiene tope) y los caminos, poblados y ciudades de
-  cada jugador nunca se acaban. Se sigue jugando 1 carta por turno y nunca la recién comprada; La jauría y Gran
+  cada jugador nunca se acaban. Se siguen jugando las cartas por turno de "Desarrollo por turno" y nunca la recién comprada; La jauría y Gran
   camino siguen únicos.
 - 5–6 jugadores: fase de construcción especial al final de cada turno **solo si se activa** (opción de
   la sala, apagada por defecto: así juegan Rizo y sus amigos). Se activa en la pantalla de inicio.
