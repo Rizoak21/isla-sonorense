@@ -2,7 +2,7 @@
 // Ejecutar: node --test pruebas/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crearPartida, aplicar, quienesActuan, puntos, largoCamino, jugadorEnTurno } from '../motor/reglas.js';
+import { crearPartida, aplicar, quienesActuan, puntos, largoCamino, jugadorEnTurno, accionesLegales } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { TABLEROS, PIEZAS, RECURSOS } from '../motor/datos.js';
 import { crearAzar } from '../motor/azar.js';
@@ -192,4 +192,36 @@ test('reparto inicial: con repartoDoble ambas casas reparten; sin él, solo la s
       e = r.estado;
     }
   }
+});
+
+test('desarrollo por turno: 1 por defecto, 2 con la regla, sin tope con 0; nunca la recién comprada', () => {
+  const llegarAPrincipal = (config) => {
+    let e = crearPartida({ jugadores: jugadores(4), config, semilla: 31 });
+    const azar = crearAzar(5);
+    while (e.fase !== 'tirar') { const id = quienesActuan(e)[0]; e = aplicar(e, id, elegirAccion(e, id, azar.siguiente)).estado; }
+    e = aplicar(e, jugadorEnTurno(e), { tipo: 'tirarDados' }).estado;
+    while (e.fase !== 'principal') { const id = quienesActuan(e)[0]; e = aplicar(e, id, elegirAccion(e, id, azar.siguiente)).estado; }
+    const yo = jugadorEnTurno(e);
+    // cartas conocidas para la prueba: 3 tesoros de turnos pasados y 1 comprada en este turno
+    const j = e.jugadores.find((x) => x.id === yo);
+    j.desarrollo = [0, 1, 2].map(() => ({ tipo: 'tesoro', compradaEnTurno: e.turno - 1 })).concat({ tipo: 'tesoro', compradaEnTurno: e.turno });
+    return { e, yo };
+  };
+  const tesoro = { tipo: 'jugarDesarrollo', carta: 'tesoro', recursos: ['madera', 'lana'] };
+  const jugables = (e, yo) => accionesLegales(e, yo).filter((a) => a.tipo === 'jugarDesarrollo').length;
+  for (const [config, cuantas, sinTope] of [[{}, 1], [{ desarrolloPorTurno: 2 }, 2], [{ desarrolloPorTurno: 3 }, 3], [{ desarrolloPorTurno: 0 }, 3, true], [{ desarrolloSinTope: true }, 3, true]]) {
+    let { e, yo } = llegarAPrincipal(config);
+    for (let i = 0; i < cuantas; i++) e = aplicar(e, yo, tesoro).estado;
+    assert.equal(jugables(e, yo), 0, `${JSON.stringify(config)}: no debe quedar otra jugable`);
+    assert.throws(() => aplicar(e, yo, tesoro), sinTope ? /compraste en este turno/ : /cartas? de desarrollo por turno/);
+    // en el turno siguiente el contador vuelve a 0
+    e = aplicar(e, yo, { tipo: 'terminarTurno' }).estado;
+    assert.equal(e.jugadores.find((x) => x.id === yo).desarrollosEsteTurno, 0);
+  }
+  // partidas guardadas antes del contador: jugoDesarrolloEsteTurno cuenta como 1
+  let { e, yo } = llegarAPrincipal({ desarrolloPorTurno: 2 });
+  const j = e.jugadores.find((x) => x.id === yo);
+  delete j.desarrollosEsteTurno; j.jugoDesarrolloEsteTurno = true;
+  e = aplicar(e, yo, tesoro).estado;
+  assert.throws(() => aplicar(e, yo, tesoro), /2 cartas de desarrollo por turno/);
 });

@@ -2,7 +2,7 @@
 // partida en línea (el servidor decide todo y manda a cada quien solo su vista; ver web/red.js).
 // Toda jugada pasa por aplicar(); la pantalla se dibuja con la vista del humano (vistaPara).
 
-import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId, puntos, tasaBanco, cartasEnRobo, ErrorDeJugada } from '../motor/reglas.js';
+import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId, puntos, tasaBanco, cartasEnRobo, desarrollosRestantes, topeDesarrollo, ErrorDeJugada } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { RECURSOS, COSTOS, COLORES, CONFIG_DEFECTO } from '../motor/datos.js';
 import { dibujarFondo, dibujarPiezas, posiciones, fichaBolsa } from './tablero-svg.js';
@@ -13,7 +13,7 @@ import { icono, costo, cartaRecurso, cartaGrande, cartaMini, pieza, selectorCant
 import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
 import { Conexion, unirVista, urlServidor, llaveDeSala } from './red.js';
 import { Chat, textoMensaje } from './chat.js';
-import { LETRAS_SALA, codigoValido, NIVELES, TIEMPOS_SALA, venceTrasContra, jugadorQueColoca } from '../motor/sala.js';
+import { LETRAS_SALA, codigoValido, NIVELES, TIEMPOS_SALA, venceTrasContra, jugadorQueColoca, CARTAS_POR_TURNO } from '../motor/sala.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -83,7 +83,7 @@ function cargarPrefs() {
   try { return { ...prefsDefecto(), ...JSON.parse(localStorage.getItem(PREFS) || '{}') }; } catch { return prefsDefecto(); }
 }
 function prefsDefecto() {
-  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true, especial: false, repartoDoble: true, ordenPuntos: true, desarrolloLibre: false, colocaRecursos: 'sistema', recursosVisibles: false, colocaNumeros: 'sistema', numerosVisibles: false };
+  return { nombre: 'Tú', color: 'azul', jugadores: 4, dificultades: ['medio', 'medio', 'medio', 'medio', 'medio'], puntos: 10, velocidad: 'normal', mapacheAmistoso: false, bancoLimitado: false, seisYOcho: false, nombrar: true, especial: false, repartoDoble: true, ordenPuntos: true, desarrolloLibre: false, desarrolloPorTurno: 1, colocaRecursos: 'sistema', recursosVisibles: false, colocaNumeros: 'sistema', numerosVisibles: false };
 }
 
 function pintarInicio() {
@@ -103,6 +103,7 @@ function pintarInicio() {
   $('#inicio-doble').checked = p.repartoDoble !== false;
   $('#inicio-orden').checked = p.ordenPuntos !== false;
   $('#inicio-libre').checked = !!p.desarrolloLibre;
+  $('#inicio-cartas').value = String(cartasPorTurno(p.desarrolloPorTurno));
   $('#fila-especial').hidden = n < 5; // solo existe con 5 o 6 jugadores
   const armado = textoArmado();
   $('#inicio-armado-txt').textContent = armado;
@@ -222,7 +223,7 @@ function pintarEstadoRed() {
 /** Reglas de la sala tal como las tiene el formulario del anfitrión. */
 function reglasDePrefs() {
   const p = app.prefs;
-  return { jugadores: p.jugadores, puntos: p.puntos, velocidad: p.velocidad, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOcho: p.seisYOcho, nombrar: p.nombrar, especial: p.especial, repartoDoble: p.repartoDoble !== false, ordenPuntos: p.ordenPuntos !== false, desarrolloLibre: !!p.desarrolloLibre,
+  return { jugadores: p.jugadores, puntos: p.puntos, velocidad: p.velocidad, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOcho: p.seisYOcho, nombrar: p.nombrar, especial: p.especial, repartoDoble: p.repartoDoble !== false, ordenPuntos: p.ordenPuntos !== false, desarrolloLibre: !!p.desarrolloLibre, desarrolloPorTurno: cartasPorTurno(p.desarrolloPorTurno),
     colocaRecursos: colocaValido(p.colocaRecursos), recursosVisibles: !!p.recursosVisibles, colocaNumeros: colocaValido(p.colocaNumeros), numerosVisibles: !!p.numerosVisibles };
 }
 const asientoDePref = (d) => (d === 'abierto' ? { tipo: 'abierto' } : { tipo: 'bot', dificultad: d || 'medio' });
@@ -259,6 +260,7 @@ function leerPrefsDelFormulario() {
   p.repartoDoble = $('#inicio-doble').checked;
   p.ordenPuntos = $('#inicio-orden').checked;
   p.desarrolloLibre = $('#inicio-libre').checked;
+  p.desarrolloPorTurno = cartasPorTurno($('#inicio-cartas').value);
   $$('#inicio-bots select').forEach((s) => (p.dificultades[Number(s.dataset.bot)] = s.value));
   localStorage.setItem(PREFS, JSON.stringify(p));
   sincronizarSala();
@@ -268,13 +270,18 @@ function leerPrefsDelFormulario() {
 // La jauría y Gran camino siguen únicos.
 const DESARROLLO_LIBRE = { mazoIlimitado: true, piezasIlimitadas: true };
 
+/** Cartas de desarrollo por turno (regla de la sala): 1, 2, 3 o 0 = sin tope. */
+const cartasPorTurno = (v) => (CARTAS_POR_TURNO.includes(Number(v)) ? Number(v) : 1);
+const textoCartasPorTurno = (n) => (n ? String(n) : 'Todas');
+
 /** Meta de puntos que se alcanza bien con las piezas y el mazo normales. */
 const META_SEGURA = 12;
 
 // Qué hace cada opción de las reglas (el ojito junto a cada casilla).
 const AYUDA_REGLAS = {
   nombrar: { t: 'Ponerle nombre a mis poblados', d: 'Cada vez que fundas un poblado aparece un campo para ponerle nombre (hasta 20 letras). Es opcional: si lo dejas vacío, le toca un pueblo de Cajeme.', c: 'Apagada: tus poblados reciben nombre solos, sin preguntarte. Los bots siempre usan nombres de la lista.' },
-  libre: { t: 'Sin límites', d: 'Para partidas caóticas o con meta alta de puntos. El mazo de desarrollo nunca se acaba (cuando se vacía se baraja uno nuevo completo) y tus caminos, poblados y ciudades tampoco: puedes construir todos los que te alcancen. Se sigue jugando una sola carta por turno, nunca la que compraste ese turno, y La jauría y el Gran camino siguen siendo únicos.', c: 'Apagada: el mazo trae 25 cartas (34 con 5 o 6 jugadores) y cada quien tiene 15 caminos, 5 poblados y 4 ciudades.' },
+  libre: { t: 'Sin límites', d: 'Para partidas caóticas o con meta alta de puntos. El mazo de desarrollo nunca se acaba (cuando se vacía se baraja uno nuevo completo) y tus caminos, poblados y ciudades tampoco: puedes construir todos los que te alcancen. Se siguen jugando las cartas por turno que diga la regla "Desarrollo por turno" (1 si no la cambias), nunca la que compraste ese turno, y La jauría y el Gran camino siguen siendo únicos.', c: 'Apagada: el mazo trae 25 cartas (34 con 5 o 6 jugadores) y cada quien tiene 15 caminos, 5 poblados y 4 ciudades.' },
+  cartas: { t: 'Cartas de desarrollo por turno', d: 'Cuántas cartas de desarrollo puedes jugar en tu turno: 1, 2, 3 o todas las que quieras. Se pueden jugar antes o después de tirar los dados, pero nunca la que compraste ese mismo turno, y el monumento no se juega.', c: 'Lo normal es 1. Con más, los turnos rinden más: un perro y luego una obra pública, o dos embargos seguidos.' },
   orden: { t: 'Listado por puntos', d: 'El listado de jugadores (la columna de la izquierda) se ordena de mayor a menor puntaje, para ver de un vistazo quién va ganando y quién va atrás. Si empatan, van en orden de turno. Cuando alguien sube o baja de lugar, su recuadro se desliza; el que tiene el turno siempre va resaltado.', c: 'Apagada: el listado va en orden de turno.' },
   doble: { t: 'Reparto en ambas casas', d: 'Al inicio cada quien pone dos casas. Marcada: cada casa, en cuanto se pone, te da 1 recurso por cada ficha que toca (el desierto no da nada). Así el reparto inicial se hace dos veces.', c: 'Apagada: solo la segunda casa da recursos, como en las reglas de siempre.' },
   mapache: { t: 'Mapache amistoso', d: 'El mapache no puede meterse a una ficha donde viva un jugador con 2 puntos o menos (sin contar monumentos ocultos). Así nadie se queda atorado al principio.', c: 'Útil si juegan personas que van empezando.' },
@@ -501,6 +508,7 @@ function resumenReglas(s) {
     ['repartoDoble', 'Reparto en ambas casas', si(r.repartoDoble), 'doble'],
     ['mapacheAmistoso', 'Mapache amistoso', si(r.mapacheAmistoso), 'mapache'],
     ['desarrolloLibre', 'Sin límites', si(r.desarrolloLibre), 'libre'],
+    ['desarrolloPorTurno', 'Desarrollo por turno', textoCartasPorTurno(r.desarrolloPorTurno ?? 1), 'cartas'],
     ['seisYOcho', '6 y 8 juntos', si(r.seisYOcho), '68'],
     ['nombrar', 'Nombrar poblados', si(r.nombrar), 'nombrar'],
     ['ordenPuntos', 'Lista por puntos', si(r.ordenPuntos), 'orden'],
@@ -714,7 +722,7 @@ function nuevaPartida() {
   app.e = crearPartida({
     jugadores,
     semilla: Math.floor(Math.random() * 2 ** 31),
-    config: { puntosParaGanar: p.puntos, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOchoJuntos: p.seisYOcho, construccionEspecial: p.especial, repartoDoble: p.repartoDoble !== false, ...(p.desarrolloLibre ? DESARROLLO_LIBRE : {}),
+    config: { puntosParaGanar: p.puntos, mapacheAmistoso: p.mapacheAmistoso, bancoLimitado: p.bancoLimitado, seisYOchoJuntos: p.seisYOcho, construccionEspecial: p.especial, repartoDoble: p.repartoDoble !== false, desarrolloPorTurno: cartasPorTurno(p.desarrolloPorTurno), ...(p.desarrolloLibre ? DESARROLLO_LIBRE : {}),
       colocaRecursos: jugadorQueColoca(colocaValido(p.colocaRecursos)), recursosVisibles: !!p.recursosVisibles,
       colocaNumeros: jugadorQueColoca(colocaValido(p.colocaNumeros)), numerosVisibles: !!p.numerosVisibles },
   });
@@ -1764,7 +1772,7 @@ function verCarta(tipo) {
   else if (tipo === 'jauria' || tipo === 'granCamino') motivo = 'Es tuya mientras nadie te supere.';
   else if (!opciones.length) {
     if (jugadorEnTurno(e) !== app.yo || !['tirar', 'principal'].includes(e.fase)) motivo = 'Se juega en tu turno.';
-    else if (j.jugoDesarrolloEsteTurno) motivo = 'Ya jugaste una carta de desarrollo este turno.';
+    else if (desarrollosRestantes(e, j) <= 0) motivo = topeDesarrollo(e) === 1 ? 'Ya jugaste una carta de desarrollo este turno.' : `Ya jugaste ${topeDesarrollo(e)} cartas de desarrollo este turno.`;
     else if (j.desarrollo.filter((c) => c.tipo === tipo).every((c) => c.compradaEnTurno >= e.turno)) motivo = 'La compraste en este turno: se juega en otro.';
     else if (e.comercio) motivo = 'Primero cierra o cancela tu oferta.';
     else motivo = 'Ahora no se puede jugar.';

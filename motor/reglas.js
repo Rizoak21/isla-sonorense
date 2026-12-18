@@ -68,6 +68,7 @@ export function crearPartida({ jugadores, config = {}, semilla = Date.now() }) {
       desarrollo: [],
       perrosJugados: 0,
       jugoDesarrolloEsteTurno: false,
+      desarrollosEsteTurno: 0,
       piezas: { ...PIEZAS },
     })),
     orden,
@@ -683,8 +684,26 @@ function comprarDesarrollo(e, jug) {
   registrar(e, jug.id, 'compraDesarrollo', { tipo }); // la vista lo oculta a los demás
 }
 
+/** Cartas de desarrollo que se pueden jugar por turno (regla de la sala; 0 = sin tope). */
+export function topeDesarrollo(e) {
+  if (e.config.desarrolloSinTope) return 0;
+  const n = e.config.desarrolloPorTurno ?? 1;
+  return Number.isInteger(n) && n >= 0 ? n : 1;
+}
+// Partidas guardadas antes del contador solo traen jugoDesarrolloEsteTurno.
+const jugadasEsteTurno = (jug) => jug.desarrollosEsteTurno ?? (jug.jugoDesarrolloEsteTurno ? 1 : 0);
+
+/** Cuántas cartas de desarrollo más puede jugar este turno (Infinity sin tope). */
+export function desarrollosRestantes(e, jug) {
+  const tope = topeDesarrollo(e);
+  return tope ? Math.max(0, tope - jugadasEsteTurno(jug)) : Infinity;
+}
+
 function jugarDesarrollo(e, jug, { carta, recursos, recurso }) {
-  if (jug.jugoDesarrolloEsteTurno && !e.config.desarrolloSinTope) falla('Solo puedes jugar una carta de desarrollo por turno');
+  if (desarrollosRestantes(e, jug) <= 0) {
+    const tope = topeDesarrollo(e);
+    falla(tope === 1 ? 'Solo puedes jugar una carta de desarrollo por turno' : `Solo puedes jugar ${tope} cartas de desarrollo por turno`);
+  }
   if (carta === 'monumento') falla('El monumento no se juega: cuenta solo al ganar');
   const i = jug.desarrollo.findIndex((c) => c.tipo === carta && (c.compradaEnTurno < e.turno || e.config.desarrolloRecienComprada));
   if (i < 0) falla('No tienes esa carta, o la compraste en este turno');
@@ -711,6 +730,7 @@ function jugarDesarrollo(e, jug, { carta, recursos, recurso }) {
   } else if (carta !== 'perroGuardian') falla('Carta no válida');
   jug.desarrollo.splice(i, 1);
   jug.jugoDesarrolloEsteTurno = true;
+  jug.desarrollosEsteTurno = jugadasEsteTurno(jug) + 1;
   registrar(e, jug.id, 'jugarDesarrollo', { carta, recursos: recursos || null, recurso: recurso || null });
   if (carta === 'perroGuardian') {
     jug.perrosJugados++;
@@ -840,7 +860,7 @@ function siguienteTurno(e) {
   e.fase = 'tirar';
   e.dados = null;
   e.ofertasTurno = 0;
-  for (const j of e.jugadores) j.jugoDesarrolloEsteTurno = false;
+  for (const j of e.jugadores) { j.jugoDesarrolloEsteTurno = false; j.desarrollosEsteTurno = 0; }
   revisarVictoria(e); // p. ej. puntos alcanzados en la construcción especial
   revisarEstancamiento(e);
 }
@@ -1027,7 +1047,7 @@ export function accionesLegales(e, jugadorId) {
   const out = [];
   const enTurno = jugadorEnTurno(e) === jugadorId;
   const desarrolloJugable = () => {
-    if (!enTurno || (jug.jugoDesarrolloEsteTurno && !e.config.desarrolloSinTope)) return;
+    if (!enTurno || desarrollosRestantes(e, jug) <= 0) return;
     const tipos = new Set(jug.desarrollo.filter((c) => (c.compradaEnTurno < e.turno || e.config.desarrolloRecienComprada) && c.tipo !== 'monumento').map((c) => c.tipo));
     if (tipos.has('perroGuardian')) out.push({ tipo: 'jugarDesarrollo', carta: 'perroGuardian' });
     if (tipos.has('obraPublica') && jug.piezas.camino > 0) out.push({ tipo: 'jugarDesarrollo', carta: 'obraPublica' });

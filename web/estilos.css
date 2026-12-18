@@ -65,6 +65,7 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 .bot-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .regla { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .regla .check { flex: 1; min-width: 0; }
+.regla-sel select { flex: none; width: auto; min-height: 28px; padding: 0.1em 0.3em; background: var(--crema); color: var(--cafe); border: 1px solid #5C4210; border-radius: 6px; font-size: 0.9em; }
 .ojo { flex: none; width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; background: transparent; border: 1px solid rgba(201, 162, 39, 0.7); color: var(--oro-claro); }
 .ojo svg { width: 18px; height: 18px; display: block; }
 .ojo:hover, .ojo:focus-visible { background: rgba(247, 224, 138, 0.15); }
@@ -108,6 +109,8 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
   .inicio-caja h1 { margin-bottom: 6px; }
   .opciones { gap: 3px !important; }
   .opciones .check { min-height: 22px; }
+  .opciones .regla-sel { gap: 4px; }
+  .opciones .regla-sel select { min-height: 24px; padding: 0 0.1em; }
   .opciones .ojo { width: 24px; height: 24px; }
   .opciones .ojo svg { width: 16px; height: 16px; }
   .ojo { width: 28px; height: 28px; }
@@ -118,6 +121,13 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
   .sala-cab h1 { margin-bottom: 0; }
   .sala-codigo { padding: 1px 6px; }
   .icono-inv { min-height: 28px; }
+}
+@media (max-height: 380px) {
+  /* celular acostado: que quepan todas las reglas (con 5–6 jugadores son 9) y el botón Jugar */
+  .opciones { gap: 1px !important; }
+  .opciones .ojo { width: 22px; height: 22px; }
+  .opciones .ojo svg { width: 15px; height: 15px; }
+  .opciones .regla-sel select { min-height: 22px; }
 }
 
 /* ------------------------------------------------ juego: rejilla */

@@ -21,6 +21,7 @@ export const REGLAS_DEFECTO = {
   repartoDoble: true,
   ordenPuntos: true,
   desarrolloLibre: false, // Sin límites
+  desarrolloPorTurno: 1,  // cartas de desarrollo que se pueden jugar por turno (0 = sin tope)
   relojTurno: 120,        // segundos por decisión en línea (0 = sin límite)
   // armado del tablero: 'sistema' o el número de asiento (0 = anfitrión) de quien pone las fichas
   colocaRecursos: 'sistema',
@@ -47,6 +48,9 @@ export const TIEMPOS_SALA = {
 /** Nuevo vencimiento de una oferta cuando llega una contraoferta: +15 s, sin quedar más de 60 s. */
 export const venceTrasContra = (vence, ahora) => Math.max(vence, Math.min(vence + TIEMPOS_SALA.contraoferta, ahora + TIEMPOS_SALA.ofertaTope));
 
+/** Opciones de "Desarrollo por turno" (0 = sin tope). */
+export const CARTAS_POR_TURNO = [1, 2, 3, 0];
+
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
 const entre = (v, a, b, d) => (Number.isFinite(Number(v)) ? Math.max(a, Math.min(b, Math.round(Number(v)))) : d);
 
@@ -66,6 +70,7 @@ export function limpiarReglas(r = {}) {
     repartoDoble: bool(r.repartoDoble, d.repartoDoble),
     ordenPuntos: bool(r.ordenPuntos, d.ordenPuntos),
     desarrolloLibre: bool(r.desarrolloLibre, d.desarrolloLibre),
+    desarrolloPorTurno: CARTAS_POR_TURNO.includes(Number(r.desarrolloPorTurno)) ? Number(r.desarrolloPorTurno) : d.desarrolloPorTurno,
     relojTurno: [0, 60, 90, 120, 180, 300].includes(Number(r.relojTurno)) ? Number(r.relojTurno) : d.relojTurno,
     colocaRecursos: asientoColoca(r.colocaRecursos, jugadores),
     recursosVisibles: bool(r.recursosVisibles, d.recursosVisibles),
@@ -97,6 +102,7 @@ export function configDeReglas(r) {
     recursosVisibles: !!r.recursosVisibles,
     colocaNumeros: jugadorQueColoca(r.colocaNumeros),
     numerosVisibles: !!r.numerosVisibles,
+    desarrolloPorTurno: CARTAS_POR_TURNO.includes(r.desarrolloPorTurno) ? r.desarrolloPorTurno : 1,
     ...(r.desarrolloLibre ? { mazoIlimitado: true, piezasIlimitadas: true } : {}),
   };
 }
