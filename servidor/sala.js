@@ -6,7 +6,7 @@
 
 import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
-import { COLORES } from '../motor/datos.js';
+import { COLORES, RECURSOS } from '../motor/datos.js';
 import { REGLAS_DEFECTO, TIEMPOS_SALA, venceTrasContra, NIVELES, limpiarReglas, configDeReglas, limpiarNombre, colorValido } from '../motor/sala.js';
 import { NOMBRE_COLOR } from '../web/textos.js';
 import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
@@ -21,6 +21,7 @@ export const AJUSTES_SERVIDOR = { diablo: { tiempoMs: 1e9, minMundos: 16, maxMun
 const MAX_PERSONAS = 14;
 const MAX_JUGADAS_BOT_POR_TURNO = 80;
 const FRASES_RAPIDAS = ['hola', 'tienes', 'trato', 'niLoco', 'mejora', 'ultimo', 'noTengo', 'gracias', 'bien', 'suerte'];
+export const CHAT = { largo: 200, guardados: 100, espera: 1000 }; // caracteres por mensaje, mensajes que se guardan, ms entre mensajes
 
 const ERRORES = {
   noExiste: 'No hay ninguna sala con ese código. Revisa que esté bien escrito.',
@@ -123,7 +124,8 @@ export class Sala {
     const t = msg.t;
     try {
       if (t === 'salir') return this.salir(pid, ahora);
-      if (t === 'frase') return this.frase(pid, msg.codigo, ahora);
+      if (t === 'frase') return this.frase(pid, msg.codigo, ahora, msg.recurso);
+      if (t === 'chat') return this.chat(pid, msg.texto, ahora);
       if (t === 'refrescar') { this.enviarSala(pid); if (d.partida) this.enviarPartida(pid, true); return; }
       if (!d.partida) {
         if (t === 'perfil') return this.perfil(pid, msg, ahora);
@@ -610,12 +612,32 @@ export class Sala {
 
   // ------------------------------------------------------------ mensajes de salida
 
-  frase(pid, codigo, ahora) {
+  /** Frase rápida (un código, no texto). Se guarda en el chat de la sala junto con los mensajes. */
+  frase(pid, codigo, ahora, recurso) {
+    if (!FRASES_RAPIDAS.includes(codigo)) return;
+    if (codigo === 'tienes' && recurso != null && !RECURSOS.includes(recurso)) return;
+    this.alChat(pid, ahora, codigo === 'tienes' && recurso ? { frase: codigo, recurso } : { frase: codigo });
+  }
+
+  /** Mensaje escrito: solo entre humanos, 200 caracteres, 1 por segundo por persona. */
+  chat(pid, texto, ahora) {
+    if (typeof texto !== 'string') return;
+    // sin caracteres de control ni espacios de más
+    texto = texto.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!texto) return;
+    if (texto.length > CHAT.largo) texto = [...texto].slice(0, CHAT.largo).join('');
+    this.alChat(pid, ahora, { texto });
+  }
+
+  alChat(pid, ahora, contenido) {
     const d = this.datos, p = d.personas[pid];
-    if (!FRASES_RAPIDAS.includes(codigo) || ahora - p.fraseEn < 1000) return;
+    if (ahora - (p.fraseEn || 0) < CHAT.espera) return this.enviar(pid, { t: 'chatEspera' });
     p.fraseEn = ahora;
-    const de = d.partida?.jugadorDe[pid] || pid;
-    for (const otro of Object.keys(d.personas)) this.enviar(otro, { t: 'frase', de, codigo });
+    const jid = d.partida?.jugadorDe[pid] || null;
+    const jug = jid ? d.partida.e.jugadores.find((j) => j.id === jid) : null;
+    const m = { n: (d.chatN = (d.chatN || 0) + 1), pid, de: jid || pid, nombre: jug?.nombre || p.nombre, color: jug?.color || p.color, hora: ahora, ...contenido };
+    d.chat = (d.chat || []).concat(m).slice(-CHAT.guardados);
+    for (const otro of Object.keys(d.personas)) this.enviar(otro, { t: 'chat', m });
   }
 
   error(pid, texto) { this.enviar(pid, { t: 'error', texto }); }
@@ -623,6 +645,7 @@ export class Sala {
 
   enviarBienvenida(pid) {
     this.enviar(pid, { t: 'bienvenida', pid, codigo: this.datos.codigo });
+    this.enviar(pid, { t: 'chat', historial: this.datos.chat || [] });
     this.enviarSala(pid);
     if (this.datos.partida) this.enviarPartida(pid, true);
   }

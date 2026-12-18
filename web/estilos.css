@@ -514,3 +514,64 @@ button.ficha-bolsa:not(:disabled) { cursor: pointer; }
 .ficha-bolsa.agotada { opacity: 0.35; filter: grayscale(0.7); }
 .rr.ancha { grid-column: 1 / -1; }
 @media (max-height: 380px) { .rr .ojo { width: 20px; height: 20px; } }
+
+/* ---------------------------------------------------------------- chat de la sala (Fase 5) */
+.burbuja { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--rojo); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; border: 1px solid #fff; }
+.btn-chat { position: relative; }
+.btn-chat .burbuja { position: absolute; top: -7px; right: -7px; }
+/* pestañas Bitácora / Chat del panel */
+.bit-cab { justify-content: flex-start; align-items: center; gap: 4px; }
+.pestana { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; color: var(--tenue); font-weight: 700; padding: 2px 4px 1px; min-height: 26px; display: inline-flex; align-items: center; gap: 4px; }
+.pestana[aria-selected="true"] { color: var(--oro-claro); border-bottom-color: var(--oro); }
+#ver-todo { margin-left: auto; }
+#chat-juego { flex: 1; min-height: 0; display: flex; }
+#chat-juego[hidden] { display: none; }
+/* el recuadro de chat (el mismo en la partida y en el cajón de la espera) */
+.chat { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.chat-lista { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0 2px 0 0; list-style: none; font-size: 0.85em; line-height: 1.3; scrollbar-width: thin; overflow-wrap: anywhere; }
+.chat-msg { margin: 2px 0; padding: 2px 6px; border-left: 3px solid var(--tono, var(--tenue)); border-radius: 3px; background: rgba(255, 255, 255, 0.04); }
+.chat-msg.mio { background: rgba(201, 162, 39, 0.12); }
+.chat-quien { color: var(--tono, var(--suave)); margin-right: 5px; }
+.chat-msg.frase .chat-texto { font-style: italic; color: var(--oro-claro); }
+.chat-texto .ico.chico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; border-width: 1px; }
+.chat-vacio { flex: 1; margin: 0; color: var(--tenue); font-size: 0.8em; font-style: italic; }
+.chat:has(.chat-lista:not(:empty)) .chat-vacio, .chat.con-frases .chat-vacio { display: none; }
+.chat-frases { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; }
+.chat-frases > button { min-height: 30px; padding: 0.25em 0.6em; font-size: 0.85em; }
+.chat-frases p { margin: 0; width: 100%; color: var(--oro-claro); font-weight: 700; font-size: 0.85em; }
+.chat-rec { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; }
+.chat-rec button { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0.2em 0.5em 0.2em 0.25em; font-size: 0.85em; }
+.chat-rec .ico { width: 22px; height: 22px; }
+.chat-escribir { flex: none; display: flex; gap: 4px; align-items: stretch; }
+.chat-escribir button { flex: none; width: 34px; min-height: 32px; padding: 0; display: grid; place-items: center; }
+.chat-escribir button svg { width: 18px; height: 18px; }
+.chat-btn-frases.activo { background: var(--gradiente-oro); box-shadow: 0 0 0 2px var(--oro-claro); }
+.chat-entrada { flex: 1; min-width: 0; min-height: 32px; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--oro); background: var(--crema); color: var(--cafe); padding: 0 8px; }
+.chat-entrada::placeholder { color: #8A7A5C; }
+/* cajón del chat en la espera (sala del anfitrión o del invitado) */
+#chat-cajon { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(360px, 46vw); box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 10px; background: var(--panel); border-left: 2px solid var(--oro); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5); }
+.cajon-cab { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: Cambria, Georgia, serif; font-weight: 700; color: var(--oro-claro); font-size: 1.1em; }
+#chat-cajon-cuerpo { flex: 1; min-height: 0; display: flex; }
+/* el globo del listado con mensajes largos no se sale de la pantalla */
+.globo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+/* celular: al escribir, la barra sube arriba para que el teclado no la tape */
+@media (pointer: coarse) and (max-height: 500px) {
+  body.escribiendo .chat-escribir { position: fixed; top: 0; left: 0; right: 0; z-index: 70; padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); background: var(--panel); border-bottom: 2px solid var(--oro); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); }
+  body.escribiendo .chat-escribir .chat-entrada { min-height: 40px; font-size: 16px; }
+  body.escribiendo .chat-escribir button { width: 44px; min-height: 40px; }
+  .chat-entrada { font-size: 16px; } /* con menos de 16 px el teléfono acerca la página al escribir */
+}
+.chat-lista:empty { flex: 0; }
+.chat-texto .ico.chico { display: inline-block; }
+@media (pointer: coarse) and (max-height: 500px) {
+  /* y debajo de la barra, lo último que se dijo (arriba del teclado) */
+  body.escribiendo .chat-lista:not(:empty) { position: fixed; top: calc(max(6px, env(safe-area-inset-top)) + 48px); left: 0; right: 0; z-index: 69; max-height: 32vh; padding: 4px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); background: var(--panel); border-bottom: 1px solid var(--oro); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); }
+}
+/* bitácora: icono por línea (pieza, dado o color de quien jugó) */
+.turno-bit ul { padding-left: 0; list-style: none; }
+.turno-bit li { display: grid; grid-template-columns: 15px 1fr; column-gap: 5px; align-items: start; }
+.bit-ico { height: 1.3em; display: flex; align-items: center; justify-content: center; }
+.bit-ico .pz { width: 15px; height: 12px; }
+.bit-dado { width: 12px; height: 12px; }
+.bit-punto { width: 8px; height: 8px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.5); }
+.bit-punto.neutro { background: var(--tenue); width: 6px; height: 6px; transform: rotate(45deg); border-radius: 1px; border: 0; }

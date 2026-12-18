@@ -12,6 +12,7 @@ import { textoEvento, NOMBRE_RECURSO, NOMBRE_COLOR, CARTAS, FRASES, listaCartas 
 import { icono, costo, cartaRecurso, cartaGrande, cartaMini, pieza, selectorCantidades, eleccionRecurso } from './ui.js';
 import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
 import { Conexion, unirVista, urlServidor, llaveDeSala } from './red.js';
+import { Chat, textoMensaje } from './chat.js';
 import { LETRAS_SALA, codigoValido, NIVELES, TIEMPOS_SALA, venceTrasContra, jugadorQueColoca } from '../motor/sala.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -362,6 +363,7 @@ function conectar(codigo, { crear = false } = {}) {
   if (!url) return false;
   app.redEstado = 'conectando';
   app.creando = crear;
+  if (app.chatSala !== codigo) { chat.reiniciar(); app.chatSala = codigo; }
   app.red = new Conexion(url, codigo, {
     hola: () => ({ llave: llaveDeSala(codigo), nombre: nombreParaSala(), color: app.prefs.color, ...(crear ? { crear: { reglas: reglasDePrefs(), asientos: app.prefs.dificultades.slice(0, app.prefs.jugadores - 1).map(asientoDePref) } } : {}) }),
     alMensaje: mensajeServidor,
@@ -382,6 +384,8 @@ function salirDeLinea(salir = true) {
   cerrarRed(salir);
   if (salir) localStorage.removeItem(ULTIMA_SALA);
   app.enLinea = false;
+  cerrarCajonChat();
+  pintarBotonesChat();
   cancelarProgramado();
   detenerRelojOferta();
   cerrarModal();
@@ -395,11 +399,13 @@ function mensajeServidor(m) {
   switch (m.t) {
     case 'bienvenida':
       app.pid = m.pid;
+      chat.yo = m.pid;
       localStorage.setItem(ULTIMA_SALA, JSON.stringify({ codigo: m.codigo, cuando: Date.now() }));
       break;
     case 'sala': {
       app.sala = m.sala;
       app.desfase = m.ahora - Date.now();
+      pintarBotonesChat();
       if (m.sala.enJuego) break;
       if (m.sala.anfitrion === m.sala.yo) {
         if ($('#inicio').hidden) { sessionStorage.setItem(SALA, m.sala.codigo); app.creando = true; mostrarPantalla('inicio'); } else pintarInicio();
@@ -411,7 +417,8 @@ function mensajeServidor(m) {
     case 'partida': app.cola = app.cola.then(() => recibirPartida(m)).catch((err) => console.error(err)); break;
     case 'error': if (enJuego) aviso(m.texto, 'error'); else toast(m.texto, 3500); break;
     case 'aviso': if (enJuego) aviso(m.texto, m.tipo || ''); else toast(m.texto, 3500); break;
-    case 'frase': if (enJuego && FRASES_CODIGO[m.codigo]) frase(m.de, FRASES_CODIGO[m.codigo]); break;
+    case 'chat': chat.recibir(m); break;
+    case 'chatEspera': if (enJuego) aviso('Espera un segundo para mandar otro mensaje'); else toast('Espera un segundo para mandar otro mensaje'); break;
     case 'fuera': salirDeLinea(false); localStorage.removeItem(ULTIMA_SALA); toast(m.texto || 'Saliste de la sala', 4000); break;
     case 'rechazo':
       if (m.motivo === 'ocupado' && app.creando) { conectar(codigoSala(true), { crear: true }); pintarInicio(); break; }
@@ -426,7 +433,55 @@ function mensajeServidor(m) {
   }
 }
 
-const FRASES_CODIGO = { hola: '¡Hola!', tienes: '¿Alguien tiene?', trato: FRASES.trato, niLoco: FRASES.niLoco, mejora: 'Mejora tu oferta', ultimo: 'Último trato', noTengo: FRASES.noTengo, gracias: FRASES.gracias, bien: '¡Bien jugado!', suerte: '¡Suerte!' };
+// ---------------------------------------------------------------- chat de la sala (solo entre humanos)
+
+const chat = new Chat({
+  mandar: (m) => app.red?.mandar(m),
+  alCambio: pintarBurbujas,
+  alNuevo: (m, visible) => {
+    const texto = textoMensaje(m);
+    if (app.enLinea && !$('#juego').hidden) frase(m.de, texto, 3500); // el globo sale sobre su recuadro
+    else if (!visible) toast(`${m.nombre}: ${texto}`, 3500);
+  },
+});
+
+/** Mensajes sin leer en los botones de chat (espera) y en la pestaña (partida). */
+function pintarBurbujas() {
+  const n = chat.sinLeer;
+  for (const b of $$('.btn-chat .burbuja, #tab-chat .burbuja')) { b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n); }
+  for (const b of $$('.btn-chat, #tab-chat')) b.setAttribute('aria-label', n ? `Chat (${n} sin leer)` : 'Chat de la sala');
+}
+
+/** En la espera el chat sale si hay alguien más con quien platicar. */
+function pintarBotonesChat() {
+  const s = app.sala;
+  const humanos = s ? s.asientos.filter((a) => a.tipo === 'humano').length + s.espectadores.length : 0;
+  const ver = !!app.red && humanos > 1;
+  for (const b of $$('.btn-chat')) b.hidden = !ver;
+  if (!ver && !$('#chat-cajon').hidden) cerrarCajonChat();
+}
+
+function abrirCajonChat() {
+  $('#chat-cajon-cuerpo').append(chat.raiz);
+  $('#chat-cajon').hidden = false;
+  chat.mostrar(true);
+}
+function cerrarCajonChat() {
+  $('#chat-cajon').hidden = true;
+  chat.mostrar(false);
+}
+
+/** Pestañas del panel en la partida: Bitácora o Chat (el chat solo en línea). */
+function verPestana(cual) {
+  const enChat = cual === 'chat' && app.enLinea;
+  if (enChat) $('#chat-juego').append(chat.raiz);
+  $('#bitacora').hidden = enChat;
+  $('#chat-juego').hidden = !enChat;
+  $('#ver-todo').hidden = enChat;
+  $('#tab-bitacora').setAttribute('aria-selected', String(!enChat));
+  $('#tab-chat').setAttribute('aria-selected', String(enChat));
+  chat.mostrar(enChat);
+}
 
 // ---------------------------------------------------------------- en línea: pantalla del invitado
 
@@ -674,6 +729,9 @@ function empezarJuego(mostrarSorteo) {
   $('#juego').hidden = false;
   app.modo = null; app.elegido = null; app.ocupado = false; app.verTodo = false;
   if (!app.enLinea) app.auto = false;
+  cerrarCajonChat();
+  $('#tab-chat').hidden = !app.enLinea;
+  verPestana('bitacora');
   cancelarProgramado();
   const f = dibujarFondo(app.e, { arte: 'arte' });
   app.base = f.viewBox.slice();
@@ -1352,6 +1410,18 @@ function pintarPanel(v) {
   $('#mazo').textContent = e.config.mazoIlimitado ? 'Sin fin' : `Quedan ${v.mazo.quedan}`;
 }
 
+const DADO_BIT = '<svg viewBox="0 0 16 16" class="bit-dado"><rect x="1.5" y="1.5" width="13" height="13" rx="3.2" fill="#FFE11A" stroke="#8A6A12"/><circle cx="5.2" cy="5.2" r="1.4" fill="#B3261E"/><circle cx="8" cy="8" r="1.4" fill="#B3261E"/><circle cx="10.8" cy="10.8" r="1.4" fill="#B3261E"/></svg>';
+
+/** Icono al inicio de cada línea: la pieza construida, un dado, o el punto del color de quien jugó. */
+function iconoBitacora(v, ev) {
+  const color = v.jugadores.find((j) => j.id === ev.jugador)?.color;
+  if (ev.tipo === 'dados') return DADO_BIT;
+  if (color && ev.tipo === 'construir') return pieza(ev.datos?.tipo, color);
+  if (color && ev.tipo === 'colocacionInicial') return pieza('poblado', color);
+  if (color) return `<i class="bit-punto" style="background:${COLORES_JUGADOR[color][0]}"></i>`;
+  return '<i class="bit-punto neutro"></i>';
+}
+
 function pintarBitacora(v) {
   const e = app.e;
   const desde = app.verTodo ? 0 : Math.max(0, e.turno - 2); // los últimos 3 turnos
@@ -1360,12 +1430,15 @@ function pintarBitacora(v) {
     if (ev.turno < desde) continue;
     const t = textoEvento(v, ev, app.yo);
     if (!t) continue;
-    if (!grupos.has(ev.turno)) grupos.set(ev.turno, []);
-    grupos.get(ev.turno).push({ t, ev });
+    if (!grupos.has(ev.turno)) grupos.set(ev.turno, { de: null, lineas: [] });
+    const g = grupos.get(ev.turno);
+    if (ev.jugador && (ev.tipo === 'dados' || !g.de)) g.de = ev.jugador; // el turno es de quien tira
+    g.lineas.push({ t, ev });
   }
-  const html = [...grupos.entries()].reverse().map(([turno, lineas]) => {
-    const quien = turno === 0 ? 'Inicio' : `Turno ${turno}`;
-    return `<li class="turno-bit"><div class="t">${quien}</div><ul>${lineas.reverse().map(({ t, ev }) => `<li class="ev-${ev.tipo}">${t}</li>`).join('')}</ul></li>`;
+  const html = [...grupos.entries()].reverse().map(([turno, { de, lineas }]) => {
+    const j = turno > 0 && v.jugadores.find((x) => x.id === de);
+    const quien = turno === 0 ? 'Inicio' : `Turno ${turno}${j ? ` · <b style="color:${j.color === 'negro' ? '#9A9AA6' : COLORES_JUGADOR[j.color][0]}">${j.id === app.yo ? 'Tú' : j.nombre}</b>` : ''}`;
+    return `<li class="turno-bit"><div class="t">${quien}</div><ul>${lineas.reverse().map(({ t, ev }) => `<li class="ev-${ev.tipo}"><span class="bit-ico">${iconoBitacora(v, ev)}</span><span>${t}</span></li>`).join('')}</ul></li>`;
   }).join('');
   $('#bitacora').innerHTML = html;
   $('#ver-todo').textContent = app.verTodo ? 'Últimos 3 turnos' : 'Ver todo';
@@ -1399,13 +1472,14 @@ function ganancia(jid, cartas) {
   clearTimeout(el._t);
   el._t = setTimeout(() => { el.hidden = true; }, 2200);
 }
-function frase(jid, texto) {
+function frase(jid, texto, ms = 2200) {
   const el = $(`.jug[data-jug="${jid}"] .globo`);
   if (!el) return;
   el.textContent = texto;
+  el.title = texto;
   el.hidden = false;
   clearTimeout(el._t);
-  el._t = setTimeout(() => { el.hidden = true; }, 2200);
+  el._t = setTimeout(() => { el.hidden = true; }, ms);
 }
 /** Parpadeo de los recuadros: rojo para quien pierde una carta, verde para quien la recibe. */
 function destellar(pierde, recibe) {
@@ -2029,6 +2103,10 @@ function enlazarJuego() {
   });
   $('#btn-costos').onclick = costos;
   $('#ver-todo').onclick = () => { app.verTodo = !app.verTodo; pintarBitacora(vista()); };
+  $('#tab-bitacora').onclick = () => verPestana('bitacora');
+  $('#tab-chat').onclick = () => verPestana('chat');
+  for (const b of $$('.btn-chat')) b.onclick = () => ($('#chat-cajon').hidden ? abrirCajonChat() : cerrarCajonChat());
+  $('#chat-cajon-cerrar').onclick = cerrarCajonChat;
   $('#mano-desarrollo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-carta]'); if (b) verCarta(b.dataset.carta); });
   $('#mano-bolsa').addEventListener('click', (ev) => {
     const s = ev.target.closest('[data-sentido]');

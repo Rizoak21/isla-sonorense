@@ -345,3 +345,37 @@ test('sala: armado a mano — si quien coloca se desconecta, el sistema no lo es
   for (let k = 0; k < 200 && sala.datos.partida.e.fase === 'armado'; k++) { t = Math.max(t, sala.proximo()); sala.tick(t); }
   assert.equal(sala.datos.partida.e.fase, 'colocacion');
 });
+
+test('chat: solo texto limpio, 200 caracteres, 1 por segundo, frases con código e historial al volver', () => {
+  const { sala, buzon, ultimo, host, ana } = crearConInvitados();
+  sala.mensaje(ana, { t: 'chat', texto: '  hola\n\u0007 <b>todos</b>  ' }, 5000);
+  const m = ultimo(host, 'chat').m;
+  assert.equal(m.texto, 'hola <b>todos</b>', 'el texto llega tal cual (la página lo pinta como texto, no como HTML)');
+  assert.equal(m.nombre, 'Ana');
+  assert.equal(ultimo(ana, 'chat').m.n, m.n, 'también le llega a quien lo mandó');
+  // 1 mensaje por segundo
+  sala.mensaje(ana, { t: 'chat', texto: 'otra vez' }, 5500);
+  assert.equal(ultimo(host, 'chat').m.n, m.n, 'el segundo mensaje en menos de 1 s no sale');
+  assert.ok(ultimo(ana, 'chatEspera'), 'a quien escribe muy rápido se le avisa');
+  sala.mensaje(ana, { t: 'chat', texto: 'x'.repeat(500) }, 6600);
+  assert.equal(ultimo(host, 'chat').m.texto.length, 200);
+  sala.mensaje(ana, { t: 'chat', texto: '   ' }, 8000);
+  sala.mensaje(ana, { t: 'chat', texto: 42 }, 9000);
+  assert.equal(sala.datos.chat.length, 2, 'vacíos y no-texto no cuentan');
+  // frases: solo códigos conocidos; "¿Alguien tiene?" lleva un recurso válido
+  sala.mensaje(host, { t: 'frase', codigo: 'tienes', recurso: 'lana' }, 10000);
+  assert.deepEqual([ultimo(ana, 'chat').m.frase, ultimo(ana, 'chat').m.recurso], ['tienes', 'lana']);
+  sala.mensaje(host, { t: 'frase', codigo: 'malo' }, 12000);
+  sala.mensaje(host, { t: 'frase', codigo: 'tienes', recurso: 'oro' }, 14000);
+  assert.equal(sala.datos.chat.length, 3);
+  // se guardan los últimos 100
+  for (let i = 0; i < 120; i++) sala.mensaje(host, { t: 'chat', texto: `m${i}` }, 20000 + i * 1000);
+  assert.equal(sala.datos.chat.length, 100);
+  assert.equal(sala.datos.chat.at(-1).texto, 'm119');
+  // quien vuelve con su llave recibe el historial
+  sala.desconectar(ana, 200000);
+  buzon[ana] = [];
+  sala.hola({ llave: LLAVE('b') }, 201000);
+  const h = buzon[ana].find((x) => x.t === 'chat' && x.historial);
+  assert.equal(h.historial.length, 100);
+});

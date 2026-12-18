@@ -150,6 +150,17 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
   `contraofertasCercanas`); Principiante no. Si un bot juega por quien ofreció, cierra la que le convenga.
 - Frases rápidas con un toque (se mandan como código, no texto). Los bots también las usan.
 - Chat solo entre humanos. La **bitácora** (últimos 3 turnos) va en panel aparte del chat.
+- **Chat (hecho, 18-dic-2026, `web/chat.js`):** solo en línea y solo si hay otro humano en la sala. En la espera,
+  botón **Chat** en la cabecera de "Tu sala" y de la sala del invitado (abre un cajón a la derecha); en la partida,
+  pestañas **Bitácora | Chat** en el panel derecho. Globo rojo con los mensajes sin leer; el mensaje sale también
+  en el globo del recuadro de quien lo mandó (3.5 s) y, en la espera, como aviso abajo. Botón de frases rápidas
+  junto a la caja de texto: ¡Hola!, ¿Alguien tiene…? (eliges el recurso), Mejora tu oferta, Último trato, No tengo,
+  Gracias, ¡Bien jugado!, ¡Suerte! (Trato hecho y Ni loco van en los botones de la oferta). 200 caracteres por
+  mensaje, 1 mensaje (o frase) por segundo, se guardan los últimos 100 en la sala (`CHAT` en `servidor/sala.js`) y
+  quien vuelve los recibe. Lo escrito se pinta como texto, nunca como HTML. En el celular, al escribir, la caja y
+  los últimos mensajes suben arriba para que el teclado no los tape.
+- **Bitácora:** cada línea lleva icono (la pieza construida en el color del jugador, un dado o el punto de su
+  color) y cada turno dice de quién es ("Turno 12 · Ana").
 
 ## Bots
 
@@ -257,8 +268,9 @@ SQLite después de cada jugada.
   `wrangler.toml` en la raíz. Reglas de la sala compartidas en `motor/sala.js`; conexión de la página en `web/red.js`.
 - Mensajes: la página manda `hola` (llave, nombre, color, y `crear` si es el anfitrión), `aceptar`, `perfil`,
   `sentarse`, `reglas`/`asiento`/`sacar`/`cerrar`/`iniciar` (anfitrión), `jugada` (numerada: el servidor ignora
-  repetidas), `auto`, `nivelBot`, `salir`. El servidor manda `sala`, `partida` (vista completa la primera vez;
-  luego sin tablero y solo la bitácora nueva), `aviso`, `error`, `fuera`, `rechazo`. Al terminar se ve todo.
+  repetidas), `auto`, `nivelBot`, `chat` (texto), `frase` (código, y `recurso` para "¿Alguien tiene…?"), `salir`.
+  El servidor manda `sala`, `partida` (vista completa la primera vez; luego sin tablero y solo la bitácora nueva),
+  `chat` (`historial` al entrar o `m` con cada mensaje), `chatEspera`, `aviso`, `error`, `fuera`, `rechazo`. Al terminar se ve todo.
 - Los bots juegan en el servidor; Diablo piensa con 16 mundos fijos (en Workers el reloj no avanza mientras
   calcula): unos 55 ms por decisión, 0.6 s la más larga.
 - La sala se borra 6 h sin actividad o media hora después de terminar. Freno a quien prueba muchos códigos.
@@ -305,4 +317,6 @@ SQLite después de cada jugada.
    en local (wrangler dev + dos navegadores) y servidor publicado en Cloudflare. Robo boca abajo y
    contraofertas hechos (18-dic-2026); armado a mano en línea hecho (18-dic-2026). Falta: publicar el servidor con lo
    último y probarlo con amigos.
-5. Chat, bitácora, PWA, pulido (PWA instalable hecha el 18-dic-2026)
+5. Chat, bitácora, PWA, pulido — **en curso**: PWA instalable (18-dic-2026); chat entre humanos con frases rápidas
+   y bitácora con iconos (18-dic-2026). Falta: publicar el servidor con el chat (`npm run publicar`) y el pulido
+   que salga al jugar con amigos.
