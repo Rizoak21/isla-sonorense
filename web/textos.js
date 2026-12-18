@@ -48,7 +48,10 @@ export function textoEvento(e, ev, yo) {
     case 'oferta': return `${n(ev.jugador)} ofrece ${listaCartas(d.da)} por ${listaCartas(d.pide)}`;
     case 'respuestaOferta': return `${n(ev.jugador)}: ${d.acepta ? FRASES.trato : FRASES.niLoco}`;
     case 'contraoferta': return `${n(ev.jugador)} ${d.para === yo ? 'te contraofrece' : `le contraofrece a ${n(d.para)}`} ${listaCartas(d.da)} por ${listaCartas(d.pide)}`;
-    case 'trato': return `${n(ev.jugador)} cerró trato con ${n(d.con)}${d.contra ? ' (contraoferta)' : ''}`;
+    case 'trato': {
+      const quien = ev.jugador === yo ? `Cerraste trato con ${n(d.con)}` : `${n(ev.jugador)} cerró trato ${d.con === yo ? 'contigo' : `con ${n(d.con)}`}`;
+      return `${quien}${d.contra ? ' (contraoferta)' : ''}`;
+    }
     case 'ofertaCancelada': return `${n(ev.jugador)} retiró su oferta`;
     case 'granCamino': return d.a ? `${n(d.a)} ganó el Gran camino (${d.largo})` : 'Nadie tiene el Gran camino';
     case 'jauria': return `${n(d.a)} ganó La jauría`;

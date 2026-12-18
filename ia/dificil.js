@@ -9,7 +9,7 @@ import { crearAzar } from '../motor/azar.js';
 import {
   accionesLegales, terminosTrato, aplicar, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco,
 } from '../motor/reglas.js';
-import { produccion, valorVertice, valorCamino, pipsHex, cercaDeGanar } from './valor.js';
+import { produccion, valorVertice, valorCamino, pipsHex, cercaDeGanar, proponerTrato } from './valor.js';
 import { PESOS_DIFICIL, valorJugador, valorManoCompleta, valorCartaEsperada } from './evaluar.js';
 import { estimarManos, probDesarrollo, puntosEstimados, lider } from './cartas.js';
 import { determinizar } from './mundo.js';
@@ -55,7 +55,8 @@ export function elegirAccion(e, yo) {
         return legales[0];
       }
       if (e.comercio) return cerrarOCancelar(e, yo, de('cerrarOferta')) || de('cancelarOferta')[0] || legales[0];
-      return mejorJugada(e, yo, legales, { tipo: 'terminarTurno' }).accion;
+      const m = mejorJugada(e, yo, legales, { tipo: 'terminarTurno' });
+      return (!CONSTRUYE.has(m.accion.tipo) && ofrecerTrato(e, yo)) || m.accion;
     }
     default: return legales[0];
   }
@@ -363,6 +364,25 @@ function contestarOferta(e, yo, opciones) {
     if (contra && g(contra) >= umbralTrato(e, yo, c.de)) return contra;
   }
   return { tipo: 'responderOferta', acepta: false };
+}
+
+const CONSTRUYE = new Set(['construir', 'comprarDesarrollo', 'jugarDesarrollo']);
+
+/**
+ * Propone un trato cuando no tiene nada mejor que construir: a cada rival que probablemente tenga lo
+ * que pide (cuenta de cartas) y con quien el trato le conviene lo suficiente (al líder le pide más).
+ */
+export function ofrecerTrato(e, yo) {
+  let manos = null; // la cuenta de cartas cuesta: solo si algún trato le conviene
+  return proponerTrato(e, yo, {
+    ganancia: (recibe, da) => gananciaTrato(e, yo, recibe, da),
+    umbral: 0.45,
+    destinos: (o, g) => {
+      const pide = RECURSOS.find((r) => o.pide[r]);
+      manos ||= estimarManos(e, yo);
+      return e.jugadores.filter((j) => j.id !== yo && !cercaDeGanar(e, j.id) && manos[j.id][pide] >= 0.5 && g >= umbralTrato(e, yo, j.id)).map((j) => j.id);
+    },
+  });
 }
 
 /** Cuando juega por quien ofreció: cierra con quien aceptó o con la contraoferta que le convenga. */

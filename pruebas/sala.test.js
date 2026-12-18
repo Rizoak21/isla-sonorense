@@ -31,8 +31,8 @@ function armar(semilla = 7) {
   return { sala, buzon, vistas, ultimo };
 }
 
-function crearConInvitados(t0 = 1000) {
-  const x = armar();
+function crearConInvitados(t0 = 1000, semilla = 7) {
+  const x = armar(semilla);
   const r = x.sala.hola({ codigo: 'K7MQ2', llave: LLAVE('a'), nombre: 'Rizo', color: 'azul', crear: { reglas: { jugadores: 4, velocidad: 'rapida' }, asientos: [{ tipo: 'abierto' }, { tipo: 'bot', dificultad: 'medio' }, { tipo: 'abierto' }] } }, t0);
   assert.equal(r.pid, 'p1');
   const a = x.sala.hola({ llave: LLAVE('b'), nombre: 'Ana', color: 'azul' }, t0 + 10);
@@ -233,25 +233,37 @@ test('sala: oferta entre humanos y cambio de dificultad de un bot', () => {
   assert.equal(P().niveles[bot], 'principiante');
 });
 
-test('sala: robo boca abajo entre humanos con sus relojes de 10 s y 15 s', () => {
-  const { sala, vistas, ultimo, host, ana } = crearConInvitados();
-  sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 2000);
-  sala.mensaje(host, { t: 'iniciar' }, 2100);
-  const P = () => sala.datos.partida;
-  const humanos = { [host]: 'j1', [ana]: P().jugadorDe[ana] };
-  const pidDe = (jid) => Object.keys(humanos).find((p) => humanos[p] === jid);
-  let t = 2200, s = 0;
-  const roboEntreHumanos = () => P().e.fase === 'robarCarta' && P().e.robo.etapa === 'acomodar';
-  for (let i = 0; i < 20000 && !roboEntreHumanos() && P().e.fase !== 'fin'; i++) {
-    let jugo = false;
-    for (const [pid, jid] of Object.entries(humanos)) {
-      if (!quienesActuan(P().e).includes(jid)) continue;
-      sala.mensaje(pid, { t: 'jugada', s: ++s, accion: elegirJugada(vistas[pid].v, jid, 'medio') }, t);
-      jugo = true; break;
+/** Juega partidas (otra semilla si hace falta) hasta un robo entre los dos humanos. */
+function hastaRoboEntreHumanos() {
+  for (let semilla = 7; semilla < 30; semilla++) {
+    const x = crearConInvitados(1000, semilla);
+    const { sala, vistas, host, ana } = x;
+    sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 2000);
+    sala.mensaje(host, { t: 'iniciar' }, 2100);
+    const P = () => sala.datos.partida;
+    const humanos = { [host]: 'j1', [ana]: P().jugadorDe[ana] };
+    let t = 2200, s = 0;
+    const roboEntreHumanos = () => P().e.fase === 'robarCarta' && P().e.robo.etapa === 'acomodar';
+    for (let i = 0; i < 20000 && !roboEntreHumanos() && P().e.fase !== 'fin'; i++) {
+      let jugo = false;
+      for (const [pid, jid] of Object.entries(humanos)) {
+        if (!quienesActuan(P().e).includes(jid)) continue;
+        sala.mensaje(pid, { t: 'jugada', s: ++s, accion: elegirJugada(vistas[pid].v, jid, 'medio') }, t);
+        jugo = true; break;
+      }
+      if (!jugo) { t = Math.max(t, sala.proximo()); sala.tick(t); }
     }
-    if (!jugo) { t = Math.max(t, sala.proximo()); sala.tick(t); }
+    if (roboEntreHumanos()) return { ...x, P, humanos, t, s };
   }
-  assert.ok(roboEntreHumanos(), 'hubo un robo entre los dos humanos');
+  return null;
+}
+
+test('sala: robo boca abajo entre humanos con sus relojes de 10 s y 15 s', () => {
+  const r0 = hastaRoboEntreHumanos();
+  assert.ok(r0, 'hubo un robo entre los dos humanos');
+  const { sala, vistas, ultimo, P, humanos } = r0;
+  let { t, s } = r0;
+  const pidDe = (jid) => Object.keys(humanos).find((p) => humanos[p] === jid);
   const { ladron, victima } = P().e.robo;
   const pl = pidDe(ladron), pv = pidDe(victima);
   // reloj de 10 s para acomodar; quien roba no ve el orden

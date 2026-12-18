@@ -3,7 +3,7 @@ import { RECURSOS, COSTOS } from '../motor/datos.js';
 import { accionesLegales, terminosTrato, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco, largoCamino } from '../motor/reglas.js';
 import {
   PESOS_MEDIO as P, produccion, valorVertice, valorCamino, pipsHex, faltantes, mejorObjetivo, objetivos, valorMano,
-  cercaDeGanar, gananciaOferta, gananciaTrato,
+  cercaDeGanar, gananciaOferta, gananciaTrato, proponerTrato, destinosSimples,
 } from './valor.js';
 
 const mejorPor = (lista, f) => {
@@ -40,7 +40,7 @@ export function elegirAccion(e, yo) {
         return legales[0];
       }
       if (e.comercio) return cerrarOCancelar(e, yo, de('cerrarOferta')) || de('cancelarOferta')[0] || legales[0];
-      return jugarCarta(e, yo, legales) || construirAlgo(e, yo, legales) || comerciar(e, yo, legales) || { tipo: 'terminarTurno' };
+      return jugarCarta(e, yo, legales) || construirAlgo(e, yo, legales) || ofrecerTrato(e, yo) || comerciar(e, yo, legales) || { tipo: 'terminarTurno' };
     }
     default: return legales[0];
   }
@@ -204,6 +204,18 @@ function contestarOferta(e, yo, opciones) {
     if (contra && gananciaTrato(e, yo, contra.contra.pide, contra.contra.da) >= P.umbralTrato) return contra;
   }
   return { tipo: 'responderOferta', acepta: false };
+}
+
+/** Propone a los demás un cambio que le acerque a lo que quiere construir (antes de ir al banco). */
+export function ofrecerTrato(e, yo) {
+  const j = jugadorPorId(e, yo);
+  const objs = objetivos(e, yo);
+  const antes = valorMano(e, yo, j.recursos, objs);
+  return proponerTrato(e, yo, {
+    ganancia: (recibe, da) => valorMano(e, yo, Object.fromEntries(RECURSOS.map((r) => [r, j.recursos[r] + (recibe[r] || 0) - (da[r] || 0)])), objs) - antes,
+    umbral: P.umbralOferta,
+    destinos: (o) => destinosSimples(e, yo, o),
+  });
 }
 
 /** Cuando juega por quien ofreció: cierra su propia oferta si alguien aceptó, o una contraoferta que le convenga. */

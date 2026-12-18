@@ -32,7 +32,11 @@ export function elegirAccion(e, yo, ajustes = AJUSTES_DIABLO) {
   if (!legales.length) return null;
   const enTurno = jugadorEnTurno(e) === yo;
   if (e.fase === 'colocacion' && ajustes.buscarColocacion) return colocacion(e, yo, legales, ajustes);
-  if (e.fase === 'principal' && enTurno && !e.comercio) return buscar(e, yo, legales, ajustes);
+  if (e.fase === 'principal' && enTurno && !e.comercio) {
+    const a = buscar(e, yo, legales, ajustes);
+    // si no va a construir ni jugar carta, antes de ir al banco o terminar prueba un trato (como Difícil)
+    return (!['construir', 'comprarDesarrollo', 'jugarDesarrollo'].includes(a.tipo) && dificil.ofrecerTrato(e, yo)) || a;
+  }
   return dificil.elegirAccion(e, yo);
 }
 

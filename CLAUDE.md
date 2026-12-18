@@ -148,6 +148,16 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
   respuesta `'contra'`, `comercio.contras`, `terminosTrato`. Los bots Medio y Difícil contraofrecen cuando la
   oferta no les conviene y una cercana sí (dar una carta menos, pedir una más o cambiar una carta;
   `contraofertasCercanas`); Principiante no. Si un bot juega por quien ofreció, cierra la que le convenga.
+- **Bots que proponen tratos (hecho, 18-dic-2026):** en su turno, después de construir y antes de ir al banco,
+  un bot ofrece 1 carta por 1 (o 2 por 1 de lo que le sobra, si el banco no se lo da 2:1) **solo si ese cambio le
+  completa algo que construir**, y **una oferta por turno** (`OFERTAS_BOT` en `ia/valor.js`; `proponerTrato`,
+  `candidatasOferta`). A quién: Medio, a quien tiene cartas y produce lo que pide; Difícil y Diablo, a quien
+  probablemente lo tiene (cuenta de cartas) y con quien el trato le conviene lo suficiente (al líder le pide más);
+  Principiante, a veces (1 de cada 4 turnos que podría). Nunca a quien está a 1–2 puntos de ganar. Con una persona
+  entre los destinos, el bot espera su respuesta (o los 45 s) y luego cierra el mejor trato o retira la oferta. La
+  persona ve "Bot X te ofrece un trato" con Ni loco / Contraoferta / Trato hecho; sin las cartas, el botón dice
+  "No tengo" y contesta que no con un toque. El bot dice "¿Tienen madera?" en su globo; si cierra con otro o
+  retira la oferta, aviso. Medido: unas 0.6 ofertas por turno de bot, 1 de cada 4 termina en trato.
 - Frases rápidas con un toque (se mandan como código, no texto). Los bots también las usan.
 - Chat solo entre humanos. La **bitácora** (últimos 3 turnos) va en panel aparte del chat.
 - **Chat (hecho, 18-dic-2026, `web/chat.js`):** solo en línea y solo si hay otro humano en la sala. En la espera,
@@ -307,9 +317,8 @@ SQLite después de cada jugada.
 ## Fases
 
 1. Motor y tablero — **lista** (`npm test` pasa; publicada en GitHub Pages)
-2. Interfaz local: 1 humano contra bots — **lista** (18-dic-2026: Rizo jugó una partida de 6 completa en su
-   celular sin fallos). Armado del tablero a mano hecho (18-dic-2026). Pendiente para después: que los bots
-   propongan tratos.
+2. Interfaz local: 1 humano contra bots — **cerrada** (18-dic-2026: Rizo jugó una partida de 6 completa en su
+   celular sin fallos; armado del tablero a mano y bots que proponen tratos hechos el mismo día).
 3. Bots Medio, Difícil y Diablo — **hecha** (18-dic-2026; medidas en "Bots"). Falta el criterio: que Rizo
    juegue contra Difícil y Diablo y los sienta más fuertes.
 4. En línea (salas, reconexión, reloj de comercio y contraofertas) — **en curso** (18-dic-2026): servidor,

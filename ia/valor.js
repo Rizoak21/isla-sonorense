@@ -15,7 +15,11 @@ export const PESOS_MEDIO = {
   porCarta: 0.08,
   excesoDeCartas: 0.3,    // castigo por carta arriba de 7 (riesgo del 7)
   umbralTrato: 0.25,      // cuánto debe mejorar su mano para aceptar un trato
+  umbralOferta: 0.5,      // cuánto debe mejorar su mano para proponer un trato
 };
+
+// Ofertas que proponen los bots: pocas por turno para no cansar a las personas con ventanas.
+export const OFERTAS_BOT = { porTurno: 1 };
 
 export const pipsHex = (e, h) => (e.terrenos[h] === 'desierto' || !e.numeros[h] ? 0 : PUNTITOS[e.numeros[h]]);
 
@@ -131,6 +135,67 @@ export function gananciaTrato(e, jugId, recibe, da, P = PESOS_MEDIO) {
   if (RECURSOS.some((r) => despues[r] < 0)) return -Infinity;
   const objs = objetivos(e, jugId, P);
   return valorMano(e, jugId, despues, objs, P) - valorMano(e, jugId, antes, objs, P);
+}
+
+/** Tratos que un bot puede proponer: 1 carta por 1, o 2 por 1 de lo que le sobra (si el banco no se lo da 2:1). */
+export function candidatasOferta(e, jugId) {
+  const mano = jugadorPorId(e, jugId).recursos;
+  const nada = () => Object.fromEntries(RECURSOS.map((r) => [r, 0]));
+  const out = [];
+  for (const s of RECURSOS) {
+    for (const r of RECURSOS) {
+      if (r === s || mano[r] < 1) continue;
+      out.push({ da: { ...nada(), [r]: 1 }, pide: { ...nada(), [s]: 1 } });
+      if (mano[r] >= 3 && tasaBanco(e, jugId, r) > 2) out.push({ da: { ...nada(), [r]: 2 }, pide: { ...nada(), [s]: 1 } });
+    }
+  }
+  return out;
+}
+
+const mismaOferta = (a, b) => RECURSOS.every((r) => (a.da[r] || 0) === (b.da[r] || 0) && (a.pide[r] || 0) === (b.pide[r] || 0));
+
+/** Ofertas que el jugador ya hizo en este turno (son públicas: están en la bitácora). */
+export function ofertasDelTurno(e, jugId) {
+  const out = [];
+  for (let i = e.bitacora.length - 1; i >= 0 && e.bitacora[i].turno === e.turno; i--) {
+    const ev = e.bitacora[i];
+    if (ev.tipo === 'oferta' && ev.jugador === jugId) out.push(ev.datos);
+  }
+  return out;
+}
+
+/**
+ * Oferta que un bot propone en su turno, o null. Solo propone cambios que le completan algo que construir. `ganancia(recibe, da)` mide cuánto mejora su mano;
+ * `destinos(oferta, g)` dice a quién se la hace (vacío = a nadie). Nunca repite una oferta del mismo
+ * turno ni pasa de OFERTAS_BOT.porTurno (ni del máximo de la sala).
+ */
+export function proponerTrato(e, jugId, { ganancia, umbral, destinos }) {
+  if (e.fase !== 'principal' || e.comercio) return null;
+  if (e.ofertasTurno >= Math.min(OFERTAS_BOT.porTurno, e.config.maxOfertasPorTurno)) return null;
+  const hechas = ofertasDelTurno(e, jugId);
+  // solo si el cambio le deja construir algo ahora mismo (así no llena de ventanas a las personas)
+  const mano = jugadorPorId(e, jugId).recursos;
+  const objs = objetivos(e, jugId).filter((o) => faltantes(o.costo, mano) > 0);
+  if (!objs.length) return null;
+  let mejor = null, mv = umbral;
+  for (const o of candidatasOferta(e, jugId)) {
+    if (hechas.some((h) => mismaOferta(h, o))) continue;
+    const tras = Object.fromEntries(RECURSOS.map((r) => [r, mano[r] + o.pide[r] - o.da[r]]));
+    if (!objs.some((x) => faltantes(x.costo, tras) === 0)) continue;
+    // a igual ganancia, mejor dar 1 que 2
+    const g = ganancia(o.pide, o.da) - 0.01 * totalCartas(o.da);
+    if (g < mv) continue;
+    const para = destinos(o, g);
+    if (!para.length) continue;
+    mv = g; mejor = { tipo: 'proponerOferta', para, da: o.da, pide: o.pide };
+  }
+  return mejor;
+}
+
+/** A quién le ofrece Medio: a quien tiene cartas, produce lo que pide y no está a 1–2 puntos de ganar. */
+export function destinosSimples(e, jugId, oferta) {
+  const pide = RECURSOS.find((r) => oferta.pide[r]);
+  return e.jugadores.filter((j) => j.id !== jugId && totalCartas(j.recursos) > 0 && !cercaDeGanar(e, j.id) && produccion(e, j.id)[pide] > 0).map((j) => j.id);
 }
 
 export { totalCartas, tasaBanco };

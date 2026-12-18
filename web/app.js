@@ -785,7 +785,8 @@ function avanzar() {
   if (app.enLinea) return; // en línea los bots y los relojes los lleva el servidor
   if (app.ocupado || $('#sorteo:not([hidden])')) return;
   relojArmadoLocal();
-  if (e.fase === 'principal' && e.comercio) return; // la oferta la llevan sus propios relojes
+  // la oferta la llevan sus propios relojes; si la hizo un bot, decide cuando ya contestaron todos
+  if (e.fase === 'principal' && e.comercio && (!juegaSolo(e.comercio.de) || Object.values(e.comercio.respuestas).includes('pendiente'))) return;
   const quien = quienesActuan(e);
   const bots = quien.filter(juegaSolo);
   if (!bots.length) return; // le toca al humano
@@ -850,16 +851,19 @@ async function ejecutar(id, accion) {
     }
     throw err;
   }
+  const antes = app.e;
   app.e = r.estado;
   const vistos = vistaPara(app.e, app.yo).bitacora;
   // ojo: slice(-0) daría toda la bitácora (apuntar o acomodar cartas no deja eventos)
-  await mostrarEventos(vistos.slice(vistos.length - r.eventos.length), accion);
+  await mostrarEventos(vistos.slice(vistos.length - r.eventos.length), accion, antes);
   avanzar();
 }
 
 /** Anima lo que pasó (dados, producción, robos, avisos). Los eventos ya vienen filtrados con la vista del humano. */
-async function mostrarEventos(vistos, accion = null) {
+async function mostrarEventos(vistos, accion = null, antes = null) {
   const yo = app.yo;
+  // ¿la oferta que se cerró o se retiró también era para mí? (para avisarme qué pasó)
+  const eraParaMi = antes?.comercio?.respuestas[yo] != null;
   for (const ev of vistos) {
     if (ev.tipo === 'dados') {
       app.ocupado = true;
@@ -885,7 +889,13 @@ async function mostrarEventos(vistos, accion = null) {
     if (ev.tipo === 'respuestaOferta' && ev.jugador !== yo) frase(ev.jugador, ev.datos.acepta ? FRASES.trato : FRASES.niLoco);
     if (ev.tipo === 'contraoferta' && ev.jugador !== yo) frase(ev.jugador, FRASES.contra);
     if (ev.tipo === 'trato' && esBot(ev.datos.con)) frase(ev.datos.con, FRASES.gracias);
-    if (ev.tipo === 'trato' && app.enLinea && ev.datos.con === yo) aviso(`Cerraste trato con ${nombre(ev.jugador)}`);
+    if (ev.tipo === 'trato' && ev.datos.con === yo) aviso(`Cerraste trato con ${nombre(ev.jugador)}`);
+    else if (ev.tipo === 'trato' && ev.jugador !== yo && eraParaMi && !app.auto) aviso(`${nombre(ev.jugador)} cerró trato con ${nombre(ev.datos.con)}`);
+    if (ev.tipo === 'ofertaCancelada' && ev.jugador !== yo && eraParaMi && !app.auto) aviso(`${nombre(ev.jugador)} retiró su oferta`);
+    if (ev.tipo === 'oferta' && ev.jugador !== yo && esBot(ev.jugador)) {
+      const pide = RECURSOS.filter((r) => ev.datos.pide[r]);
+      frase(ev.jugador, `¿Tienen ${pide.map((r) => NOMBRE_RECURSO[r].toLowerCase()).join(' y ')}?`);
+    }
     if (ev.tipo === 'embargo' && ev.jugador !== yo) aviso(`${nombre(ev.jugador)} jugó Embargo de ${NOMBRE_RECURSO[ev.datos.recurso].toLowerCase()}`);
     if (ev.tipo === 'granCamino' && ev.datos.a) aviso(`${nombre(ev.datos.a)} ${ev.datos.a === yo ? 'ganaste' : 'ganó'} el Gran camino`);
     if (ev.tipo === 'avisoEstancamiento') avisoRobo(`${ev.datos.rondas} rondas sin que nadie sume. Si siguen así ${ev.datos.faltan} más, gana quien vaya arriba.`, null, 'alerta');
@@ -895,7 +905,7 @@ async function mostrarEventos(vistos, accion = null) {
   if (app.modo && !resaltado().total) app.modo = null;
   if (app.e.fase !== 'colocacion' || accion?.tipo === 'colocarInicial' || vistos.some((ev) => ev.tipo === 'colocacionInicial' && ev.jugador === yo)) app.elegido = null;
   if (app.enLinea) relojOfertaEnLinea();
-  else if (app.e.fase === 'principal' && app.e.comercio && app.e.comercio.de === yo && !app.oferta) iniciarRelojOferta();
+  else if (app.e.fase === 'principal' && app.e.comercio && !app.oferta) iniciarRelojOferta();
   else if (app.oferta && (app.e.comercio?.contraofertas || 0) > app.oferta.contras) {
     // cada contraoferta le suma 15 s a la oferta (sin quedar más de 60 s)
     app.oferta.contras = app.e.comercio.contraofertas;
@@ -968,7 +978,7 @@ function segundosArmado() {
 }
 const formatoReloj = (seg) => `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
 
-/** Oferta que te hicieron (en línea): Trato hecho, Ni loco o Contraoferta. */
+/** Oferta que te hicieron (en línea o un bot): Trato hecho, Ni loco o Contraoferta. */
 function ofertaRecibida() {
   const e = app.e, c = e.comercio;
   const mia = c && c.respuestas[app.yo] != null && !app.auto;
@@ -1003,14 +1013,16 @@ function ofertaRecibida() {
     html = `<h2>${nombre(c.de)} te ofrece un trato</h2>
       <div class="oferta"><div class="oferta-res"><span>Te da</span>${costo(c.da)}<span>Te pide</span>${costo(c.pide)}</div>
       ${reloj}
-      ${resp === 'pendiente' ? `<div class="botones"><button class="sec" id="or-no">${FRASES.niLoco}</button><button class="sec" id="or-contra">${FRASES.contra}</button><button class="oro" id="or-si" ${alcanza ? '' : 'disabled'}>${alcanza ? FRASES.trato : FRASES.noTengo}</button></div>`
+      ${resp === 'pendiente' ? `<div class="botones"><button class="sec" id="or-no">${FRASES.niLoco}</button><button class="sec" id="or-contra">${FRASES.contra}</button><button class="oro" id="or-si">${alcanza ? FRASES.trato : FRASES.noTengo}</button></div>`
         : `<p class="nota">${nota}</p>`}</div>`;
   }
   const caja = abrirModal(html, { cerrable: true, clase: ct ? 'ancho' : '' });
   $('#modal').dataset.tipo = 'ofertaRecibida';
+  if (app.oferta) app.oferta.vista = true;
   caja.dataset.clave = clave;
   const si = $('#or-si', caja), no = $('#or-no', caja), contra = $('#or-contra', caja);
-  if (si) si.onclick = () => jugar({ tipo: 'responderOferta', acepta: true });
+  // sin las cartas, "No tengo" contesta que no con un toque
+  if (si) si.onclick = () => jugar({ tipo: 'responderOferta', acepta: alcanza });
   if (no) no.onclick = () => jugar({ tipo: 'responderOferta', acepta: false });
   if (contra) contra.onclick = () => { app.contra = { id: idOferta, da: { ...vacio(), ...c.pide }, pide: { ...vacio(), ...c.da } }; ofertaRecibida(); };
   if (ct) {
@@ -1230,7 +1242,7 @@ function pintar() {
   if (!app.auto && (app.roboRev || (e.fase === 'robarCarta' && [e.robo.ladron, e.robo.victima].includes(yo)))) ventanaRobo(v);
   else if (modalAbierto('roboCartas')) cerrarRobo();
   if (app.oferta) pintarOferta();
-  if (app.enLinea && app.yo) ofertaRecibida();
+  if (app.yo) ofertaRecibida();
 }
 
 function pintarJugadores(v) {
@@ -1862,26 +1874,35 @@ function pintarComercio() {
   if (e.comercio) pintarOferta();
 }
 
+/** Reloj de una oferta contra bots (tuya o de un bot): 45 s; los bots contestan en 1 a 3 s. */
 function iniciarRelojOferta() {
   const e = app.e;
-  const version = e.ofertasTurno;
+  const version = e.ofertasTurno, de = e.comercio.de;
   app.oferta = { vence: Date.now() + RELOJ_OFERTA * 1000, contras: e.comercio.contraofertas || 0, reloj: setInterval(() => {
     if (!app.e.comercio || app.e.ofertasTurno !== version) return detenerRelojOferta();
-    if (Date.now() >= app.oferta.vence) { aviso('Se acabó el tiempo de la oferta'); jugar({ tipo: 'cancelarOferta' }); return; }
+    if (Date.now() >= app.oferta.vence) {
+      if (de === app.yo && !app.auto) aviso('Se acabó el tiempo de la oferta');
+      ejecutar(de, { tipo: 'cancelarOferta' });
+      return;
+    }
     pintarOferta();
+    pintarRelojRecibida();
+    // si al llegar la oferta había otra ventana abierta, se muestra en cuanto se cierra
+    if (!app.oferta.vista && app.e.comercio.respuestas[app.yo] === 'pendiente') ofertaRecibida();
   }, 250), respuestas: [] };
   // cada bot contesta con un retraso de 1 a 3 s y una frase rápida
   const [a, b] = vel().respuesta;
   for (const id of Object.keys(e.comercio.respuestas)) {
-    if (!esBot(id)) continue;
+    if (!juegaSolo(id)) continue;
     app.oferta.respuestas.push(setTimeout(async () => {
-      if (!app.e.comercio || app.e.ofertasTurno !== version || app.e.comercio.respuestas[id] !== 'pendiente') return;
+      if (!app.e.comercio || app.e.ofertasTurno !== version || app.e.comercio.respuestas[id] !== 'pendiente' || !juegaSolo(id)) return;
       const r = await pedirJugada(id);
       if (!app.e.comercio || app.e.ofertasTurno !== version) return;
       const acc = r.accion?.tipo === 'responderOferta' ? r.accion : { tipo: 'responderOferta', acepta: false };
       ejecutar(id, acc);
     }, a + Math.random() * (b - a)));
   }
+  if (de !== app.yo || app.auto) return;
   pestanaComercio = 'jug';
   if (!modalAbierto('comercio')) abrirComercio(); else pintarComercio();
 }
