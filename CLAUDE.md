@@ -212,11 +212,15 @@ cartas ajenas con la bitácora (`ia/cartas.js`), mapache al líder, roba a quien
 falta, embargo del recurso que más juntan los demás, perros por La jauría, y pide más en tratos con el líder.
 Unos 2 ms por jugada. **Diablo** (`ia/diablo.js`): Monte Carlo con información oculta: arma mundos posibles
 desde su vista (`ia/mundo.js`: manos ajenas según la cuenta de cartas, desarrollo y mazo según lo no visto,
-dados nuevos), en cada uno juega sus 6 mejores candidatas + terminar turno hasta que le vuelve a tocar
-(él con Difícil, los demás con Medio) y se queda con la de mejor promedio; la colocación inicial simula lo que
-tomarán los demás. Piensa 500 ms por decisión (`AJUSTES_DIABLO`). Medido (18-dic-2026, asientos parejos):
-Difícil 240 de 400 contra Medio (60 %); Diablo 60 de 100 contra Difícil (60 %, con 300 ms); a tres en la misma
-mesa (60 partidas de 3 y 6): Diablo 28, Difícil 17, Medio 15. En el navegador piensan en un Web Worker (`ia/worker.js`).
+dados nuevos), en cada uno juega sus 5 mejores candidatas + la de Difícil + terminar turno, termina su turno con
+Difícil y simula 3 turnos ajenos con Medio. **Solo se aparta de la jugada de Difícil si, mundo por mundo, la otra
+sale mejor con claridad** (`confianza`: 1 error estándar); con pocos mundos juega como Difícil en vez de al azar.
+La colocación inicial simula lo que tomarán los demás. Piensa 0.7 s por decisión (`AJUSTES_DIABLO`; en el
+servidor, 16 mundos fijos). Medido (asientos parejos): Difícil 240 de 400 contra Medio (60 %) en mesas de 3 a 6,
+pero en mesas de 6 Difícil y Medio quedan parejos. **19-dic-2026 (Rizo le ganó fácil a Diablo):** sin la regla de
+confianza, en mesas de 6 Diablo alcanzaba ~20 mundos y elegía casi al azar; con ella, Diablo le gana a Difícil 31 de
+40 en mesas de 6 y 66 de 100 en mesas de 4, y a Medio 28 de 40 en mesas de 6. Un "humano de prueba" que propone
+muchos tratos no gana más que uno que no trata: los tratos con los bots no son la fuga. En el navegador piensan en un Web Worker (`ia/worker.js`).
 `aplicar` copia el estado con `clonarEstado` (comparte la topología del tablero, que no cambia): 4 veces más rápido.
 
 ## Arte decidido

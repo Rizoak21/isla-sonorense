@@ -14,15 +14,19 @@ import * as dificil from './dificil.js';
 import * as medio from './medio.js';
 
 export const AJUSTES_DIABLO = {
-  tiempoMs: 500,       // por decisión buscada (en el navegador piensa en un Web Worker); con 100 ya le gana a Difícil
+  tiempoMs: 700,       // por decisión buscada (en el navegador piensa en un Web Worker); con 100 ya le gana a Difícil
   minMundos: 4,        // aunque se acabe el tiempo
   maxMundos: 40,
-  candidatas: 6,       // las mejores según Difícil, más terminar el turno
-  rondas: 1,           // cuántas veces simula hasta que le vuelve a tocar
+  candidatas: 5,       // las mejores según Difícil, más terminar el turno
+  confianza: 1,        // cuántos errores estándar debe ganarle una jugada a la de Difícil para preferirla
+  turnosRivales: 3,    // turnos ajenos que simula después del suyo (con 6 jugadores, media ronda)
   pasosRonda: 400,     // seguro: máximo de jugadas simuladas por ronda
   buscarColocacion: true,
   muestrasColocacion: 6,
 };
+
+/** Cuántos mundos alcanzó a simular (para medir; no cambia cómo juega). */
+export const ESTADISTICA = { busquedas: 0, mundos: 0, cambios: 0 };
 
 const ahora = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 const clave = (a) => JSON.stringify(a);
@@ -43,7 +47,7 @@ export function elegirAccion(e, yo, ajustes = AJUSTES_DIABLO) {
 // ---------------------------------------------------------------- búsqueda en el turno
 
 function buscar(e, yo, legales, A) {
-  const { lista } = dificil.mejorJugada(e, yo, legales, { tipo: 'terminarTurno' });
+  const { lista, accion: eleccion } = dificil.mejorJugada(e, yo, legales, { tipo: 'terminarTurno' });
   if (!lista.length) return { tipo: 'terminarTurno' };
   // si una jugada gana ya, no hay nada que pensar
   const gana = lista.find((x) => x.valor >= PESOS_DIFICIL.gana);
@@ -59,16 +63,31 @@ function buscar(e, yo, legales, A) {
     if (cand.length >= A.candidatas) break;
   }
   cand.push({ tipo: 'terminarTurno' });
-  const suma = new Array(cand.length).fill(0);
+  // la jugada que haría Difícil va siempre entre las candidatas: es la referencia
+  const ref = clave(eleccion);
+  let iRef = cand.findIndex((a) => clave(a) === ref);
+  if (iRef < 0) { cand.push(eleccion); iRef = cand.length - 1; }
+  const valores = cand.map(() => []);
   const fin = ahora() + A.tiempoMs;
   let mundos = 0;
   while (mundos < A.maxMundos && (mundos < A.minMundos || ahora() < fin)) {
     const base = determinizar(e, yo);
-    for (let i = 0; i < cand.length; i++) suma[i] += simular(base, yo, cand[i], A);
+    for (let i = 0; i < cand.length; i++) valores[i].push(simular(base, yo, cand[i], A));
     mundos++;
   }
-  let mejor = cand.length - 1;
-  for (let i = 0; i < cand.length; i++) if (suma[i] > suma[mejor] + 1e-9) mejor = i;
+  // Con pocos mundos la simulación es ruidosa (los dados pesan mucho): solo se aparta de la jugada de
+  // Difícil cuando, comparando mundo por mundo, la otra sale mejor con claridad.
+  const prom = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
+  let mejor = iRef, margenMejor = 0;
+  for (let i = 0; i < cand.length; i++) {
+    if (i === iRef) continue;
+    const dif = valores[i].map((x, k) => x - valores[iRef][k]);
+    const m = prom(dif);
+    const de = Math.sqrt(dif.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, dif.length - 1));
+    const margen = m - A.confianza * de / Math.sqrt(dif.length);
+    if (m > 0 && margen > margenMejor) { margenMejor = margen; mejor = i; }
+  }
+  ESTADISTICA.busquedas++; ESTADISTICA.mundos += mundos; if (mejor !== iRef) ESTADISTICA.cambios++;
   return cand[mejor];
 }
 
@@ -76,10 +95,10 @@ function buscar(e, yo, legales, A) {
 function simular(base, yo, accion, A) {
   let w;
   try { w = aplicar(base, yo, accion).estado; } catch { return -PESOS_DIFICIL.gana; }
-  let vueltas = 0, ultimo = w.turno;
-  for (let paso = 0; paso < A.pasosRonda * A.rondas && w.fase !== 'fin'; paso++) {
-    // se detiene al empezar mi siguiente turno (antes de tirar), tras las rondas pedidas
-    if (w.turno !== ultimo && w.fase === 'tirar' && jugadorEnTurno(w) === yo) { ultimo = w.turno; if (++vueltas >= A.rondas) break; }
+  const hasta = base.turno + A.turnosRivales;
+  for (let paso = 0; paso < A.pasosRonda && w.fase !== 'fin'; paso++) {
+    // se detiene antes de tirar, cuando ya pasaron los turnos ajenos pedidos o cuando le vuelve a tocar
+    if (w.fase === 'tirar' && w.turno > base.turno && (w.turno > hasta || jugadorEnTurno(w) === yo)) break;
     const q = quienesActuan(w);
     const id = q.length > 1 ? q[1] : q[0];
     let a;
