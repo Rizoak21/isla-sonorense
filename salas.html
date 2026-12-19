@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Salas en línea · Saguaro Hexagonal</title>
+<link rel="icon" href="arte/icono/icono.svg" type="image/svg+xml">
+<style>
+  :root { --fondo: #0B2F4D; --panel: #123E66; --tinta: #EAF2FB; --suave: #B5D4F4; --tenue: #7FA6CC; --oro: #C9A227; --oro-claro: #F7E08A; --cafe: #3A2A12; --crema: #FBF3DF; --rojo: #B3261E; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--fondo); color: var(--tinta); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { width: min(860px, 100%); margin: 0 auto; padding: 16px; }
+  h1 { font-family: Cambria, Georgia, serif; color: var(--oro-claro); margin: 0 0 4px; font-size: 1.7em; }
+  .nota { color: var(--suave); margin: 0 0 12px; font-size: 0.92em; }
+  button { cursor: pointer; border-radius: 8px; border: 1px solid #5C4210; padding: 0.45em 0.9em; min-height: 36px; font: inherit; font-weight: 700; background: var(--crema); color: var(--cafe); }
+  button.oro { background: linear-gradient(180deg, #F7E08A, #C9A227); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  input { background: var(--crema); color: var(--cafe); border: 1px solid #5C4210; border-radius: 8px; padding: 0.4em 0.6em; min-height: 36px; font: inherit; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  form input { flex: 1; min-width: 180px; }
+  .resumen { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .dato { background: var(--panel); border: 1px solid rgba(201, 162, 39, 0.5); border-radius: 10px; padding: 6px 12px; }
+  .dato b { color: var(--oro-claro); font-size: 1.2em; margin-right: 4px; }
+  .filtros { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .filtros button { background: var(--panel); color: var(--tinta); border-color: rgba(201, 162, 39, 0.5); font-weight: 400; }
+  .filtros button.sel { background: linear-gradient(180deg, #F7E08A, #C9A227); color: var(--cafe); font-weight: 700; }
+  .acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tarjeta { background: var(--panel); border: 1px solid rgba(201, 162, 39, 0.5); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .cab { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .etiqueta { border-radius: 999px; padding: 1px 9px; font-size: 0.8em; font-weight: 700; background: var(--crema); color: var(--cafe); }
+  .etiqueta.falla { background: #FFB4A9; }
+  .etiqueta.idea { background: #B6F0B0; }
+  .etiqueta.final { background: var(--oro-claro); }
+  .quien { font-weight: 700; }
+  .cuando { color: var(--tenue); font-size: 0.85em; margin-left: auto; }
+  .borrar { min-height: 28px; padding: 0 0.6em; font-size: 0.85em; }
+  .estrellas { color: var(--oro-claro); letter-spacing: 2px; }
+  .texto { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+  .texto small { color: var(--suave); display: block; font-weight: 700; }
+  .contexto { color: var(--tenue); font-size: 0.8em; margin-top: 6px; overflow-wrap: anywhere; }
+  #estado { min-height: 1.4em; }
+  @media (max-width: 520px) { .borrar { margin-left: auto; } .cuando { order: 5; width: 100%; margin-left: 0; } }
+  .error { color: #FFB4A9; }
+  .estado-sala { border-radius: 999px; padding: 1px 9px; font-size: 0.8em; font-weight: 700; color: var(--cafe); }
+  .estado-sala.jugando { background: #B6F0B0; }
+  .estado-sala.espera { background: var(--oro-claro); }
+  .estado-sala.terminada { background: var(--crema); }
+  .detalles { display: flex; gap: 6px 16px; flex-wrap: wrap; margin: 6px 0 0; color: var(--suave); font-size: 0.92em; }
+  .detalles b { color: var(--tinta); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Salas en línea</h1>
+  <p class="nota">Las salas que hay ahorita en el servidor. Solo cuántos y cómo van: sin código, nombres, cartas ni chat.</p>
+  <form id="entrar" autocomplete="off">
+    <input id="clave" type="password" placeholder="Clave del buzón" aria-label="Clave del buzón" autocomplete="current-password">
+    <button class="oro" type="submit">Ver salas</button>
+  </form>
+  <p id="estado" class="nota" aria-live="polite"></p>
+  <section id="salas" hidden>
+    <div class="resumen" id="resumen"></div>
+    <div class="acciones"><button type="button" id="recargar">Actualizar</button></div>
+    <div id="lista"></div>
+  </section>
+</main>
+<script type="module">
+import { urlServidor } from './web/red.js';
+
+// misma clave que comentarios.html (la del buzón): se pone una sola vez en este aparato
+const CLAVE = 'isla-sonorense:clave-buzon';
+const $ = (s) => document.querySelector(s);
+const base = () => `${urlServidor().replace(/^ws(s?):/, 'http$1:').replace(/\/+$/, '')}/salas`;
+const ESTADO = { espera: 'En espera', jugando: 'Jugando', terminada: 'Terminada' };
+
+const el = (tag, props = {}, ...hijos) => { const n = Object.assign(document.createElement(tag), props); n.append(...hijos.filter((h) => h != null)); return n; };
+const dato = (n, uno, varios) => el('div', { className: 'dato' }, el('b', { textContent: String(n) }), n === 1 ? uno : varios);
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+let desfase = 0; // reloj del servidor menos el de este aparato
+function hace(ms) {
+  const s = Math.max(0, Math.round((Date.now() + desfase - ms) / 1000));
+  if (s < 60) return 'hace un momento';
+  const m = Math.round(s / 60);
+  if (m < 60) return `hace ${plural(m, 'minuto', 'minutos')}`;
+  const h = Math.floor(m / 60);
+  return `hace ${plural(h, 'hora', 'horas')}${m % 60 ? ` ${m % 60} min` : ''}`;
+}
+const det = (etq, valor) => el('span', {}, `${etq} `, el('b', { textContent: valor }));
+
+function pintar(salas) {
+  const jugando = salas.filter((s) => s.estado === 'jugando');
+  $('#resumen').replaceChildren(
+    dato(salas.length, 'sala', 'salas'),
+    dato(jugando.length, 'jugando', 'jugando'),
+    dato(salas.reduce((t, s) => t + s.conectadas, 0), 'persona conectada', 'personas conectadas'),
+  );
+  $('#lista').replaceChildren(...(salas.length ? salas.map((s) => {
+    const humanos = s.asientos - s.bots;
+    const d = [
+      det('Personas:', `${s.conectadas} de ${s.personas} conectadas`),
+      det('Mesa:', `${s.asientos} asientos, ${plural(s.bots, 'bot', 'bots')}`),
+    ];
+    if (s.estado !== 'espera') {
+      d.push(s.fase === 'armado' ? det('Va en:', 'armado de la isla') : s.fase === 'colocacion' ? det('Va en:', 'casas iniciales') : det('Turno:', String(s.turno)));
+      d.push(det('Más alto:', `${s.puntosMax} de ${s.meta} puntos`));
+      if (s.empezo) d.push(det('Empezó:', hace(s.empezo)));
+    } else d.push(det('Meta:', `${s.meta} puntos`));
+    if (s.partidas > 1) d.push(det('Partidas:', String(s.partidas)));
+    if (s.cerrada) d.push(el('span', { textContent: 'Sala cerrada' }));
+    return el('article', { className: 'tarjeta' },
+      el('div', { className: 'cab' },
+        el('span', { className: `estado-sala ${s.estado}`, textContent: ESTADO[s.estado] || s.estado }),
+        el('span', { className: 'quien', textContent: humanos > 0 ? plural(humanos, 'asiento para personas', 'asientos para personas') : 'Solo bots' }),
+        el('span', { className: 'cuando', textContent: `Creada ${hace(s.creada)} · activa ${hace(s.actividad)}` })),
+      el('div', { className: 'detalles' }, ...d));
+  }) : [el('p', { className: 'nota', textContent: 'No hay salas abiertas ahorita.' })]));
+}
+
+async function cargar() {
+  const clave = localStorage.getItem(CLAVE);
+  if (!clave) { $('#estado').textContent = 'Escribe la clave del buzón (la misma de comentarios.html).'; return; }
+  $('#estado').textContent = 'Cargando…';
+  $('#estado').className = 'nota';
+  try {
+    const r = await fetch(`${base()}?clave=${encodeURIComponent(clave)}`, { cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+    desfase = (j.ahora || Date.now()) - Date.now();
+    $('#estado').textContent = `Actualizado a las ${new Date().toLocaleTimeString('es-MX', { timeStyle: 'short' })}`;
+    $('#entrar').hidden = true;
+    $('#salas').hidden = false;
+    pintar(j.salas || []);
+  } catch (err) {
+    $('#estado').textContent = err.message === 'Failed to fetch' ? 'No se pudo llegar al servidor. ¿Hay internet?' : err.message;
+    $('#estado').className = 'nota error';
+    if (/Clave/.test(err.message)) { localStorage.removeItem(CLAVE); $('#entrar').hidden = false; $('#salas').hidden = true; }
+  }
+}
+
+$('#entrar').onsubmit = (ev) => { ev.preventDefault(); const k = $('#clave').value.trim(); if (!k) return; localStorage.setItem(CLAVE, k); $('#clave').value = ''; cargar(); };
+$('#recargar').onclick = cargar;
+cargar();
+setInterval(() => { if (!document.hidden && !$('#salas').hidden) cargar(); }, 30_000);
+</script>
+</body>
+</html>

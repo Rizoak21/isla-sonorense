@@ -4,7 +4,7 @@
 //
 // pid = persona en la sala (la reconoce su llave); jid = asiento en la partida ('j1'…'j6').
 
-import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId } from '../motor/reglas.js';
+import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId, puntos } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { COLORES, RECURSOS } from '../motor/datos.js';
 import { REGLAS_DEFECTO, TIEMPOS_SALA, venceTrasContra, NIVELES, limpiarReglas, configDeReglas, limpiarNombre, colorValido } from '../motor/sala.js';
@@ -677,6 +677,29 @@ export class Sala {
     const m = { n: (d.chatN = (d.chatN || 0) + 1), pid, de: jid || pid, nombre: jug?.nombre || p.nombre, color: jug?.color || p.color, hora: ahora, ...contenido };
     d.chat = (d.chat || []).concat(m).slice(-CHAT.guardados);
     for (const otro of Object.keys(d.personas)) this.enviar(otro, { t: 'chat', m });
+  }
+
+  /** Lo que ve el creador en salas.html: cuántos hay y cómo va, sin código, nombres, cartas ni chat. */
+  resumen() {
+    const d = this.datos;
+    if (!d) return null;
+    const P = d.partida;
+    const personas = Object.values(d.personas);
+    const r = {
+      estado: !P ? 'espera' : P.e.fase === 'fin' ? 'terminada' : 'jugando',
+      creada: d.creada, actividad: d.actividad, partidas: d.partidas || 0,
+      personas: personas.length, conectadas: personas.filter((p) => p.conectado).length,
+      asientos: d.asientos.length, bots: d.asientos.filter((a) => a.tipo === 'bot').length,
+      cerrada: d.cerrada, meta: d.reglas.puntos,
+    };
+    if (P) {
+      // solo los puntos que se ven en la mesa (sin monumentos ocultos)
+      r.turno = P.e.turno;
+      r.fase = P.e.fase;
+      r.puntosMax = Math.max(0, ...P.e.jugadores.map((j) => puntos(P.e, j.id, { incluirOcultos: P.e.fase === 'fin' })));
+      r.empezo = P.empezo;
+    }
+    return r;
   }
 
   error(pid, texto) { this.enviar(pid, { t: 'error', texto }); }

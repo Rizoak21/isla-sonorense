@@ -5,11 +5,12 @@
 //   POST /comentarios          un comentario de un jugador (texto JSON; lo guarda el buzón)
 //   GET  /comentarios?clave=…  los comentarios (solo con la clave CLAVE_BUZON: npx wrangler secret put CLAVE_BUZON)
 //   POST /comentarios/borrar   { clave, ids } borra los ya leídos
+//   GET  /salas?clave=…        salas activas, sin código ni nombres (misma clave CLAVE_BUZON; lo lee salas.html)
 //   GET /             estado del servidor (para revisar que está vivo)
 
 import { DurableObject } from 'cloudflare:workers';
 import { Sala } from './sala.js';
-import { codigoValido } from '../motor/sala.js';
+import { codigoValido, TIEMPOS_SALA } from '../motor/sala.js';
 import { limpiarComentario, LIMITES_BUZON } from './buzon.js';
 
 const ENCABEZADOS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'text/plain; charset=utf-8' };
@@ -40,6 +41,11 @@ export default {
       return stub.fetch(req);
     }
     if (url.pathname.startsWith('/comentarios')) return comentarios(req, env, url);
+    if (url.pathname === '/salas' && req.method === 'GET') {
+      if (!env.CLAVE_BUZON) return respuesta({ error: 'Falta poner la clave (npx wrangler secret put CLAVE_BUZON)' }, 503);
+      if (!claveCorrecta(env, url.searchParams.get('clave'))) return respuesta({ error: 'Clave incorrecta' }, 403);
+      return respuesta({ ahora: Date.now(), salas: await env.REGISTRO.get(env.REGISTRO.idFromName('registro')).lista(Date.now()) });
+    }
     if (url.pathname === '/') return new Response('Saguaro Hexagonal: servidor de salas en línea', { headers: ENCABEZADOS });
     return new Response('No existe', { status: 404, headers: ENCABEZADOS });
   },
@@ -109,6 +115,28 @@ export class BuzonDO extends DurableObject {
   }
 }
 
+/** Registro de salas activas para salas.html: un resumen por sala, sin código ni nombres. La llave de cada fila
+ *  es el id interno del objeto de la sala, que no sirve para entrar. */
+export class RegistroDO extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS salas (id TEXT PRIMARY KEY, actividad INTEGER NOT NULL, datos TEXT NOT NULL)');
+  }
+
+  anotar(id, r) {
+    this.sql.exec('INSERT OR REPLACE INTO salas (id, actividad, datos) VALUES (?, ?, ?)', id, r.actividad, JSON.stringify(r));
+  }
+
+  quitar(id) { this.sql.exec('DELETE FROM salas WHERE id = ?', id); }
+
+  lista(ahora) {
+    // por si una sala se borró sin avisar: fuera las que ya pasaron su tiempo sin actividad
+    this.sql.exec('DELETE FROM salas WHERE actividad < ?', ahora - TIEMPOS_SALA.inactiva - 60_000);
+    return this.sql.exec('SELECT datos FROM salas ORDER BY actividad DESC').toArray().map((f) => JSON.parse(f.datos));
+  }
+}
+
 export class SalaDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -134,6 +162,8 @@ export class SalaDO extends DurableObject {
     if (s.borrar) {
       for (const ws of this.ctx.getWebSockets()) { try { ws.close(4001, 'sala cerrada'); } catch { /* ya cerrada */ } }
       this.sala = null;
+      this.anotado = null;
+      await this.registro((r) => r.quitar(this.ctx.id.toString()));
       await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
       return;
@@ -141,6 +171,18 @@ export class SalaDO extends DurableObject {
     this.sql.exec('INSERT OR REPLACE INTO sala (id, datos) VALUES (1, ?)', JSON.stringify(s.datos));
     const prox = s.proximo();
     if (prox != null) await this.ctx.storage.setAlarm(Math.max(prox, Date.now() + 50));
+    // al registro solo si cambió algo (la actividad, a lo más una vez por minuto)
+    const r = s.resumen();
+    const sinHora = JSON.stringify({ ...r, actividad: 0 });
+    if (!this.anotado || this.anotado.sinHora !== sinHora || r.actividad - this.anotado.actividad >= 60_000) {
+      this.anotado = { sinHora, actividad: r.actividad };
+      await this.registro((reg) => reg.anotar(this.ctx.id.toString(), r));
+    }
+  }
+
+  /** El registro es solo para mirar: si falla, la sala sigue igual. */
+  async registro(f) {
+    try { await f(this.env.REGISTRO.get(this.env.REGISTRO.idFromName('registro'))); } catch (err) { console.error('registro', err); }
   }
 
   enviar(pid, msg) {

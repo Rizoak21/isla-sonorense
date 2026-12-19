@@ -437,3 +437,25 @@ test('sala: revancha al terminar — directa con las mismas reglas, o de vuelta 
   assert.equal(sala.datos.partida.e.jugadores.filter((j) => j.tipo === 'humano').length, 1);
   assert.ok(buzon[host].some((x) => x.t === 'aviso' && /Revancha/.test(x.texto)));
 });
+
+test('sala: resumen para el listado del creador (sin código, nombres, llaves ni chat)', () => {
+  const { sala, host, ana } = crearConInvitados();
+  sala.mensaje(ana, { t: 'chat', texto: 'secreto de Ana' }, 1500);
+  let r = sala.resumen();
+  assert.equal(r.estado, 'espera');
+  assert.equal(r.personas, 2);
+  assert.equal(r.conectadas, 2);
+  assert.equal(r.asientos, 4);
+  assert.equal(r.bots, 1);
+  assert.equal(r.meta, 10);
+  const texto = JSON.stringify(r);
+  for (const x of ['K7MQ2', 'Rizo', 'Ana', 'secreto', LLAVE('a')]) assert.ok(!texto.includes(x), `el resumen no lleva ${x}`);
+  sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 2000);
+  sala.mensaje(host, { t: 'iniciar' }, 2100);
+  r = sala.resumen();
+  assert.equal(r.estado, 'jugando');
+  assert.equal(r.bots, 2, 'el asiento abierto se llenó con un bot');
+  assert.equal(r.puntosMax, 0);
+  assert.equal(typeof r.turno, 'number');
+  assert.equal(armar().sala.resumen(), null, 'sala que no existe');
+});

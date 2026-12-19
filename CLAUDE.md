@@ -327,6 +327,12 @@ SQLite después de cada jugada.
   (`{ clave, ids }`); la clave es el secreto `CLAVE_BUZON` de Cloudflare (sin él, leer responde 503). Migración `v2` en
   `wrangler.toml` crea `BuzonDO`. Para probar en local: archivo `.dev.vars` con `CLAVE_BUZON=…` (no va al repositorio).
 - La sala se borra 6 h sin actividad o media hora después de terminar. Freno a quien prueba muchos códigos.
+- **Salas activas para el creador (hecho, 19-dic-2026, Rizo):** `salas.html` (https://rizoak21.github.io/isla-sonorense/salas.html)
+  con la misma clave del buzón: cuántas salas hay, cuáles juegan, personas conectadas y, por sala, estado (espera, jugando,
+  terminada), asientos, bots, turno o fase, puntaje visible más alto, meta y última actividad. **Sin código, nombres, cartas
+  ni chat, y no deja entrar a ver** (Rizo lo decidió así). Servidor: `GET /salas?clave=…`; cada `SalaDO` anota
+  `Sala.resumen()` en el Durable Object `RegistroDO` (migración `v3`) por su id interno, no por el código. Pendiente
+  aparte: hoy quien tiene el código puede entrar de espectador a una partida empezada sin que nadie se entere y lee el chat.
 - Probar en la PC: `npm run servidor` (wrangler dev, puerto 8787) y abrir el juego con `?servidor=ws://localhost:8787`
   (se queda guardado en ese navegador). Publicar: `npm run publicar` y poner la dirección `wss://…` en
   `SERVIDOR_PUBLICADO` de `web/red.js`.
