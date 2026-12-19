@@ -558,9 +558,10 @@ function moverMapache(e, jug, { hex }) {
 }
 
 /**
- * Robo. Si roba un bot, se lleva una carta al azar en ese momento. Si roba una persona, las cartas de la
- * víctima se revuelven y pasan a la fase 'robarCarta': quien roba las ve boca abajo y elige una. Si la
- * víctima también es persona, antes tiene unos segundos para acomodarlas (el servidor lleva esos relojes).
+ * Robo. Entre bots, se lleva una carta al azar en ese momento. Si roba o es robada una persona, las cartas
+ * de la víctima se revuelven y pasan a la fase 'robarCarta': quien roba las ve boca abajo y elige una. Si la
+ * víctima es persona, antes tiene unos segundos para acomodarlas (en línea el servidor lleva esos relojes).
+ * Un bot que roba elige una posición al azar: nunca ve el orden.
  */
 function robar(e, jug, { victima }) {
   const posibles = victimasPosibles(e);
@@ -568,7 +569,7 @@ function robar(e, jug, { victima }) {
   const v = jugadorPorId(e, victima);
   const azar = crearAzar(e.semilla);
   const mano = RECURSOS.flatMap((x) => Array(v.recursos[x]).fill(x));
-  if (jug.tipo !== 'humano') {
+  if (jug.tipo !== 'humano' && v.tipo !== 'humano') {
     const r = azar.elegir(mano);
     e.semilla = azar.semilla;
     return llevarseCarta(e, jug, v, r, null);

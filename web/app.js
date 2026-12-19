@@ -834,7 +834,7 @@ function avanzar() {
     const r = await pedirJugada(id);
     if (app.e.version !== version || !juegaSolo(id)) return; // el estado cambió mientras pensaba
     jugarBot(id, r.accion);
-  }, e.fase === 'descartar' ? 250 : vel().paso);
+  }, e.fase === 'descartar' ? 250 : e.fase === 'robarCarta' ? Math.max(1000, vel().paso) : vel().paso);
 }
 
 /** Armado a mano contra bots: 20 s para empezar la espiral y 10 s por ficha; si no, el sistema pone una al azar. */
@@ -1327,7 +1327,10 @@ function pintar() {
   if (app.auto) { /* el bot decide descartes y robos */ }
   else if (e.fase === 'descartar' && e.descartes[yo] != null && !app.ocupado) abrirDescarte();
   else if (e.fase === 'robar' && jugadorEnTurno(e) === yo && !app.ocupado) elegirVictima();
-  if (!app.auto && (app.roboRev || (e.fase === 'robarCarta' && [e.robo.ladron, e.robo.victima].includes(yo)))) ventanaRobo(v);
+  const roboMio = e.fase === 'robarCarta' && [e.robo.ladron, e.robo.victima].includes(yo);
+  // empezó otro robo mientras se veía la carta del anterior: manda el nuevo (su reloj ya corre)
+  if (roboMio && app.roboRev) { clearTimeout(app.roboCierre); app.roboRev = null; }
+  if (!app.auto && (app.roboRev || roboMio)) ventanaRobo(v);
   else if (modalAbierto('roboCartas')) cerrarRobo();
   if (app.oferta) pintarOferta();
   if (app.yo) ofertaRecibida();
@@ -1759,8 +1762,10 @@ function ventanaRobo(v) {
     const clave = `${e.turno}:${e.bitacora.length}:${r.etapa}`;
     if (app.roboClave !== clave) {
       app.roboClave = clave; app.roboSel = null; app.roboApunta = null;
-      // contra bots el reloj de 15 s para elegir lo lleva este aparato
-      app.roboVence = !app.enLinea && r.etapa === 'elegir' && r.ladron === yo ? Date.now() + TIEMPOS_SALA.roboElegir : null;
+      // contra bots los relojes los lleva este aparato: 15 s para elegir o 10 s para acomodar si te roba un bot
+      app.roboVence = app.enLinea ? null
+        : r.etapa === 'elegir' && r.ladron === yo ? Date.now() + TIEMPOS_SALA.roboElegir
+        : r.etapa === 'acomodar' && r.victima === yo ? Date.now() + TIEMPOS_SALA.roboAcomodar : null;
     }
     d = { ladron: r.ladron, victima: r.victima, etapa: r.etapa, n: cartasEnRobo(v), orden: Array.isArray(r.orden) ? r.orden.slice() : null, apunta: r.ladron === yo && app.roboApunta != null ? app.roboApunta : r.apunta };
     app.roboUltimo = d;
@@ -1778,7 +1783,8 @@ function ventanaRobo(v) {
     if (d.etapa === 'elegir') { ayuda = 'Toca una carta para subirla; tócala otra vez o usa el botón.'; botones = `<button class="oro" id="rb-robar" ${d.apunta == null ? 'disabled' : ''}>Robar esta carta</button>`; }
   } else {
     titulo = d.etapa === 'acomodar' ? `${nombre(d.ladron)} te va a robar una carta` : `${nombre(d.ladron)} está eligiendo…`;
-    nota = d.etapa === 'acomodar' ? `Acomódalas como quieras: ${nombre(d.ladron)} las verá boca abajo, en este orden.` : 'La carta que señala se ve levantada. Ya no puedes moverlas.';
+    nota = d.etapa === 'acomodar' ? `Acomódalas como quieras: ${nombre(d.ladron)} las verá boca abajo, en este orden.`
+      : d.apunta == null ? 'Ya no puedes moverlas. La carta que señale se verá levantada.' : 'La carta que señala se ve levantada. Ya no puedes moverlas.';
     if (d.etapa === 'acomodar') { ayuda = 'Toca dos cartas para cambiarlas de lugar.'; botones = '<button class="sec" id="rb-revolver">Revolver</button><button class="oro" id="rb-listo">Listo</button>'; }
   }
   const cartas = Array.from({ length: d.n }, (_, i) => {
@@ -1791,8 +1797,11 @@ function ventanaRobo(v) {
     const num = caras && !rev && d.etapa === 'acomodar' ? `<span class="num">${i + 1}</span>` : '';
     return `<button type="button" class="${clases}" data-i="${i}" aria-label="${etiqueta}">${rec ? `<span class="pic" style="background-image:url(arte/terrenos/${rec}.webp)"></span><span class="nom">${NOMBRE_RECURSO[rec]}</span>` : ''}${num}</button>`;
   }).join('');
-  const franja = rev ? `<div class="robo-franja ${soyLadron ? 'ganas' : 'pierdes'}">${soyLadron ? `Te quedas con 1 ${NOMBRE_RECURSO[rev.recurso].toLowerCase()} de ${nombre(d.victima)}` : `${nombre(d.ladron)} se llevó tu ${NOMBRE_RECURSO[rev.recurso].toLowerCase()}`}</div>` : '<div class="reloj robo-reloj"><div class="barra"></div><span></span></div>';
-  const html = `<h2>${titulo}</h2><p class="nota">${nota}</p><div class="robo-fila">${cartas}</div>${franja}<div class="botones robo-botones">${ayuda ? `<span class="robo-ayuda">${ayuda}</span>` : ''}${botones}</div>`;
+  // contra bots, mientras el bot elige no hay reloj ni botones: la ventana queda sin franjas vacías
+  const conReloj = app.enLinea || app.roboVence;
+  const franja = rev ? `<div class="robo-franja ${soyLadron ? 'ganas' : 'pierdes'}">${soyLadron ? `Te quedas con 1 ${NOMBRE_RECURSO[rev.recurso].toLowerCase()} de ${nombre(d.victima)}` : `${nombre(d.ladron)} se llevó tu ${NOMBRE_RECURSO[rev.recurso].toLowerCase()}`}</div>` : conReloj ? '<div class="reloj robo-reloj"><div class="barra"></div><span></span></div>' : '';
+  const pie = ayuda || botones ? `<div class="botones robo-botones">${ayuda ? `<span class="robo-ayuda">${ayuda}</span>` : ''}${botones}</div>` : '';
+  const html = `<h2>${titulo}</h2><p class="nota">${nota}</p><div class="robo-fila">${cartas}</div>${franja}${pie}`;
   if (!modalAbierto('roboCartas')) { abrirModal('', { cerrable: false, clase: 'ancho robo' }); $('#modal').dataset.tipo = 'roboCartas'; }
   const caja = $('#modal-caja');
   if (caja.dataset.html !== html) {
@@ -1847,7 +1856,7 @@ function tocarCartaRobo(i) {
   }
 }
 
-/** Barra del reloj; contra bots, al acabarse se lleva la carta levantada o una al azar. */
+/** Barra del reloj; contra bots, al acabarse se lleva la carta levantada o una al azar (o quedan como estaban). */
 function pintarRelojRobo() {
   if (!modalAbierto('roboCartas')) { clearInterval(app.roboTic); app.roboTic = null; return; }
   if (app.roboRev) return;
@@ -1856,9 +1865,9 @@ function pintarRelojRobo() {
   const total = (e.robo?.etapa === 'acomodar' ? TIEMPOS_SALA.roboAcomodar : TIEMPOS_SALA.roboElegir) / 1000;
   if (b) { b.style.width = `${seg == null ? 100 : (seg / total) * 100}%`; b.classList.toggle('poco', seg != null && seg <= 3); }
   if (t) t.textContent = seg == null ? '' : `${seg} s`;
-  if (!app.enLinea && seg === 0 && e.fase === 'robarCarta' && e.robo.ladron === app.yo && !app.ocupado) {
+  if (!app.enLinea && seg === 0 && e.fase === 'robarCarta' && quienesActuan(e)[0] === app.yo && !app.ocupado) {
     app.roboVence = null;
-    jugar({ tipo: 'elegirCarta' });
+    jugar({ tipo: e.robo.etapa === 'acomodar' ? 'listoCartas' : 'elegirCarta' });
   }
 }
 

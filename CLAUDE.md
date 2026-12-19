@@ -292,7 +292,9 @@ muchos tratos no gana más que uno que no trata: los tratos con los bots no son 
   toque (o "Robar esta carta") se la lleva; 15 s, y al acabarse se lleva la levantada o una al azar. Si la víctima
   también es persona, antes tiene 10 s para acomodarlas (toca dos para cambiarlas, Revolver, Listo) y luego ve cuál
   señala quien roba (levantada con aro rojo). Solo esa carta se voltea, para los dos; los demás ven el aviso de siempre.
-  Cuando roba un bot, se lleva una al azar al instante. Motor: fase `robarCarta` (`e.robo`, acciones `acomodarCartas`,
+  **Cuando un bot te roba (19-dic-2026, Rizo: "para que se vea más humano"):** igual que entre personas: tienes 10 s
+  para acomodar tus cartas (Listo, o se quedan como están), luego el bot levanta una al azar (la ves con aro rojo) y
+  al segundo se la lleva; nunca ve el orden. Entre bots, al azar al instante. Motor: fase `robarCarta` (`e.robo`, acciones `acomodarCartas`,
   `listoCartas`, `apuntarCarta`, `elegirCarta`); el orden solo lo ve la víctima. Tiempos en `TIEMPOS_SALA` (`motor/sala.js`).
 - **Modo automático:** botón con robot junto al menú; el bot Medio juega por ti (también descartes y robos)
   hasta que lo vuelves a tocar. Se apaga solo al empezar o continuar una partida.

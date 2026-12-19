@@ -3,7 +3,7 @@ import { RECURSOS, COSTOS } from '../motor/datos.js';
 import { accionesLegales, terminosTrato, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco, largoCamino } from '../motor/reglas.js';
 import {
   PESOS_MEDIO as P, produccion, valorVertice, valorCamino, pipsHex, faltantes, mejorObjetivo, objetivos, valorMano,
-  cercaDeGanar, gananciaOferta, gananciaTrato, proponerTrato, destinosSimples, contrasPosibles,
+  cercaDeGanar, gananciaOferta, gananciaTrato, proponerTrato, destinosSimples, contrasPosibles, jugadaRobo,
 } from './valor.js';
 
 const mejorPor = (lista, f) => {
@@ -34,6 +34,7 @@ export function elegirAccion(e, yo) {
       return mejorPor(de('caminoGratis'), (a) => valorCamino(e, yo, a.id, prod) + Math.random() * 0.01);
     }
     case 'construccionEspecial': return construirAlgo(e, yo, legales, { especial: true }) || { tipo: 'pasar' };
+    case 'robarCarta': return jugadaRobo(legales);
     case 'principal': {
       if (!enTurno) {
         if (de('responderOferta').length) return contestarOferta(e, yo, de('responderOferta'));

@@ -7,9 +7,9 @@
 import { RECURSOS, COSTOS } from '../motor/datos.js';
 import { crearAzar } from '../motor/azar.js';
 import {
-  accionesLegales, terminosTrato, aplicar, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco,
+  accionesLegales, quienesActuan, terminosTrato, aplicar, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco,
 } from '../motor/reglas.js';
-import { produccion, valorVertice, valorCamino, pipsHex, cercaDeGanar, proponerTrato, contrasPosibles } from './valor.js';
+import { produccion, valorVertice, valorCamino, pipsHex, cercaDeGanar, proponerTrato, contrasPosibles, jugadaRobo } from './valor.js';
 import { PESOS_DIFICIL, valorJugador, valorManoCompleta, valorCartaEsperada } from './evaluar.js';
 import { estimarManos, probDesarrollo, puntosEstimados, lider } from './cartas.js';
 import { determinizar } from './mundo.js';
@@ -49,6 +49,7 @@ export function elegirAccion(e, yo) {
     case 'robar': return mejorPor(de('robar'), (a) => valorRobo(e, yo, a.victima));
     case 'caminosGratis': return mejorPor(de('caminoGratis'), (a) => valorTras(e, yo, a));
     case 'construccionEspecial': return mejorJugada(e, yo, legales, { tipo: 'pasar' }).accion;
+    case 'robarCarta': return jugadaRobo(legales);
     case 'principal': {
       if (!enTurno) {
         if (de('responderOferta').length) return contestarOferta(e, yo, de('responderOferta'));
@@ -78,13 +79,17 @@ export function valorTras(vista, yo, accion) {
     extra = valorCartaEsperada(probDesarrollo(vista, yo));
   }
   // pasos que siguen en el mismo turno
-  for (let k = 0; k < 4 && r.fase !== 'fin'; k++) {
+  for (let k = 0; k < 6 && r.fase !== 'fin'; k++) {
     if (r.fase === 'mapache') {
       const h = mejorPor(accionesLegales(r, yo), (a) => valorMapache(r, yo, a.hex));
       r = aplicar(r, yo, h).estado;
     } else if (r.fase === 'robar') {
       const v = mejorPor(accionesLegales(r, yo), (a) => valorRobo(r, yo, a.victima));
       r = aplicar(r, yo, v).estado;
+    } else if (r.fase === 'robarCarta') {
+      // si le roba a una persona: ella acomoda y el bot toma una al azar
+      const quien = quienesActuan(r)[0];
+      r = aplicar(r, quien, jugadaRobo(accionesLegales(r, quien))).estado;
     } else if (r.fase === 'caminosGratis') {
       const c = mejorPor(accionesLegales(r, yo), (a) => valorCamino(r, yo, a.id, produccion(r, yo)) + 0.01 * Math.random());
       r = aplicar(r, yo, c).estado;

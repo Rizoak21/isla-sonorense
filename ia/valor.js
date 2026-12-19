@@ -259,3 +259,14 @@ export function destinosSimples(e, jugId, oferta) {
 }
 
 export { totalCartas, tasaBanco };
+
+/**
+ * Robo boca abajo: la víctima deja sus cartas como están y quien roba toma una al azar (el bot nunca ve el
+ * orden, así que da igual cómo las acomodó la persona).
+ */
+export function jugadaRobo(legales) {
+  const listo = legales.find((a) => a.tipo === 'listoCartas');
+  if (listo) return listo;
+  const cartas = legales.filter((a) => a.tipo === 'elegirCarta');
+  return cartas[Math.floor(Math.random() * cartas.length)] || legales[0];
+}

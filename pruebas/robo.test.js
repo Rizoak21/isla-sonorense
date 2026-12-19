@@ -6,6 +6,7 @@ import { crearPartida, aplicar, quienesActuan, accionesLegales, jugadorPorId, ca
 import { vistaPara } from '../motor/vista.js';
 import { RECURSOS } from '../motor/datos.js';
 import { elegirAccion } from '../ia/medio.js';
+import { elegirJugada } from '../ia/bots.js';
 
 /** Juega con el bot Medio por todos hasta que alguien de `ladrones` llega a la fase pedida. */
 function hastaRobo(tipos, semilla) {
@@ -63,7 +64,7 @@ test('robo entre personas: acomodar, levantar y elegir boca abajo', () => {
   assert.equal(vistaPara(e, otro).bitacora.at(-1).datos.recurso, undefined);
 });
 
-test('persona le roba a un bot: elige boca abajo sin esperar; bot roba al instante', () => {
+test('persona le roba a un bot: elige boca abajo sin esperar; entre bots, al instante', () => {
   let e = null;
   for (let s = 1; !e && s < 60; s++) {
     const x = hastaRobo(['humano', 'bot', 'bot'], s);
@@ -74,7 +75,7 @@ test('persona le roba a un bot: elige boca abajo sin esperar; bot roba al instan
   const n = cartasEnRobo(e);
   e = aplicar(e, 'j1', { tipo: 'elegirCarta', posicion: n - 1 }).estado;
   assert.equal(e.robo, null);
-  // un bot nunca pasa por la fase boca abajo
+  // entre bots nunca se pasa por la fase boca abajo
   for (let s = 1; s < 15; s++) {
     let x = crearPartida({ jugadores: ['a', 'b', 'c'].map((id) => ({ id, nombre: id, tipo: 'bot', dificultad: 'medio' })), semilla: s });
     for (let k = 0; k < 3000 && x.fase !== 'fin'; k++) {
@@ -83,4 +84,37 @@ test('persona le roba a un bot: elige boca abajo sin esperar; bot roba al instan
       x = aplicar(x, id, elegirAccion(vistaPara(x, id), id) || accionesLegales(x, id)[0]).estado;
     }
   }
+});
+
+test('un bot le roba a una persona: ella acomoda, el bot levanta una al azar y se la lleva', () => {
+  let e = null;
+  for (let s = 1; !e && s < 60; s++) {
+    const x = hastaRobo(['humano', 'bot', 'bot'], s);
+    if (x && x.robo.victima === 'j1') e = x;
+  }
+  assert.ok(e, 'no se llegó a un robo de un bot a la persona');
+  const { ladron } = e.robo;
+  assert.equal(e.robo.etapa, 'acomodar');
+  assert.deepEqual(quienesActuan(e), ['j1']);
+  // el bot no ve el orden
+  assert.deepEqual(vistaPara(e, ladron).robo.orden, { quedan: total(jugadorPorId(e, 'j1')) });
+  e = aplicar(e, 'j1', { tipo: 'acomodarCartas', orden: e.robo.orden.slice().reverse() }).estado;
+  e = aplicar(e, 'j1', { tipo: 'listoCartas' }).estado;
+  assert.deepEqual(quienesActuan(e), [ladron]);
+  // como una persona: primero levanta una (la víctima la ve) y luego se la lleva
+  for (const nivel of ['principiante', 'medio', 'dificil', 'diablo']) {
+    const a1 = elegirJugada(vistaPara(e, ladron), ladron, nivel, { tiempoMs: 20 });
+    assert.equal(a1.tipo, 'apuntarCarta', nivel);
+    const e2 = aplicar(e, ladron, a1).estado;
+    assert.equal(vistaPara(e2, 'j1').robo.apunta, a1.posicion);
+    const a2 = elegirJugada(vistaPara(e2, ladron), ladron, nivel, { tiempoMs: 20 });
+    assert.deepEqual(a2, { tipo: 'elegirCarta', posicion: a1.posicion }, nivel);
+    const e3 = aplicar(e2, ladron, a2).estado;
+    assert.equal(e3.robo, null);
+    assert.equal(e3.bitacora.at(-1).datos.posicion, a1.posicion);
+  }
+  // la posición que levanta es al azar: no siempre la primera
+  const vistas = new Set();
+  for (let k = 0; k < 60; k++) vistas.add(elegirJugada(vistaPara(e, ladron), ladron, 'medio').posicion);
+  if (cartasEnRobo(e) > 1) assert.ok(vistas.size > 1);
 });

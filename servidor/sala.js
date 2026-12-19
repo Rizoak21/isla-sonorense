@@ -526,7 +526,9 @@ export class Sala {
     const id = actuan.filter((x) => this.juegaSolo(x) && !(e.comercio && x !== e.comercio.de)).find((x) => !(e.comercio && x === e.comercio.de && pendientesOferta));
     if (!id) P.botEn = null;
     else if (!P.botEn || P.botEn.id !== id || P.botEn.version !== e.version) {
-      P.botEn = { id, version: e.version, cuando: ahora + (e.fase === 'descartar' ? 250 : vel.paso) + (conDados ? vel.dados : 0) };
+      // en el robo boca abajo el bot se toma un momento para que se vea la carta que levanta
+      const paso = e.fase === 'descartar' ? 250 : e.fase === 'robarCarta' ? Math.max(1000, vel.paso) : vel.paso;
+      P.botEn = { id, version: e.version, cuando: ahora + paso + (conDados ? vel.dados : 0) };
     }
   }
 

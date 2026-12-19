@@ -247,7 +247,7 @@ function hastaRoboEntreHumanos() {
     const P = () => sala.datos.partida;
     const humanos = { [host]: 'j1', [ana]: P().jugadorDe[ana] };
     let t = 2200, s = 0;
-    const roboEntreHumanos = () => P().e.fase === 'robarCarta' && P().e.robo.etapa === 'acomodar';
+    const roboEntreHumanos = () => P().e.fase === 'robarCarta' && P().e.robo.etapa === 'acomodar' && Object.values(humanos).includes(P().e.robo.ladron);
     for (let i = 0; i < 20000 && !roboEntreHumanos() && P().e.fase !== 'fin'; i++) {
       let jugo = false;
       for (const [pid, jid] of Object.entries(humanos)) {
