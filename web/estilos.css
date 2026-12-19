@@ -88,6 +88,12 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 .check input { width: 18px; height: 18px; accent-color: var(--oro); flex: none; margin: 0; }
 .botones { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: clamp(10px, 2vh, 18px); }
 .portada-caja { width: min(720px, 100%); }
+.pie-legal { margin: clamp(4px, 1.4vh, 12px) 0 -6px; text-align: center; font-size: 0.82em; color: var(--suave); }
+button.enlace { background: none; border: 0; box-shadow: none; padding: 0.45em 0.4em; min-height: 32px; font: inherit; color: var(--oro-claro); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.aviso-legal p { margin: 0 0 8px; line-height: 1.4; }
+.modal.legal .modal-marco { width: min(620px, 100%); }
+.modal.legal h2 { min-height: 1.9em; margin-bottom: 2px; }
+.aviso-legal p:first-child { margin-right: 40px; }
 .opciones-portada { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 2vw, 18px); }
 .opcion-portada { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: clamp(10px, 2.5vh, 20px) 14px; min-height: clamp(96px, 26vh, 150px); border-radius: 14px; text-align: center; }
 .opcion-portada b { font-size: clamp(18px, 2.6vw, 24px); }

@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="47b2be6b">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '47b2be6b' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=47b2be6b">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=47b2be6b","./motor/datos.js":"./motor/datos.js?v=47b2be6b","./motor/reglas.js":"./motor/reglas.js?v=47b2be6b","./motor/sala.js":"./motor/sala.js?v=47b2be6b","./motor/tablero.js":"./motor/tablero.js?v=47b2be6b","./motor/vista.js":"./motor/vista.js?v=47b2be6b","./web/app.js":"./web/app.js?v=47b2be6b","./web/chat.js":"./web/chat.js?v=47b2be6b","./web/comentarios.js":"./web/comentarios.js?v=47b2be6b","./web/dados.js":"./web/dados.js?v=47b2be6b","./web/piezas.js":"./web/piezas.js?v=47b2be6b","./web/red.js":"./web/red.js?v=47b2be6b","./web/tablero-svg.js":"./web/tablero-svg.js?v=47b2be6b","./web/textos.js":"./web/textos.js?v=47b2be6b","./web/ui.js":"./web/ui.js?v=47b2be6b","./ia/bots.js":"./ia/bots.js?v=47b2be6b","./ia/cartas.js":"./ia/cartas.js?v=47b2be6b","./ia/diablo.js":"./ia/diablo.js?v=47b2be6b","./ia/dificil.js":"./ia/dificil.js?v=47b2be6b","./ia/evaluar.js":"./ia/evaluar.js?v=47b2be6b","./ia/medio.js":"./ia/medio.js?v=47b2be6b","./ia/mundo.js":"./ia/mundo.js?v=47b2be6b","./ia/principiante.js":"./ia/principiante.js?v=47b2be6b","./ia/valor.js":"./ia/valor.js?v=47b2be6b","./ia/worker.js":"./ia/worker.js?v=47b2be6b"}}</script>
+<meta name="version" content="4238f62d">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '4238f62d' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=4238f62d">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=4238f62d","./motor/datos.js":"./motor/datos.js?v=4238f62d","./motor/reglas.js":"./motor/reglas.js?v=4238f62d","./motor/sala.js":"./motor/sala.js?v=4238f62d","./motor/tablero.js":"./motor/tablero.js?v=4238f62d","./motor/vista.js":"./motor/vista.js?v=4238f62d","./web/app.js":"./web/app.js?v=4238f62d","./web/chat.js":"./web/chat.js?v=4238f62d","./web/comentarios.js":"./web/comentarios.js?v=4238f62d","./web/dados.js":"./web/dados.js?v=4238f62d","./web/piezas.js":"./web/piezas.js?v=4238f62d","./web/red.js":"./web/red.js?v=4238f62d","./web/tablero-svg.js":"./web/tablero-svg.js?v=4238f62d","./web/textos.js":"./web/textos.js?v=4238f62d","./web/ui.js":"./web/ui.js?v=4238f62d","./ia/bots.js":"./ia/bots.js?v=4238f62d","./ia/cartas.js":"./ia/cartas.js?v=4238f62d","./ia/diablo.js":"./ia/diablo.js?v=4238f62d","./ia/dificil.js":"./ia/dificil.js?v=4238f62d","./ia/evaluar.js":"./ia/evaluar.js?v=4238f62d","./ia/medio.js":"./ia/medio.js?v=4238f62d","./ia/mundo.js":"./ia/mundo.js?v=4238f62d","./ia/principiante.js":"./ia/principiante.js?v=4238f62d","./ia/valor.js":"./ia/valor.js?v=4238f62d","./ia/worker.js":"./ia/worker.js?v=4238f62d"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -70,6 +70,7 @@
       <p id="unirse-msg" class="nota" aria-live="polite">Pídele el código al anfitrión, o abre el enlace que te mandó.</p>
       <div class="botones"><button type="button" class="sec" id="unirse-volver">Volver</button><button type="submit" class="oro" id="unirse-entrar">Entrar</button></div>
     </form>
+    <p class="pie-legal">Juego de aficionados, gratis y sin fines de lucro. <button type="button" class="enlace" id="ver-aviso">Aviso legal</button></p>
   </div>
 </main>
 
@@ -210,6 +211,6 @@
   addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); window.avisoInstalar = ev; dispatchEvent(new Event('instalable')); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=47b2be6b"></script>
+<script type="module" src="web/app.js?v=4238f62d"></script>
 </body>
 </html>

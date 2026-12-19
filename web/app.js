@@ -653,6 +653,7 @@ function verUnirse(si, codigo = '') {
 function enlazarPortada() {
   $('#ir-anfitrion').addEventListener('click', () => mostrarPantalla('inicio'));
   $('#ir-unirse').addEventListener('click', () => verUnirse(true));
+  $('#ver-aviso').addEventListener('click', avisoLegal);
   $('#unirse-volver').addEventListener('click', () => verUnirse(false));
   $('#unirse-codigo').addEventListener('input', (ev) => { ev.target.value = limpiarCodigo(ev.target.value); });
   $('#portada-unirse').addEventListener('submit', (ev) => {
@@ -2159,6 +2160,7 @@ function menu() {
   const caja = abrirModal(`<h2>Menú</h2>${enLinea ? `<p class="nota">Sala <b>${app.sala?.codigo || ''}</b>. La partida la guarda el servidor: si se corta la conexión, vuelves a tu asiento solo.</p>` : '<label class="campo">Velocidad de los bots <select id="m-vel"><option value="lenta">Lenta</option><option value="normal">Normal</option><option value="rapida">Instantánea</option></select></label>'}
     <button class="sec ancho" id="m-costos">Ver la carta de costos</button>
     <button class="sec ancho" id="m-comentario">Dejar un comentario</button>
+    <button class="sec ancho" id="m-aviso">Aviso legal</button>
     ${enLinea ? '<p class="nota">Si sales de la sala, un bot Medio juega por ti. Puedes volver con el código.</p>' : '<p class="nota">La partida se guarda sola en este aparato después de cada jugada.</p>'}
     <div class="botones"><button class="sec" id="m-salir">${enLinea ? 'Salir de la sala' : 'Salir al inicio'}</button><button class="oro" id="m-seguir">Seguir jugando</button></div>`);
   $('#modal').dataset.tipo = 'menu';
@@ -2168,8 +2170,25 @@ function menu() {
   }
   $('#m-costos', caja).onclick = costos;
   $('#m-comentario', caja).onclick = comentarioDurante;
+  $('#m-aviso', caja).onclick = avisoLegal;
   $('#m-salir', caja).onclick = () => { cerrarModal(); if (enLinea) salirDeLinea(true); else salirAlInicio(); };
   $('#m-seguir', caja).onclick = cerrarModal;
+}
+
+/** Aviso legal: proyecto independiente, sin relación con otros juegos de mesa ni sus dueños. */
+function avisoLegal() {
+  const caja = abrirModal(`<h2>Aviso legal</h2>
+    <div class="aviso-legal">
+      <p><b>Saguaro Hexagonal</b> es un juego hecho por aficionados para jugar entre amigos. Es gratis, no tiene anuncios ni cobros y no tiene fines de lucro.</p>
+      <p>Es un proyecto independiente: no está afiliado, patrocinado ni aprobado por ninguna editorial, empresa o autor de juegos de mesa. Si algún nombre o término se parece al de otro juego, es coincidencia o una referencia general al género. Los nombres y marcas de otros juegos pertenecen a sus dueños.</p>
+      <p>El código, las ilustraciones, los nombres y los textos de este juego son propios. No contiene código, arte, logotipos ni textos de reglamento de otros juegos de mesa. Las mecánicas generales (tirar dados, juntar recursos, construir y comerciar) son comunes a muchos juegos.</p>
+      <p>Usa <b>Three.js</b> (licencia MIT) para los dados 3D. El código del juego se comparte con licencia GPL-3.0.</p>
+      <p>Si tienes derechos sobre algo de este juego y crees que hay un problema, escríbenos y lo revisamos o lo quitamos.</p>
+    </div>
+    <div class="botones"><button class="sec" id="aviso-escribir">Escribir al creador</button><button class="oro" id="aviso-ok">Entendido</button></div>`, { clase: 'legal' });
+  $('#modal').dataset.tipo = 'aviso';
+  $('#aviso-escribir', caja).onclick = comentarioDurante;
+  $('#aviso-ok', caja).onclick = cerrarModal;
 }
 
 // ---------------------------------------------------------------- comentarios para mejorar el juego

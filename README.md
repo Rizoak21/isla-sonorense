@@ -114,3 +114,7 @@ Acciones: `iniciarEspiral`, `colocarFicha`, `colocarAuto`, `colocarInicial`, `ti
 Reglas consultadas en [JSettlers2](https://github.com/jdmonin/JSettlers2) (GPLv3) y modelo
 de tablero inspirado en [Catanatron](https://github.com/bcollazo/catanatron) (GPL-3.0).
 El código de este proyecto es propio.
+
+## Aviso legal
+
+Proyecto independiente de aficionados, gratis y sin fines de lucro. No está afiliado, patrocinado ni aprobado por ninguna editorial, empresa o autor de juegos de mesa; los nombres y marcas de otros juegos pertenecen a sus dueños y cualquier parecido de nombres es coincidencia o referencia general al género. El código, las ilustraciones, los nombres y los textos son propios: no contiene código, arte, logotipos ni textos de reglamento de otros juegos de mesa. Usa Three.js (licencia MIT). El código se comparte con licencia GPL-3.0.
