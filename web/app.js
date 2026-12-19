@@ -4,7 +4,7 @@
 
 import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId, puntos, tasaBanco, cartasEnRobo, desarrollosRestantes, topeDesarrollo, ErrorDeJugada } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
-import { RECURSOS, COSTOS, COLORES, CONFIG_DEFECTO } from '../motor/datos.js';
+import { RECURSOS, COSTOS, COLORES, CONFIG_DEFECTO, TABLEROS } from '../motor/datos.js';
 import { dibujarFondo, dibujarPiezas, posiciones, fichaBolsa } from './tablero-svg.js';
 import { COLORES_JUGADOR } from './piezas.js';
 import { crearDados } from './dados.js';
@@ -2197,6 +2197,7 @@ function menu() {
   const caja = abrirModal(`<h2>Menú</h2>${enLinea ? `<p class="nota">Sala <b>${app.sala?.codigo || ''}</b>. La partida la guarda el servidor: si se corta la conexión, vuelves a tu asiento solo.</p>` : '<label class="campo">Velocidad de los bots <select id="m-vel"><option value="lenta">Lenta</option><option value="normal">Normal</option><option value="rapida">Instantánea</option></select></label>'}
     <div class="fila-sonido"><button class="sec" id="m-sonido">${sonidoActivo() ? 'Sonido: sí' : 'Sonido: no'}</button><input type="range" id="m-volumen" min="0" max="100" step="5" value="${Math.round(volumen() * 100)}" aria-label="Volumen"></div>
     <button class="sec ancho" id="m-costos">Ver la carta de costos</button>
+    <button class="sec ancho" id="m-cartas">Para qué sirve cada carta de desarrollo</button>
     <button class="sec ancho" id="m-comentario">Dejar un comentario</button>
     <button class="sec ancho" id="m-aviso">Aviso legal</button>
     ${enLinea ? '<p class="nota">Si sales de la sala, un bot Medio juega por ti. Puedes volver con el código.</p>' : '<p class="nota">La partida se guarda sola en este aparato después de cada jugada.</p>'}
@@ -2210,6 +2211,7 @@ function menu() {
   $('#m-volumen', caja).oninput = (ev) => { ponerVolumen(ev.target.value / 100); $('#m-sonido', caja).textContent = sonidoActivo() ? 'Sonido: sí' : 'Sonido: no'; pintarBotonSonido(); };
   $('#m-volumen', caja).onchange = () => sonar('prueba');
   $('#m-costos', caja).onclick = costos;
+  $('#m-cartas', caja).onclick = cartasDesarrollo;
   $('#m-comentario', caja).onclick = comentarioDurante;
   $('#m-aviso', caja).onclick = avisoLegal;
   $('#m-salir', caja).onclick = () => { cerrarModal(); if (enLinea) salirDeLinea(true); else salirAlInicio(); };
@@ -2363,6 +2365,41 @@ function costos() {
   $('#modal').dataset.tipo = 'costos';
 }
 
+// Carta de las cartas de desarrollo: para qué sirve cada una, al estilo de la carta de costos.
+const USO_CARTAS = [
+  ['perroGuardian', 'Mueve el mapache a otra ficha y quítale 1 carta al azar a alguien con casa junto a ella. Sirve también antes de tirar los dados. Cuenta para La jauría.'],
+  ['obraPublica', 'Pon 2 caminos en el tablero sin pagar nada.'],
+  ['tesoro', 'Toma 2 cartas de recurso del banco, las que quieras (pueden ser iguales).'],
+  ['monumento', 'Vale 1 punto. No se juega ni se enseña: se queda en tu mano y los demás no lo cuentan hasta el final.'],
+  ['embargo', 'Di un recurso: cada jugador te entrega todas las cartas que tenga de ese recurso.'],
+];
+const USO_PREMIOS = [
+  ['jauria', 'Para quien juegue primero 3 perros guardianes. Si otro llega a tener más perros jugados, se la lleva.'],
+  ['granCamino', 'Para quien tenga primero 5 caminos seguidos. Si otro hace uno más largo, se lo lleva. Una casa ajena a la mitad corta tu camino.'],
+];
+
+function cartasDesarrollo() {
+  const e = app.e;
+  const grande = (e?.jugadores?.length || 4) >= 5;
+  const mazo = TABLEROS[grande ? 'grande' : 'base'].desarrollo;
+  const total = Object.values(mazo).reduce((a, b) => a + b, 0);
+  const libre = !!e?.config?.mazoIlimitado;
+  const tope = e ? topeDesarrollo(e) : 1;
+  const fila = ([tipo, uso], lado) => `<div class="cr-fila${CARTAS[tipo].especial ? ' esp' : ''}${tipo === 'perroGuardian' ? ' ancha' : ''}"><span class="cr-pic" style="background-image:url('arte/cartas/${CARTAS[tipo].arte}.webp')"></span><div class="cr-txt"><div class="cr-cab"><b>${CARTAS[tipo].titulo}</b><span>${lado}</span></div><p>${uso}</p></div></div>`;
+  const cuantas = (n) => (libre ? 'Sin límite' : n === 1 ? '1 en el mazo' : `${n} en el mazo`);
+  const porTurno = tope === 0 ? 'Juega las que quieras en tu turno' : tope === 1 ? 'Juega 1 por turno' : `Juega hasta ${tope} por turno`;
+  const recien = e?.config?.desarrolloRecienComprada ? '' : ', nunca la que compraste en ese turno';
+  abrirModal(`<div class="carta-reglas">
+    <div class="cr-titulo">Cartas de desarrollo</div>
+    <p class="cr-sub">Cuestan lana + heno + mineral · ${libre ? 'mazo sin límite' : `mazo de ${total} cartas`}</p>
+    <div class="cr-lista">${USO_CARTAS.map((c) => fila(c, c[0] === 'monumento' ? `1 punto · ${cuantas(mazo[c[0]])}` : cuantas(mazo[c[0]]))).join('')}
+      <div class="cr-sep">Premios · solo hay uno de cada uno</div>
+      ${USO_PREMIOS.map((c) => fila(c, '2 puntos')).join('')}</div>
+    <p class="cr-pie">${porTurno}, antes o después de tirar los dados${recien}.</p>
+  </div>`, { clase: 'costos cartas-reglas' });
+  $('#modal').dataset.tipo = 'cartasDesarrollo';
+}
+
 function enlazarJuego() {
   $('#btn-tirar').onclick = () => jugar({ tipo: 'tirarDados' });
   $('#btn-fin').onclick = () => {
@@ -2387,6 +2424,7 @@ function enlazarJuego() {
     if (app.enLinea && app.soyAnfitrion && id && jugadorPorId(app.e, id)?.tipo === 'bot') cambiarNivelBot(id);
   });
   $('#btn-costos').onclick = costos;
+  $('#btn-cartas').onclick = cartasDesarrollo;
   $('#ver-todo').onclick = () => { app.verTodo = !app.verTodo; pintarBitacora(vista()); };
   $('#tab-bitacora').onclick = () => verPestana('bitacora');
   $('#tab-chat').onclick = () => verPestana('chat');
