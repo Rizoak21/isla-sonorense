@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="7a405abe">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '7a405abe' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=7a405abe">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=7a405abe","./motor/datos.js":"./motor/datos.js?v=7a405abe","./motor/reglas.js":"./motor/reglas.js?v=7a405abe","./motor/sala.js":"./motor/sala.js?v=7a405abe","./motor/tablero.js":"./motor/tablero.js?v=7a405abe","./motor/vista.js":"./motor/vista.js?v=7a405abe","./web/app.js":"./web/app.js?v=7a405abe","./web/chat.js":"./web/chat.js?v=7a405abe","./web/comentarios.js":"./web/comentarios.js?v=7a405abe","./web/dados.js":"./web/dados.js?v=7a405abe","./web/piezas.js":"./web/piezas.js?v=7a405abe","./web/red.js":"./web/red.js?v=7a405abe","./web/tablero-svg.js":"./web/tablero-svg.js?v=7a405abe","./web/textos.js":"./web/textos.js?v=7a405abe","./web/ui.js":"./web/ui.js?v=7a405abe","./ia/bots.js":"./ia/bots.js?v=7a405abe","./ia/cartas.js":"./ia/cartas.js?v=7a405abe","./ia/diablo.js":"./ia/diablo.js?v=7a405abe","./ia/dificil.js":"./ia/dificil.js?v=7a405abe","./ia/evaluar.js":"./ia/evaluar.js?v=7a405abe","./ia/medio.js":"./ia/medio.js?v=7a405abe","./ia/mundo.js":"./ia/mundo.js?v=7a405abe","./ia/principiante.js":"./ia/principiante.js?v=7a405abe","./ia/valor.js":"./ia/valor.js?v=7a405abe","./ia/worker.js":"./ia/worker.js?v=7a405abe"}}</script>
+<meta name="version" content="5b0697eb">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '5b0697eb' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=5b0697eb">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=5b0697eb","./motor/datos.js":"./motor/datos.js?v=5b0697eb","./motor/reglas.js":"./motor/reglas.js?v=5b0697eb","./motor/sala.js":"./motor/sala.js?v=5b0697eb","./motor/tablero.js":"./motor/tablero.js?v=5b0697eb","./motor/vista.js":"./motor/vista.js?v=5b0697eb","./web/app.js":"./web/app.js?v=5b0697eb","./web/chat.js":"./web/chat.js?v=5b0697eb","./web/comentarios.js":"./web/comentarios.js?v=5b0697eb","./web/dados.js":"./web/dados.js?v=5b0697eb","./web/piezas.js":"./web/piezas.js?v=5b0697eb","./web/red.js":"./web/red.js?v=5b0697eb","./web/tablero-svg.js":"./web/tablero-svg.js?v=5b0697eb","./web/textos.js":"./web/textos.js?v=5b0697eb","./web/ui.js":"./web/ui.js?v=5b0697eb","./ia/bots.js":"./ia/bots.js?v=5b0697eb","./ia/cartas.js":"./ia/cartas.js?v=5b0697eb","./ia/diablo.js":"./ia/diablo.js?v=5b0697eb","./ia/dificil.js":"./ia/dificil.js?v=5b0697eb","./ia/evaluar.js":"./ia/evaluar.js?v=5b0697eb","./ia/medio.js":"./ia/medio.js?v=5b0697eb","./ia/mundo.js":"./ia/mundo.js?v=5b0697eb","./ia/principiante.js":"./ia/principiante.js?v=5b0697eb","./ia/valor.js":"./ia/valor.js?v=5b0697eb","./ia/worker.js":"./ia/worker.js?v=5b0697eb"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -212,6 +212,6 @@
   addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); window.avisoInstalar = ev; dispatchEvent(new Event('instalable')); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=7a405abe"></script>
+<script type="module" src="web/app.js?v=5b0697eb"></script>
 </body>
 </html>

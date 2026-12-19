@@ -2185,6 +2185,7 @@ function avisoLegal() {
       <p>Es un proyecto independiente: no está afiliado, patrocinado ni aprobado por ninguna editorial, empresa o autor de juegos de mesa. Si algún nombre o término se parece al de otro juego, es coincidencia o una referencia general al género. Los nombres y marcas de otros juegos pertenecen a sus dueños.</p>
       <p>El código, las ilustraciones, los nombres y los textos de este juego son propios. No contiene código, arte, logotipos ni textos de reglamento de otros juegos de mesa. Las mecánicas generales (tirar dados, juntar recursos, construir y comerciar) son comunes a muchos juegos.</p>
       <p>Usa <b>Three.js</b> (licencia MIT) para los dados 3D. El código del juego se comparte con licencia GPL-3.0.</p>
+      <p><b>Uso bajo tu propia responsabilidad.</b> El juego se ofrece tal como está, sin garantías de ningún tipo: puede tener fallas, perder una partida o dejar de funcionar. El uso que cada quien le dé es responsabilidad de quien lo usa. Lo que los jugadores escriben en el chat, sus nombres y sus comentarios es responsabilidad de quien lo escribe; no se permite contenido ofensivo, y quien lo haga puede ser sacado de la sala.</p>
       <p>Si tienes derechos sobre algo de este juego y crees que hay un problema, escríbenos y lo revisamos o lo quitamos.</p>
     </div>
     <div class="botones"><button class="sec" id="aviso-escribir">Escribir al creador</button><button class="oro" id="aviso-ok">Entendido</button></div>`, { clase: 'legal' });
