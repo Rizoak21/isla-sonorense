@@ -293,6 +293,13 @@ muchos tratos no gana más que uno que no trata: los tratos con los bots no son 
   hasta que lo vuelves a tocar. Se apaga solo al empezar o continuar una partida.
 - `index.html` es el juego; `prueba-motor.html` es la página vieja de bots contra bots.
 - **Aviso legal (hecho, 19-dic-2026, Rizo):** en la portada, abajo, "Juego de aficionados, gratis y sin fines de lucro. Aviso legal", y en el menú ☰ el botón **Aviso legal**. La ventana (`avisoLegal` en `web/app.js`) dice que es un proyecto independiente sin fines de lucro, sin relación con editoriales ni autores de otros juegos (parecidos de nombre = coincidencia o referencia al género; las marcas ajenas son de sus dueños), que código, arte, nombres y textos son propios y no contiene código, arte, logos ni reglamento de otros juegos, que usa Three.js (MIT) y el código es GPL-3.0, que se usa bajo responsabilidad propia y sin garantías (el chat no tiene filtro, se habla como en Sonora y puede haber lenguaje fuerte, decisión de Rizo; lo que escriben los jugadores en chat, nombres y comentarios es responsabilidad de quien lo escribe), y ofrece "Escribir al creador" (abre Dejar un comentario) por si alguien con derechos ve un problema. Debajo del recuadro de la portada: "© <año> Saguaro Hexagonal by RIZOAK21. Todos los derechos reservados." (el año se pone solo con la fecha del aparato; todo el renglón abre el Aviso legal).
+- **Sonidos (hechos, 19-dic-2026, Rizo):** todos hechos al momento con Web Audio en `web/sonido.js` (sin archivos de
+  audio, todo propio): dados rodando, camino (piedras), casa (martillazos), pueblo (campana), carta de desarrollo,
+  tintín al recibir recursos, mapache con el 7, robo (notas que bajan si pierdes, suben si ganas), descarte, "te toca",
+  oferta o contraoferta para ti (toc-toc), trato cerrado (monedas), premio (La jauría, Gran camino), victoria o
+  derrota, mensaje de chat y tic-tac en los últimos 10 s del reloj de turno en línea. Construir y cartas suenan para
+  todos; lo demás solo si te toca a ti. Botón de bocina junto al robot (silenciar) y en el menú ☰ "Sonido: sí/no" con
+  volumen; se guarda en el aparato (`isla-sonido`). Suena desde el primer toque (regla de los navegadores).
 - La partida se guarda sola en el aparato (localStorage) después de cada jugada: "Continuar partida".
 - **Revisión de encuadres:** todo diseño se mide antes de darse por bueno; ningún elemento puede
   salirse de su recuadro ni quedar pegado a otro.

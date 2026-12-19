@@ -13,6 +13,7 @@ import { icono, costo, cartaRecurso, cartaGrande, cartaMini, pieza, selectorCant
 import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
 import { Conexion, unirVista, urlServidor, llaveDeSala } from './red.js';
 import { Chat, textoMensaje } from './chat.js';
+import { sonar, sonidoActivo, ponerSonido, volumen, ponerVolumen } from './sonido.js';
 import { enviarComentario, mandarPendientes, contextoAparato } from './comentarios.js';
 import { LETRAS_SALA, codigoValido, NIVELES, TIEMPOS_SALA, venceTrasContra, jugadorQueColoca, CARTAS_POR_TURNO } from '../motor/sala.js';
 
@@ -472,6 +473,7 @@ const chat = new Chat({
   alCambio: pintarBurbujas,
   alNuevo: (m, visible) => {
     const texto = textoMensaje(m);
+    sonar('chat');
     if (app.enLinea && !$('#juego').hidden) frase(m.de, texto, 3500); // el globo sale sobre su recuadro
     else if (!visible) toast(`${m.nombre}: ${texto}`, 3500);
   },
@@ -895,6 +897,31 @@ async function ejecutar(id, accion) {
   avanzar();
 }
 
+/** El sonido de cada cosa que pasa: construir y las cartas suenan para todos; lo demás, solo si te toca a ti. */
+function sonidoEvento(ev) {
+  const yo = app.yo, d = ev.datos || {};
+  switch (ev.tipo) {
+    case 'construir': return sonar(d.tipo === 'camino' ? 'camino' : d.tipo === 'ciudad' ? 'ciudad' : 'poblado');
+    case 'colocacionInicial':
+      sonar('poblado');
+      if (ev.jugador === yo && d.recibe) setTimeout(() => sonar('recibir', Object.values(d.recibe).reduce((x, y) => x + y, 0)), 450);
+      return;
+    case 'compraDesarrollo': case 'jugarDesarrollo': return sonar('carta');
+    case 'produccion': {
+      const mio = d.recibido?.[yo];
+      const n = mio ? Object.values(mio).reduce((a, b) => a + b, 0) : 0;
+      return n && sonar('recibir', n);
+    }
+    case 'robo': return ev.datos.victima === yo ? sonar('pierdes') : ev.jugador === yo ? sonar('ganas') : null;
+    case 'descarte': return ev.jugador === yo && sonar('pierdes');
+    case 'oferta': return ev.jugador !== yo && (d.para || []).includes(yo) && sonar('oferta');
+    case 'contraoferta': return d.para === yo && sonar('oferta');
+    case 'trato': return (ev.jugador === yo || d.con === yo) && sonar('trato');
+    case 'jauria': case 'granCamino': return d.a === yo && sonar('premio');
+    case 'victoria': return sonar(ev.jugador === yo ? 'victoria' : 'derrota');
+  }
+}
+
 /** Anima lo que pasó (dados, producción, robos, avisos). Los eventos ya vienen filtrados con la vista del humano. */
 async function mostrarEventos(vistos, accion = null, antes = null) {
   const yo = app.yo;
@@ -904,13 +931,15 @@ async function mostrarEventos(vistos, accion = null, antes = null) {
     if (ev.tipo === 'dados') {
       app.ocupado = true;
       pintar();
+      sonar('dados', vel().dados);
       await app.dados.tirar(ev.datos.dados, vel().dados);
       app.ocupado = false;
-      if (ev.datos.suma === 7) brincaMapache();
+      if (ev.datos.suma === 7) { brincaMapache(); sonar('mapache'); }
       else brillarNumero(ev.datos.suma);
     }
     if (ev.tipo === 'produccion') for (const [jid, c] of Object.entries(ev.datos.recibido || {})) ganancia(jid, c);
     if (ev.tipo === 'colocacionInicial' && ev.datos.recibe) ganancia(ev.jugador, ev.datos.recibe);
+    sonidoEvento(ev);
     if (ev.tipo === 'robo') {
       const r = ev.datos.recurso; // solo lo ve quien roba y a quien le roban
       destellar(ev.datos.victima, ev.jugador);
@@ -938,6 +967,8 @@ async function mostrarEventos(vistos, accion = null, antes = null) {
     if (ev.tipo === 'avisoEstancamiento') avisoRobo(`${ev.datos.rondas} rondas sin que nadie sume. Si siguen así ${ev.datos.faltan} más, gana quien vaya arriba.`, null, 'alerta');
     if (ev.tipo === 'jauria') aviso(`${nombre(ev.datos.a)} ${ev.datos.a === yo ? 'ganaste' : 'ganó'} La jauría`);
   }
+  // te toca: aviso con sonido cuando el turno llega a ti
+  if (vistos.some((ev) => ev.tipo === 'finTurno') && app.e.fase === 'tirar' && jugadorEnTurno(app.e) === yo && !app.auto) sonar('turno');
   // el modo de construir sigue mientras se pueda; se limpia si ya no aplica
   if (app.modo && !resaltado().total) app.modo = null;
   if (app.e.fase !== 'colocacion' || accion?.tipo === 'colocarInicial' || vistos.some((ev) => ev.tipo === 'colocacionInicial' && ev.jugador === yo)) app.elegido = null;
@@ -1110,6 +1141,10 @@ function tickPantalla() {
   if (!app.e || $('#juego').hidden) return;
   if (!app.enLinea && app.e.fase !== 'armado') return;
   if (app.oferta) { pintarOferta(); pintarRelojRecibida(); }
+  // tic-tac los últimos 10 s de tu reloj de turno (en línea)
+  const quedan = app.enLinea && app.yo && !app.auto ? segundosDe(app.yo) : null;
+  if (quedan != null && quedan > 0 && quedan <= 10 && quedan !== app.ultimoTic) sonar('tic');
+  app.ultimoTic = quedan;
   const ind = $('#indicacion');
   const txt = textoIndicacion();
   if (ind.textContent !== txt) ind.textContent = txt;
@@ -2160,6 +2195,7 @@ function salirAlInicio(pantalla = 'portada') {
 function menu() {
   const enLinea = app.enLinea;
   const caja = abrirModal(`<h2>Menú</h2>${enLinea ? `<p class="nota">Sala <b>${app.sala?.codigo || ''}</b>. La partida la guarda el servidor: si se corta la conexión, vuelves a tu asiento solo.</p>` : '<label class="campo">Velocidad de los bots <select id="m-vel"><option value="lenta">Lenta</option><option value="normal">Normal</option><option value="rapida">Instantánea</option></select></label>'}
+    <div class="fila-sonido"><button class="sec" id="m-sonido">${sonidoActivo() ? 'Sonido: sí' : 'Sonido: no'}</button><input type="range" id="m-volumen" min="0" max="100" step="5" value="${Math.round(volumen() * 100)}" aria-label="Volumen"></div>
     <button class="sec ancho" id="m-costos">Ver la carta de costos</button>
     <button class="sec ancho" id="m-comentario">Dejar un comentario</button>
     <button class="sec ancho" id="m-aviso">Aviso legal</button>
@@ -2170,11 +2206,23 @@ function menu() {
     $('#m-vel', caja).value = app.prefs.velocidad;
     $('#m-vel', caja).onchange = (ev) => { app.prefs.velocidad = ev.target.value; localStorage.setItem(PREFS, JSON.stringify(app.prefs)); };
   }
+  $('#m-sonido', caja).onclick = (ev) => { ponerSonido(!sonidoActivo()); ev.target.textContent = sonidoActivo() ? 'Sonido: sí' : 'Sonido: no'; pintarBotonSonido(); };
+  $('#m-volumen', caja).oninput = (ev) => { ponerVolumen(ev.target.value / 100); $('#m-sonido', caja).textContent = sonidoActivo() ? 'Sonido: sí' : 'Sonido: no'; pintarBotonSonido(); };
+  $('#m-volumen', caja).onchange = () => sonar('prueba');
   $('#m-costos', caja).onclick = costos;
   $('#m-comentario', caja).onclick = comentarioDurante;
   $('#m-aviso', caja).onclick = avisoLegal;
   $('#m-salir', caja).onclick = () => { cerrarModal(); if (enLinea) salirDeLinea(true); else salirAlInicio(); };
   $('#m-seguir', caja).onclick = cerrarModal;
+}
+
+/** El botón de la bocina: con ondas si suena, con tache si está en silencio. */
+function pintarBotonSonido() {
+  const b = $('#btn-sonido');
+  const si = sonidoActivo();
+  b.classList.toggle('mudo', !si);
+  b.setAttribute('aria-pressed', String(si));
+  b.title = si ? 'Silenciar' : 'Activar el sonido';
 }
 
 /** Aviso legal: proyecto independiente, sin relación con otros juegos de mesa ni sus dueños. */
@@ -2329,6 +2377,8 @@ function enlazarJuego() {
   $('#btn-carta').onclick = () => { app.modo = null; jugar({ tipo: 'comprarDesarrollo' }); };
   $('#btn-comerciar').onclick = () => { app.modo = null; abrirComercio(); };
   $('#btn-menu').onclick = menu;
+  $('#btn-sonido').onclick = () => { ponerSonido(!sonidoActivo()); pintarBotonSonido(); };
+  pintarBotonSonido();
   $('#btn-auto').onclick = () => ponerAuto(!app.auto);
   $('#jugadores').addEventListener('click', (ev) => {
     // el anfitrión en línea toca el recuadro de un bot (o su nivel) para cambiarle la dificultad
