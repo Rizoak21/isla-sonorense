@@ -88,6 +88,10 @@ kbd { display: none; font: inherit; font-size: 0.7em; font-weight: 400; opacity:
 .check input { width: 18px; height: 18px; accent-color: var(--oro); flex: none; margin: 0; }
 .botones { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: clamp(10px, 2vh, 18px); }
 .portada-caja { width: min(720px, 100%); }
+#portada { flex-direction: column; }
+#portada .portada-caja { margin-bottom: 0; }
+.derechos { margin: clamp(2px, 0.8vh, 8px) auto auto; text-align: center; font-size: 0.78em; }
+.derechos button.enlace { color: var(--suave); }
 .pie-legal { margin: clamp(4px, 1.4vh, 12px) 0 -6px; text-align: center; font-size: 0.82em; color: var(--suave); }
 button.enlace { background: none; border: 0; box-shadow: none; padding: 0.45em 0.4em; min-height: 32px; font: inherit; color: var(--oro-claro); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .aviso-legal p { margin: 0 0 8px; line-height: 1.4; }

@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="4238f62d">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '4238f62d' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=4238f62d">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=4238f62d","./motor/datos.js":"./motor/datos.js?v=4238f62d","./motor/reglas.js":"./motor/reglas.js?v=4238f62d","./motor/sala.js":"./motor/sala.js?v=4238f62d","./motor/tablero.js":"./motor/tablero.js?v=4238f62d","./motor/vista.js":"./motor/vista.js?v=4238f62d","./web/app.js":"./web/app.js?v=4238f62d","./web/chat.js":"./web/chat.js?v=4238f62d","./web/comentarios.js":"./web/comentarios.js?v=4238f62d","./web/dados.js":"./web/dados.js?v=4238f62d","./web/piezas.js":"./web/piezas.js?v=4238f62d","./web/red.js":"./web/red.js?v=4238f62d","./web/tablero-svg.js":"./web/tablero-svg.js?v=4238f62d","./web/textos.js":"./web/textos.js?v=4238f62d","./web/ui.js":"./web/ui.js?v=4238f62d","./ia/bots.js":"./ia/bots.js?v=4238f62d","./ia/cartas.js":"./ia/cartas.js?v=4238f62d","./ia/diablo.js":"./ia/diablo.js?v=4238f62d","./ia/dificil.js":"./ia/dificil.js?v=4238f62d","./ia/evaluar.js":"./ia/evaluar.js?v=4238f62d","./ia/medio.js":"./ia/medio.js?v=4238f62d","./ia/mundo.js":"./ia/mundo.js?v=4238f62d","./ia/principiante.js":"./ia/principiante.js?v=4238f62d","./ia/valor.js":"./ia/valor.js?v=4238f62d","./ia/worker.js":"./ia/worker.js?v=4238f62d"}}</script>
+<meta name="version" content="479879b3">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '479879b3' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=479879b3">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=479879b3","./motor/datos.js":"./motor/datos.js?v=479879b3","./motor/reglas.js":"./motor/reglas.js?v=479879b3","./motor/sala.js":"./motor/sala.js?v=479879b3","./motor/tablero.js":"./motor/tablero.js?v=479879b3","./motor/vista.js":"./motor/vista.js?v=479879b3","./web/app.js":"./web/app.js?v=479879b3","./web/chat.js":"./web/chat.js?v=479879b3","./web/comentarios.js":"./web/comentarios.js?v=479879b3","./web/dados.js":"./web/dados.js?v=479879b3","./web/piezas.js":"./web/piezas.js?v=479879b3","./web/red.js":"./web/red.js?v=479879b3","./web/tablero-svg.js":"./web/tablero-svg.js?v=479879b3","./web/textos.js":"./web/textos.js?v=479879b3","./web/ui.js":"./web/ui.js?v=479879b3","./ia/bots.js":"./ia/bots.js?v=479879b3","./ia/cartas.js":"./ia/cartas.js?v=479879b3","./ia/diablo.js":"./ia/diablo.js?v=479879b3","./ia/dificil.js":"./ia/dificil.js?v=479879b3","./ia/evaluar.js":"./ia/evaluar.js?v=479879b3","./ia/medio.js":"./ia/medio.js?v=479879b3","./ia/mundo.js":"./ia/mundo.js?v=479879b3","./ia/principiante.js":"./ia/principiante.js?v=479879b3","./ia/valor.js":"./ia/valor.js?v=479879b3","./ia/worker.js":"./ia/worker.js?v=479879b3"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -72,6 +72,7 @@
     </form>
     <p class="pie-legal">Juego de aficionados, gratis y sin fines de lucro. <button type="button" class="enlace" id="ver-aviso">Aviso legal</button></p>
   </div>
+  <p class="derechos"><button type="button" class="enlace" id="ver-derechos" title="Ver el aviso legal">© <span id="anio">2026</span> Saguaro Hexagonal. Todos los derechos reservados.</button></p>
 </main>
 
 <main id="inicio" hidden>
@@ -211,6 +212,6 @@
   addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); window.avisoInstalar = ev; dispatchEvent(new Event('instalable')); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=4238f62d"></script>
+<script type="module" src="web/app.js?v=479879b3"></script>
 </body>
 </html>

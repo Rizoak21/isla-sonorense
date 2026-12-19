@@ -654,6 +654,8 @@ function enlazarPortada() {
   $('#ir-anfitrion').addEventListener('click', () => mostrarPantalla('inicio'));
   $('#ir-unirse').addEventListener('click', () => verUnirse(true));
   $('#ver-aviso').addEventListener('click', avisoLegal);
+  $('#ver-derechos').addEventListener('click', avisoLegal);
+  $('#anio').textContent = new Date().getFullYear(); // el año del aviso de derechos se pone solo
   $('#unirse-volver').addEventListener('click', () => verUnirse(false));
   $('#unirse-codigo').addEventListener('input', (ev) => { ev.target.value = limpiarCodigo(ev.target.value); });
   $('#portada-unirse').addEventListener('submit', (ev) => {
