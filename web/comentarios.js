@@ -43,18 +43,20 @@ async function postear(c) {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(c), signal: control.signal });
     const j = await r.json().catch(() => ({}));
     if (r.ok) return { ok: true };
-    if (r.status === 429 || r.status >= 500) throw new Error(j.error || `error ${r.status}`); // reintentar después
-    return { error: j.error || 'El servidor no lo aceptó' };
+    // solo un comentario mal hecho se rechaza; lo demás (servidor sin el buzón todavía, muchos seguidos, caído) se reintenta
+    if ((r.status === 400 || r.status === 413) && j.error) return { error: j.error };
+    throw Object.assign(new Error(j.error || `error ${r.status}`), { servidor: true });
   } finally { clearTimeout(t); }
 }
 
-/** Manda un comentario. { ok } si llegó, { pendiente } si se guardó para después, { error } si no es válido. */
+/** Manda un comentario. { ok } si llegó, { pendiente } si se guardó para después (servidor: true si hubo red pero el
+ *  servidor no lo tomó), { error } si no es válido. */
 export async function enviarComentario(c) {
   try {
     return await postear(c);
-  } catch {
+  } catch (err) {
     guardarPendientes([...leerPendientes(), c]);
-    return { pendiente: true };
+    return { pendiente: true, servidor: !!err?.servidor };
   }
 }
 

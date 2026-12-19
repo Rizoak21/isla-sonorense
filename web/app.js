@@ -2218,6 +2218,7 @@ const firmaComentario = () => nombreParaSala() || (app.yo && app.e ? nombre(app.
 
 function avisoEnviado(r) {
   if (r.ok) toast('¡Gracias! Tu comentario ya llegó.', 2600);
+  else if (r.pendiente && r.servidor) toast('El buzón no respondió: tu comentario quedó guardado y se manda solo más tarde.', 4200);
   else if (r.pendiente) toast('Sin conexión: tu comentario se manda solo cuando vuelva el internet.', 3600);
 }
 
