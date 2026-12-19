@@ -29,6 +29,7 @@ const ERRORES = {
   cerrada: 'El anfitrión cerró la sala: ya no entra nadie nuevo.',
   vetado: 'El anfitrión te sacó de esta sala.',
   llena: 'La sala está llena.',
+  enJuego: 'Esa partida ya empezó: solo pueden volver quienes ya estaban en la sala.',
 };
 
 export class Sala {
@@ -78,6 +79,8 @@ export class Sala {
     if (msg.crear) return { error: ERRORES.ocupado, motivo: 'ocupado' };
     if (d.vetados.includes(llave)) return { error: ERRORES.vetado, motivo: 'vetado' };
     if (d.cerrada) return { error: ERRORES.cerrada, motivo: 'cerrada' };
+    // con la partida empezada nadie nuevo entra, ni a mirar: solo vuelve quien ya estaba (con su llave)
+    if (d.partida) return { error: ERRORES.enJuego, motivo: 'enJuego' };
     if (Object.keys(d.personas).length >= MAX_PERSONAS) return { error: ERRORES.llena, motivo: 'llena' };
     const pid = `p${d.siguiente++}`;
     d.personas[pid] = { llave, nombre: limpiarNombre(msg.nombre), color: colorValido(msg.color) ? msg.color : null, desde: ahora, conectado: true, seFue: null, acepto: null, vence: null, s: 0, fraseEn: 0 };

@@ -112,6 +112,10 @@ test('sala: partida completa en línea con 2 humanos, bots, suplente por reloj y
   assert.ok(vh.jugadores.filter((j) => j.id !== 'j1').every((j) => typeof j.recursos.total === 'number'));
   assert.ok(!('semilla' in vh));
   assert.ok(!Array.isArray(vh.mazo));
+  // con la partida empezada nadie nuevo entra, ni a mirar
+  const n = Object.keys(sala.datos.personas).length;
+  assert.equal(sala.hola({ llave: LLAVE('x'), nombre: 'Mirón' }, 2150).motivo, 'enJuego');
+  assert.equal(Object.keys(sala.datos.personas).length, n);
 
   let t = 2200, s = 0, pasos = 0, desconecto = false, volvio = false, sinVolver = 0;
   const humanos = { [host]: 'j1', [ana]: P.jugadorDe[ana] };

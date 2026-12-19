@@ -87,7 +87,10 @@ Esperanza, Pueblo Yaqui…), luego Sonora; está en `motor/datos.js`.
   Si se acaba (o el jugador no está), el bot Medio hace lo que faltaba; si el jugador está conectado, el bot se
   retira en cuanto esa decisión quedó hecha. Mientras corre una oferta, el reloj de quien ofrece espera.
   En el listado: "Sin red" (recuadro atenuado) y "Con bot" cuando un bot juega por alguien.
-- **Espectadores:** quien entra con la partida empezada (o sin asiento) la ve sin cartas de nadie.
+- **Espectadores:** quien está en la sala sin asiento (sale en "Mirando:" de la espera) ve la partida sin cartas de nadie.
+  **Con la partida empezada nadie nuevo entra, ni a mirar** (Rizo, 19-dic-2026): solo vuelve quien ya estaba, con su
+  llave; los demás reciben "Esa partida ya empezó…" (motivo `enJuego`). Al volver a la espera (Cambiar reglas) se
+  puede entrar otra vez con el código.
 - **Revancha (hecha, 18-dic-2026, Rizo):** al terminar, la ventana de resultados trae **Revancha** (otra partida ya,
   mismas reglas, mismos jugadores y niveles, isla nueva) y **Cambiar reglas** (vuelve a "Tu sala" sin salir ni crear
   otra sala; si el anfitrión cambia algo, los demás lo aceptan con sus 90 s, si no, ya están aceptados). En línea solo
@@ -331,8 +334,7 @@ SQLite después de cada jugada.
   con la misma clave del buzón: cuántas salas hay, cuáles juegan, personas conectadas y, por sala, estado (espera, jugando,
   terminada), asientos, bots, turno o fase, puntaje visible más alto, meta y última actividad. **Sin código, nombres, cartas
   ni chat, y no deja entrar a ver** (Rizo lo decidió así). Servidor: `GET /salas?clave=…`; cada `SalaDO` anota
-  `Sala.resumen()` en el Durable Object `RegistroDO` (migración `v3`) por su id interno, no por el código. Pendiente
-  aparte: hoy quien tiene el código puede entrar de espectador a una partida empezada sin que nadie se entere y lee el chat.
+  `Sala.resumen()` en el Durable Object `RegistroDO` (migración `v3`) por su id interno, no por el código.
 - Probar en la PC: `npm run servidor` (wrangler dev, puerto 8787) y abrir el juego con `?servidor=ws://localhost:8787`
   (se queda guardado en ese navegador). Publicar: `npm run publicar` y poner la dirección `wss://…` en
   `SERVIDOR_PUBLICADO` de `web/red.js`.

@@ -456,7 +456,7 @@ function mensajeServidor(m) {
     case 'rechazo':
       if (m.motivo === 'ocupado' && app.creando) { conectar(codigoSala(true), { crear: true }); pintarInicio(); break; }
       cerrarRed(false);
-      if (m.motivo === 'noExiste' || m.motivo === 'vetado' || m.motivo === 'cerrada') localStorage.removeItem(ULTIMA_SALA);
+      if (['noExiste', 'vetado', 'cerrada', 'enJuego'].includes(m.motivo)) localStorage.removeItem(ULTIMA_SALA);
       mostrarPantalla('portada');
       verUnirse(true, app.codigoUnirse || '');
       $('#unirse-msg').textContent = m.texto;
