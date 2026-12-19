@@ -50,6 +50,7 @@ const app = {
   inicioEspiral: null,     // ficha de la orilla elegida para empezar (falta el sentido)
   relojArmado: null,       // contra bots: { version, vence, t } (en línea lo lleva el servidor)
   fondoClave: null,        // terrenos y números con que se dibujó el fondo
+  crono: null,             // cronómetro (solo información): contra bots { fecha, jugado, desde }; en línea { n, empezo, termino }
 };
 
 // ---------------------------------------------------------------- bots en Web Worker (con respaldo en el hilo principal)
@@ -734,7 +735,7 @@ function enlazarInicio() {
     }
     arrancar();
   });
-  $('#continuar').addEventListener('click', () => { const g = leerGuardado(); if (!g) return; pantallaCompleta(); app.e = g.e; app.yo = g.yo; app.prefs.velocidad = g.velocidad || app.prefs.velocidad; empezarJuego(false); });
+  $('#continuar').addEventListener('click', () => { const g = leerGuardado(); if (!g) return; pantallaCompleta(); app.e = g.e; app.yo = g.yo; app.prefs.velocidad = g.velocidad || app.prefs.velocidad; cronoNuevo(g.crono); empezarJuego(false); });
 }
 
 function pantallaCompleta() {
@@ -757,6 +758,7 @@ function nuevaPartida() {
       colocaNumeros: jugadorQueColoca(colocaValido(p.colocaNumeros)), numerosVisibles: !!p.numerosVisibles },
   });
   app.yo = 'j1';
+  cronoNuevo();
   empezarJuego(true);
 }
 
@@ -782,6 +784,7 @@ function empezarJuego(mostrarSorteo) {
   if (!app.dados) app.dados = crearDados($('#charola-dados'));
   app.dados.mostrar(app.e.dados || [3, 4]);
   pintar();
+  tickCrono();
   if (mostrarSorteo) sorteo(); else avanzar();
 }
 
@@ -789,8 +792,46 @@ function empezarJuego(mostrarSorteo) {
 
 function guardar() {
   if (app.enLinea) return; // en línea la partida la guarda el servidor
-  try { localStorage.setItem(GUARDADO, JSON.stringify({ e: app.e, yo: app.yo, velocidad: app.prefs.velocidad })); } catch { /* sin espacio: se sigue jugando */ }
+  try { localStorage.setItem(GUARDADO, JSON.stringify({ e: app.e, yo: app.yo, velocidad: app.prefs.velocidad, crono: app.crono && { fecha: app.crono.fecha, jugado: cronoMs() } })); } catch { /* sin espacio: se sigue jugando */ }
 }
+// ---------------------------------------------------------------- cronómetro y fecha de la partida (solo información)
+
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const fechaCorta = (ms) => { const d = new Date(ms); return `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`; };
+function duracion(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), dos = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${dos(m)}:${dos(s % 60)}` : `${m}:${dos(s % 60)}`;
+}
+/** Contra bots cuenta solo el tiempo con la partida a la vista (si la dejas y la continúas otro día, no suma la espera). */
+function cronoNuevo(g) { app.crono = { fecha: g?.fecha || Date.now(), jugado: g?.jugado || 0, desde: null }; }
+/** En línea cuenta desde que el servidor empezó la partida hasta que termina. */
+function cronoEnLinea(m) {
+  const ahora = Date.now() + app.desfase, c = app.crono;
+  const misma = c && c.n === m.n && c.empezo != null;
+  app.crono = { n: m.n, empezo: m.empezo || (misma ? c.empezo : ahora), termino: m.termino || (misma ? c.termino : null) };
+}
+function cronoMs() {
+  const c = app.crono;
+  if (!c) return 0;
+  if (c.empezo != null) return Math.max(0, (c.termino ?? Date.now() + app.desfase) - c.empezo);
+  return c.jugado + (c.desde ? Date.now() - c.desde : 0);
+}
+function tickCrono() {
+  const c = app.crono;
+  if (!c || !app.e) return;
+  if (c.empezo != null) { if (app.e.fase === 'fin' && !c.termino) c.termino = Date.now() + app.desfase; }
+  else {
+    const corre = !$('#juego').hidden && app.e.fase !== 'fin' && !document.hidden;
+    if (corre && !c.desde) c.desde = Date.now();
+    else if (!corre && c.desde) { c.jugado += Date.now() - c.desde; c.desde = null; }
+  }
+  const t = duracion(cronoMs()), f = fechaCorta(c.fecha ?? c.empezo);
+  if ($('#crono-t').textContent.length !== t.length) { $('#crono-t').textContent = t; delete $('#crono').dataset.clave; acomodarZoom(); } // al pasar de 9:59 o de una hora cambia el ancho
+  else if ($('#crono-t').textContent !== t) $('#crono-t').textContent = t;
+  if ($('#crono-f').textContent !== f) $('#crono-f').textContent = f;
+  $('#crono').title = `${app.enLinea ? 'Tiempo desde que empezó la partida' : 'Tiempo jugado en esta partida'}: ${t} · fecha: ${f}`;
+}
+
 function leerGuardado() {
   try { const g = JSON.parse(localStorage.getItem(GUARDADO) || 'null'); return g?.e && g.e.fase !== 'fin' ? g : null; } catch { return null; }
 }
@@ -1001,6 +1042,7 @@ async function recibirPartida(m) {
   if (!nuevo) { app.red?.mandar({ t: 'refrescar' }); return; }
   app.relojes = m.relojes;
   app.desfase = m.ahora - Date.now();
+  cronoEnLinea(m);
   app.autoServ = m.auto || {};
   app.niveles = m.niveles || {};
   app.cambiosNivel = m.cambiosNivel || {};
@@ -1648,6 +1690,7 @@ function victoria() {
     .sort((a, b) => b.p - a.p)
     .map((x) => `<div class="tirada ${x.id === e.ganador ? 'gana' : ''}"><span class="punto" style="background:${COLORES_JUGADOR[jugadorPorId(e, x.id).color][0]}"></span><span class="tn">${nombre(x.id)}</span><span class="tv"><b>${x.p}</b> puntos${x.mon ? ` · ${x.mon} monumento${x.mon > 1 ? 's' : ''}` : ''}</span></div>`).join('');
   const fin = e.bitacora.findLast?.((b) => b.tipo === 'victoria');
+  const durac = app.crono ? `<p class="nota duracion">Partida del ${fechaCorta(app.crono.fecha ?? app.crono.empezo)} · duró ${duracion(cronoMs())}</p>` : '';
   const porEst = fin?.datos?.estancamiento ? `<p class="nota">Nadie sumó puntos en ${fin.datos.rondas} rondas: gana quien iba arriba.</p>` : '';
   // revancha: misma sala, mismas reglas. Contra bots la decides tú; en línea, el anfitrión.
   const decide = !app.enLinea || app.soyAnfitrion;
@@ -1661,7 +1704,7 @@ function victoria() {
   const opinion = !app.yo ? '' : app.opinionDada === claveOpinion()
     ? '<p class="nota opinion-lista">¡Gracias por tu opinión!</p>'
     : `<div class="opinion"><span>¿Qué tal la partida?</span>${estrellasHtml()}</div>`;
-  const caja = abrirModal(`<h2>${e.ganador === app.yo ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</h2>${porEst}<div class="rondas">${filas}</div>${opinion}${nota}${botones}`, { cerrable: true });
+  const caja = abrirModal(`<h2>${e.ganador === app.yo ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</h2>${durac}${porEst}<div class="rondas">${filas}</div>${opinion}${nota}${botones}`, { cerrable: true });
   $('#modal').dataset.tipo = 'victoria';
   $$('.opinion .estrella', caja).forEach((b) => (b.onclick = () => opinionFinal(Number(b.dataset.e))));
   $('#v-tablero').onclick = cerrarModal;
@@ -1682,6 +1725,7 @@ function revanchaLocal() {
   localStorage.removeItem(GUARDADO);
   const jugadores = [...e.jugadores].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).map((j) => ({ id: j.id, nombre: j.nombre, color: j.color, tipo: j.tipo, dificultad: j.dificultad }));
   app.e = crearPartida({ jugadores, semilla: Math.floor(Math.random() * 2 ** 31), config: structuredClone(e.config) });
+  cronoNuevo();
   pantallaCompleta();
   empezarJuego(true);
 }
@@ -2110,6 +2154,32 @@ function acomodarZoom() {
   const svg = $('#tablero');
   if (!app.base || !svg.clientHeight) return;
   $('#zoom-btns').classList.toggle('fila', svg.clientWidth / svg.clientHeight < app.base[2] / app.base[3]);
+  acomodarCrono();
+}
+
+/**
+ * El cronómetro va en una esquina libre de la izquierda, sin tocar la isla (vista al 100 %) ni los botones de zoom:
+ * prueba en dos renglones abajo, en uno abajo, en uno arriba y, si nada cabe, en dos renglones con letra chica.
+ */
+const ACOMODOS_CRONO = ['', 'fila', 'fila arriba', 'chico'];
+function acomodarCrono() {
+  const svg = $('#tablero'), c = $('#crono'), mar = svg.querySelector('[data-mar]');
+  const clave = `${svg.clientWidth}x${svg.clientHeight}:${app.base}`;
+  if (!mar || c.dataset.clave === clave) return;
+  c.dataset.clave = clave;
+  const z = svg.getBoundingClientRect(), [bx, by, bw, bh] = app.base;
+  const k = Math.min(z.width / bw, z.height / bh), ox = z.left + (z.width - bw * k) / 2, oy = z.top + (z.height - bh * k) / 2;
+  const enIsla = (x, y) => { const pt = svg.createSVGPoint(); pt.x = bx + (x - ox) / k; pt.y = by + (y - oy) / k; return mar.isPointInFill(pt) || mar.isPointInStroke(pt); };
+  const zoom = $('#zoom-btns').getBoundingClientRect(), M = 3;
+  const libre = () => {
+    const r = c.getBoundingClientRect(), x1 = r.left - M, x2 = r.right + M, y1 = r.top - M, y2 = r.bottom + M;
+    if (x2 > zoom.left && x1 < zoom.right && y2 > zoom.top && y1 < zoom.bottom) return false;
+    for (let x = x1; x <= x2; x += 3) if (enIsla(x, y1) || enIsla(x, y2)) return false;
+    for (let y = y1; y <= y2; y += 3) if (enIsla(x1, y) || enIsla(x2, y)) return false;
+    return true;
+  };
+  for (const a of ACOMODOS_CRONO) { c.className = a; if (libre()) return; }
+  c.className = 'chico';
 }
 
 function zoomEn(cx, cy, factor) {
@@ -2512,7 +2582,11 @@ mostrarPantalla('portada');
 mandarPendientes();
 addEventListener('online', () => mandarPendientes());
 setInterval(tickPantalla, 250);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) app.red?.despertar(); });
+setInterval(tickCrono, 1000);
+document.addEventListener('visibilitychange', () => {
+  tickCrono(); // contra bots el cronómetro se detiene mientras la página no se ve
+  if (document.hidden) { if (app.e && !app.enLinea) guardar(); } else app.red?.despertar();
+});
 { // enlace de invitación …/?sala=CODIGO: abre "Unirse a sala" con el código puesto
   const c = limpiarCodigo(new URLSearchParams(location.search).get('sala'));
   if (c) verUnirse(true, c);

@@ -157,7 +157,7 @@ export function dibujarFondo(e, { arte = 'arte', horizontal = true, nuevas = nul
   Object.values(T.puertos).forEach((p, i) => out.push(muelle(p, T, arte, i, P)));
 
   // marco dorado
-  out.push(`<polygon points="${puntosMar}" fill="none" stroke="url(#oro)" stroke-width="16" stroke-linejoin="round"/><polygon points="${puntosMar}" fill="none" stroke="#5C4210" stroke-width="2"/>`);
+  out.push(`<polygon data-mar points="${puntosMar}" fill="none" stroke="url(#oro)" stroke-width="16" stroke-linejoin="round"/><polygon points="${puntosMar}" fill="none" stroke="#5C4210" stroke-width="2"/>`);
 
   const vb = [Math.min(...xs) - 14, Math.min(...ys) - 14, Math.max(...xs) - Math.min(...xs) + 28, Math.max(...ys) - Math.min(...ys) + 28].map((n) => Number(n.toFixed(0)));
   return { viewBox: vb, svg: DEFS + out.join('') };

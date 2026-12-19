@@ -755,6 +755,7 @@ export class Sala {
       relojes: { plazos: P.plazos, oferta: P.oferta?.vence || null, robo: P.robo?.vence || null, armado: P.armado?.vence || null },
       auto: P.auto, niveles: P.niveles, cambiosNivel: P.cambiosNivel, cambiadosRonda: P.cambiadosRonda, conectados,
       anfitrion: P.jugadorDe[d.anfitrion] || null, soyAnfitrion: pid === d.anfitrion,
+      empezo: P.empezo || null, termino: P.terminadaEn || null, // cronómetro de la partida (solo información)
       ahora: this.ahora,
     });
   }

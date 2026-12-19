@@ -209,6 +209,16 @@ button.enlace { background: none; border: 0; box-shadow: none; padding: 0.45em 0
 #zoom-btns.fila { flex-direction: row; }
 #zoom-btns button { width: 38px; min-height: 32px; height: 32px; padding: 0; background: var(--crema); color: var(--cafe); border: 2px solid var(--oro); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45); font-size: 24px; line-height: 1; }
 #zoom-btns #zoom-100 { font-size: 11px; }
+/* cronómetro y fecha (solo información): esquina de abajo a la izquierda, fuera de la isla */
+#crono { position: absolute; left: 4px; bottom: 4px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px 7px 3px; border-radius: 8px; background: rgba(11, 47, 77, 0.82); border: 1px solid var(--oro); color: var(--crema); line-height: 1.1; pointer-events: auto; user-select: none; }
+#crono-t { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--oro-claro); }
+#crono-f { font-size: 10px; white-space: nowrap; opacity: 0.9; }
+#crono.fila { flex-direction: row; align-items: baseline; gap: 5px; padding: 3px 6px; }
+#crono.fila #crono-t { font-size: 13px; }
+#crono.arriba { bottom: auto; top: 4px; }
+#crono.chico { padding: 1px 5px 2px; }
+#crono.chico #crono-t { font-size: 12px; }
+#crono.chico #crono-f { font-size: 9px; }
 #zoom-btns button:disabled { opacity: 0.5; }
 .jug.pierde { animation: pierde 0.9s ease-out; }
 .jug.recibe { animation: recibe 0.9s ease-out; }
