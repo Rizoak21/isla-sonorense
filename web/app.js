@@ -826,8 +826,7 @@ function tickCrono() {
     else if (!corre && c.desde) { c.jugado += Date.now() - c.desde; c.desde = null; }
   }
   const t = duracion(cronoMs()), f = fechaCorta(c.fecha ?? c.empezo);
-  if ($('#crono-t').textContent.length !== t.length) { $('#crono-t').textContent = t; delete $('#crono').dataset.clave; acomodarZoom(); } // al pasar de 9:59 o de una hora cambia el ancho
-  else if ($('#crono-t').textContent !== t) $('#crono-t').textContent = t;
+  if ($('#crono-t').textContent !== t) $('#crono-t').textContent = t;
   if ($('#crono-f').textContent !== f) $('#crono-f').textContent = f;
   $('#crono').title = `${app.enLinea ? 'Tiempo desde que empezó la partida' : 'Tiempo jugado en esta partida'}: ${t} · fecha: ${f}`;
 }
@@ -2154,32 +2153,6 @@ function acomodarZoom() {
   const svg = $('#tablero');
   if (!app.base || !svg.clientHeight) return;
   $('#zoom-btns').classList.toggle('fila', svg.clientWidth / svg.clientHeight < app.base[2] / app.base[3]);
-  acomodarCrono();
-}
-
-/**
- * El cronómetro va en una esquina libre de la izquierda, sin tocar la isla (vista al 100 %) ni los botones de zoom:
- * prueba en dos renglones abajo, en uno abajo, en uno arriba y, si nada cabe, en dos renglones con letra chica.
- */
-const ACOMODOS_CRONO = ['', 'fila', 'fila arriba', 'chico'];
-function acomodarCrono() {
-  const svg = $('#tablero'), c = $('#crono'), mar = svg.querySelector('[data-mar]');
-  const clave = `${svg.clientWidth}x${svg.clientHeight}:${app.base}`;
-  if (!mar || c.dataset.clave === clave) return;
-  c.dataset.clave = clave;
-  const z = svg.getBoundingClientRect(), [bx, by, bw, bh] = app.base;
-  const k = Math.min(z.width / bw, z.height / bh), ox = z.left + (z.width - bw * k) / 2, oy = z.top + (z.height - bh * k) / 2;
-  const enIsla = (x, y) => { const pt = svg.createSVGPoint(); pt.x = bx + (x - ox) / k; pt.y = by + (y - oy) / k; return mar.isPointInFill(pt) || mar.isPointInStroke(pt); };
-  const zoom = $('#zoom-btns').getBoundingClientRect(), M = 3;
-  const libre = () => {
-    const r = c.getBoundingClientRect(), x1 = r.left - M, x2 = r.right + M, y1 = r.top - M, y2 = r.bottom + M;
-    if (x2 > zoom.left && x1 < zoom.right && y2 > zoom.top && y1 < zoom.bottom) return false;
-    for (let x = x1; x <= x2; x += 3) if (enIsla(x, y1) || enIsla(x, y2)) return false;
-    for (let y = y1; y <= y2; y += 3) if (enIsla(x1, y) || enIsla(x2, y)) return false;
-    return true;
-  };
-  for (const a of ACOMODOS_CRONO) { c.className = a; if (libre()) return; }
-  c.className = 'chico';
 }
 
 function zoomEn(cx, cy, factor) {

@@ -308,10 +308,10 @@ muchos tratos no gana más que uno que no trata: los tratos con los bots no son 
   derrota, mensaje de chat y tic-tac en los últimos 10 s del reloj de turno en línea. Construir y cartas suenan para
   todos; lo demás solo si te toca a ti. Botón de bocina junto al robot (silenciar) y en el menú ☰ "Sonido: sí/no" con
   volumen; se guarda en el aparato (`isla-sonido`). Suena desde el primer toque (regla de los navegadores).
-- **Cronómetro y fecha (hecho, 19-dic-2026, Rizo):** solo información, no cambia nada del juego. Recuadro chico en la
-  esquina izquierda del tablero con el tiempo de la partida (m:ss, o h:mm:ss) y la fecha en que empezó ("19 dic 2026",
-  sin hora). Se acomoda solo en la esquina libre (dos renglones abajo, uno abajo, uno arriba o letra chica) sin tocar la
-  isla ni el zoom (`acomodarCrono` en `web/app.js`). Contra bots cuenta solo el tiempo con la partida a la vista (se
+- **Cronómetro y fecha (hecho, 19-dic-2026, Rizo):** solo información, no cambia nada del juego. Recuadro chico en un renglón en la
+  **esquina de arriba a la izquierda de la pantalla** (Rizo, 20-dic-2026: "en una esquina"), encima del listado de
+  jugadores (área `crono` de la rejilla de `#juego`), con el tiempo de la partida (m:ss, o h:mm:ss) y la fecha en que
+  empezó ("19 dic 2026", sin hora). Contra bots cuenta solo el tiempo con la partida a la vista (se
   guarda con "Continuar partida"; si la dejas y vuelves otro día no suma la espera); en línea cuenta desde que el
   servidor la empezó (`empezo`/`termino` en el mensaje `partida`). Al terminar se detiene y los resultados dicen
   "Partida del … · duró …".
