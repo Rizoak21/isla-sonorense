@@ -308,12 +308,16 @@ muchos tratos no gana más que uno que no trata: los tratos con los bots no son 
   derrota, mensaje de chat y tic-tac en los últimos 10 s del reloj de turno en línea. Construir y cartas suenan para
   todos; lo demás solo si te toca a ti. Botón de bocina junto al robot (silenciar) y en el menú ☰ "Sonido: sí/no" con
   volumen; se guarda en el aparato (`isla-sonido`). Suena desde el primer toque (regla de los navegadores).
-- **Música de fondo (hecha, 20-dic-2026, Rizo):** "Vals del saguaro", vals norteño propio en Re mayor (bajo, guitarra
-  rasgueada, requinto con la melodía y sonajero), compuesto para el juego y armado nota por nota en `web/sonido.js`
-  (`PIEZA`, `ACORDES`); dura unos 58 s y se repite siempre, en todas las pantallas, desde el primer toque. Se calla
-  con la app en segundo plano. Menú ☰: **Música: sí/no** y **Efectos: sí/no**, cada uno con su volumen (música 40 %
-  por defecto); la bocina silencia todo sin cambiar esos ajustes. Escucharla: `sonido/vals-del-saguaro.mp3` en los
-  archivos del proyecto.
+- **Música (pistas de Rizo, 20-dic-2026):** dos pistas de RIZOAK21 (hechas con ayuda de IA, Gemini; ficha de autoría
+  en `arte/musica/Ficha de registro y autoría musical.md`): **«Saguaro Hexagonal Fondo»** (`arte/musica/fondo.mp3`, ~3 min)
+  se repite siempre, en todas las pantallas, con un cruce de 3 s entre vueltas; **«Saguaro Hexagonal Robo»**
+  (`arte/musica/robo.mp3`, tema del mapache, ~45 s) suena **solo para quien está siendo robado** (fase `robarCarta` con
+  `e.robo.victima` = tú): el fondo baja al 15 % en 1.5 s y el robo entra en 1.2 s; al acabar el robo sigue 1.2 s y sale
+  en 2.5 s mientras el fondo regresa (si la pista se acaba antes, sale sola). Una vez por robo. Código en `web/sonido.js`
+  (`musicaRobo`, `NIVEL_PISTAS` 0.3 porque las pistas vienen fuertes). Los MP3 se recortaron del silencio de las orillas,
+  a 128 kbps, con título y autor; se guardan en el aparato (sw.js). Menú ☰: **Música: sí/no** y **Efectos: sí/no**,
+  cada uno con su volumen (música 40 % por defecto), y los créditos; también en el Aviso legal. La bocina silencia todo.
+  Se calla con la app en segundo plano. (Antes sonaba un vals sintetizado, "Vals del saguaro"; Rizo lo cambió por sus pistas.)
 - **Cronómetro y fecha (hecho, 19-dic-2026, Rizo):** solo información, no cambia nada del juego. Recuadro chico en un renglón en la
   **esquina de arriba a la izquierda de la pantalla** (Rizo, 20-dic-2026: "en una esquina"), encima del listado de
   jugadores (área `crono` de la rejilla de `#juego`), con el tiempo de la partida (m:ss, o h:mm:ss) y la fecha en que

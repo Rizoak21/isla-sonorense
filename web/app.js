@@ -13,7 +13,7 @@ import { icono, costo, cartaRecurso, cartaGrande, cartaMini, pieza, selectorCant
 import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
 import { Conexion, unirVista, urlServidor, llaveDeSala } from './red.js';
 import { Chat, textoMensaje } from './chat.js';
-import { sonar, sonidoActivo, ponerSonido, volumen, ponerVolumen, musicaActiva, ponerMusica, volumenMusica, ponerVolumenMusica, silencio, ponerSilencio } from './sonido.js';
+import { sonar, sonidoActivo, ponerSonido, volumen, ponerVolumen, musicaActiva, ponerMusica, volumenMusica, ponerVolumenMusica, silencio, ponerSilencio, musicaRobo } from './sonido.js';
 import { enviarComentario, mandarPendientes, contextoAparato } from './comentarios.js';
 import { LETRAS_SALA, codigoValido, NIVELES, TIEMPOS_SALA, venceTrasContra, jugadorQueColoca, CARTAS_POR_TURNO } from '../motor/sala.js';
 
@@ -1369,6 +1369,7 @@ function pintar() {
   else if (e.fase === 'descartar' && e.descartes[yo] != null && !app.ocupado) abrirDescarte();
   else if (e.fase === 'robar' && jugadorEnTurno(e) === yo && !app.ocupado) elegirVictima();
   const roboMio = e.fase === 'robarCarta' && [e.robo.ladron, e.robo.victima].includes(yo);
+  musicaRobo(e.fase === 'robarCarta' && e.robo?.victima === yo); // el tema del mapache, solo para quien es robado
   // empezó otro robo mientras se veía la carta del anterior: manda el nuevo (su reloj ya corre)
   if (roboMio && app.roboRev) { clearTimeout(app.roboCierre); app.roboRev = null; }
   if (!app.auto && (app.roboRev || roboMio)) ventanaRobo(v);
@@ -2236,6 +2237,7 @@ function enlazarTablero() {
 // ---------------------------------------------------------------- botones y teclado
 
 function salirAlInicio(pantalla = 'portada') {
+  musicaRobo(false);
   cancelarProgramado();
   clearTimeout(app.relojArmado?.t); app.relojArmado = null;
   detenerRelojOferta();
@@ -2248,6 +2250,7 @@ function menu() {
   const enLinea = app.enLinea;
   const caja = abrirModal(`<h2>Menú</h2>${enLinea ? `<p class="nota">Sala <b>${app.sala?.codigo || ''}</b>. La partida la guarda el servidor: si se corta la conexión, vuelves a tu asiento solo.</p>` : '<label class="campo">Velocidad de los bots <select id="m-vel"><option value="lenta">Lenta</option><option value="normal">Normal</option><option value="rapida">Instantánea</option></select></label>'}
     <div class="fila-sonido"><button class="sec" id="m-musica"></button><input type="range" id="m-vol-musica" min="0" max="100" step="5" value="${Math.round(volumenMusica() * 100)}" aria-label="Volumen de la música"><button class="sec" id="m-sonido"></button><input type="range" id="m-volumen" min="0" max="100" step="5" value="${Math.round(volumen() * 100)}" aria-label="Volumen de los efectos"></div>
+    <p class="nota creditos-musica">Música: «Saguaro Hexagonal Fondo» y «Saguaro Hexagonal Robo», de RIZOAK21.</p>
     <div class="menu-botones">
       <button class="sec" id="m-costos">Carta de costos</button>
       <button class="sec" id="m-cartas" title="Para qué sirve cada carta de desarrollo">Cartas de desarrollo</button>
@@ -2296,6 +2299,7 @@ function avisoLegal() {
       <p><b>Saguaro Hexagonal</b> es un juego hecho por aficionados para jugar entre amigos. Es gratis, no tiene anuncios ni cobros y no tiene fines de lucro.</p>
       <p>Es un proyecto independiente: no está afiliado, patrocinado ni aprobado por ninguna editorial, empresa o autor de juegos de mesa. Si algún nombre o término se parece al de otro juego, es coincidencia o una referencia general al género. Los nombres y marcas de otros juegos pertenecen a sus dueños.</p>
       <p>El código, las ilustraciones, los nombres y los textos de este juego son propios. No contiene código, arte, logotipos ni textos de reglamento de otros juegos de mesa. Las mecánicas generales (tirar dados, juntar recursos, construir y comerciar) son comunes a muchos juegos.</p>
+      <p>La música, «Saguaro Hexagonal Fondo» y «Saguaro Hexagonal Robo», es de <b>RIZOAK21</b>, hecha para este juego con ayuda de herramientas de inteligencia artificial. No usa melodías ni grabaciones de otros.</p>
       <p>Usa <b>Three.js</b> (licencia MIT) para los dados 3D. El código del juego se comparte con licencia GPL-3.0.</p>
       <p><b>Uso bajo tu propia responsabilidad.</b> El juego se ofrece tal como está, sin garantías de ningún tipo: puede tener fallas, perder una partida o dejar de funcionar. El uso que cada quien le dé es responsabilidad de quien lo usa. El chat no tiene filtro: es para amigos y aquí se habla como en Sonora, así que puede haber lenguaje fuerte o golpeado. Si eso te molesta, mejor no lo uses. Lo que los jugadores escriben en el chat, sus nombres y sus comentarios es responsabilidad de quien lo escribe, no del creador del juego.</p>
       <p>Si tienes derechos sobre algo de este juego y crees que hay un problema, escríbenos y lo revisamos o lo quitamos.</p>

@@ -47,7 +47,7 @@ function todos(carpeta) {
 const extras = [
   'manifest.webmanifest',
   'web/vendor/three.min.js',
-  ...todos('arte').filter((f) => /\.(webp|svg|png)$/.test(f)),
+  ...todos('arte').filter((f) => /\.(webp|svg|png|mp3)$/.test(f)),
   'diseño/Carta de costos.png',
 ];
 const huellaSW = createHash('sha1').update(v);

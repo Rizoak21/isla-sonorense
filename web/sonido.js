@@ -187,97 +187,123 @@ export function ponerVolumenMusica(v) { ajustes.volMusica = Math.max(0, Math.min
 /** La bocina del juego: silencia o regresa todo (efectos y música) sin tocar sus ajustes. */
 export function ponerSilencio(si) { ajustes.mudo = !!si; guardar(); if (!si) preparar(); }
 
-// ---------------------------------------------------------------- música de fondo
-// "Vals del saguaro": vals norteño propio en Re mayor, compuesto para el juego. Bajo en el 1, guitarra
-// rasgueada en el 2 y el 3, requinto con la melodía y un sonajero muy quedito. Se arma nota por nota con
-// osciladores, así que no hay archivo de audio ni música de nadie más. Dura unos 58 s y vuelve a empezar.
+// ---------------------------------------------------------------- música (pistas de RIZOAK21)
+// «Saguaro Hexagonal Fondo» se repite siempre, con un cruce de 3 s entre una vuelta y la siguiente para que no
+// se note el corte. «Saguaro Hexagonal Robo» (tema del mapache) suena solo para quien está siendo robado: el fondo
+// baja y el tema entra suave; al terminar el robo (o la pista) sale suave y el fondo regresa.
+// Autoría y créditos: arte/musica/Ficha de registro y autoría musical.md
 
-const BPM = 104, PULSO = 60 / BPM, COMPAS = 3 * PULSO;
-const RE4 = 293.66; // las notas van en semitonos desde Re 4
-const nota = (st) => RE4 * 2 ** (st / 12);
-// acordes: [bajo, quinta del bajo, notas de la guitarra] en semitonos desde Re 4
-const ACORDES = {
-  D: [-24, -17, [-12, -8, -5]], G: [-19, -12, [-7, -3, 0]], A: [-17, -10, [-10, -5, -1]], A7: [-17, -10, [-10, -7, -1]], Bm: [-15, -8, [-15, -12, -8]],
-};
-// melodía por compás: [pulso, semitono, duración en pulsos]
-const A = [
-  ['D', [[0, 4, 1], [1, 7, 1], [2, 12, 1]]], ['D', [[0, 16, 2], [2, 14, 1]]],
-  ['A', [[0, 14, 1], [1, 11, 1], [2, 9, 1]]], ['A7', [[0, 7, 3]]],
-  ['A', [[0, 2, 1], [1, 7, 1], [2, 11, 1]]], ['A7', [[0, 14, 2], [2, 12, 1]]],
-  ['D', [[0, 9, 1], [1, 7, 1], [2, 4, 1]]], ['D', [[0, 2, 1], [1, 4, 1], [2, 7, 1]]],
-];
-const B = [
-  ['G', [[0, 9, 1], [1, 12, 1], [2, 17, 1]]], ['G', [[0, 14, 2], [2, 12, 1]]],
-  ['D', [[0, 16, 1], [1, 14, 1], [2, 12, 1]]], ['Bm', [[0, 9, 3]]],
-  ['A', [[0, 7, 1], [1, 9, 1], [2, 11, 1]]], ['A7', [[0, 14, 2], [2, 11, 1]]],
-  ['D', [[0, 12, 1], [1, 16, 1], [2, 14, 1]]], ['D', [[0, 12, 3]]],
-];
-// interludio: solo acompañamiento y unas notas sueltas, para que descanse el oído
-const C = ['D', 'G', 'A7', 'D', 'Bm', 'G', 'A7', 'D'].map((c, i) => [c, i % 4 === 3 ? [[0, -5, 3]] : []]);
-const PIEZA = [...A, ...B, ...A, ...C];
+const PISTAS = { fondo: 'arte/musica/fondo.mp3', robo: 'arte/musica/robo.mp3' };
+const CRUCE = 3;           // s de cruce entre vueltas del fondo
+const FONDO_EN_ROBO = 0.15; // cuánto queda el fondo mientras suena el robo
+const buffers = {}, cargas = {};
+let fondoBus = null, roboBus = null;
+const musica = { sonando: false, vueltas: [], reloj: null, robo: null, roboQuiere: false, roboTocado: false };
+const NIVEL_PISTAS = 0.3; // las pistas vienen fuertes; así quedan debajo de los efectos
 
-let musica = { sonando: false, compas: 0, t: 0, reloj: null };
-
-function bajo(st, t) {
-  const f = nota(st), d = musicaSalida;
-  tono(f, t, 0.55, { tipo: 'triangle', vol: 0.32, ataque: 0.01, destino: d });
-  tono(f * 2, t, 0.2, { vol: 0.06, destino: d });
-}
-function rasgueo(notas, t, vol) {
-  notas.forEach((st, i) => {
-    const tt = t + i * 0.014; // la púa pasa por las cuerdas
-    pulsada(nota(st), tt, 0.32, vol, 1800);
-  });
-}
-/** Cuerda pulsada: triángulo y su octava, con filtro que se va cerrando. */
-function pulsada(f, t, dura, vol, brillo) {
-  const o = ctx.createOscillator(), o2 = ctx.createOscillator(), fil = ctx.createBiquadFilter(), g = ctx.createGain();
-  o.type = 'triangle'; o.frequency.value = f;
-  o2.type = 'sawtooth'; o2.frequency.value = f * 1.002;
-  const g2 = ctx.createGain(); g2.gain.value = 0.25;
-  fil.type = 'lowpass'; fil.frequency.setValueAtTime(brillo, t); fil.frequency.exponentialRampToValueAtTime(Math.max(300, brillo / 4), t + dura);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
-  o.connect(fil); o2.connect(g2).connect(fil); fil.connect(g).connect(musicaSalida);
-  for (const x of [o, o2]) { x.start(t); x.stop(t + dura + 0.03); }
-}
-function requinto(st, t, pulsos) {
-  const dura = Math.max(0.3, pulsos * PULSO * 0.95);
-  pulsada(nota(st), t, dura, 0.16, 3200);
-  tono(nota(st) * 2, t, dura * 0.6, { vol: 0.025, destino: musicaSalida }); // brillo de la cuerda
+function cargar(n) {
+  if (!cargas[n]) {
+    cargas[n] = fetch(PISTAS[n]).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then((b) => new Promise((ok, mal) => ctx.decodeAudioData(b, ok, mal)))
+      .then((buf) => (buffers[n] = buf))
+      .catch((err) => { cargas[n] = null; console.warn('música', n, err); return null; });
+  }
+  return cargas[n];
 }
 
-function programarCompas(t) {
-  const [acorde, mel] = PIEZA[musica.compas % PIEZA.length];
-  const [b, quinta, guit] = ACORDES[acorde];
-  const humano = () => (Math.random() - 0.5) * 0.012;
-  bajo(musica.compas % 2 ? quinta : b, t);
-  rasgueo(guit, t + PULSO + humano(), 0.07);
-  rasgueo(guit, t + 2 * PULSO + humano(), 0.06);
-  for (const p of [1, 2]) ruido(t + p * PULSO + 0.01, 0.06, { frec: 7000, tipo: 'highpass', vol: 0.025, destino: musicaSalida });
-  for (const [p, st, d] of mel) requinto(st, t + p * PULSO + humano(), d);
-  musica.compas++;
+function buses() {
+  if (fondoBus) return;
+  const nivel = ctx.createGain(); nivel.gain.value = NIVEL_PISTAS; nivel.connect(musicaSalida);
+  fondoBus = ctx.createGain(); fondoBus.connect(nivel);
+  roboBus = ctx.createGain(); roboBus.gain.value = 0; roboBus.connect(nivel);
 }
 
-function tic() {
-  if (!ctx || ctx.state !== 'running') return;
-  if (musica.t < ctx.currentTime) musica.t = ctx.currentTime + 0.08; // si se atrasó (pestaña dormida), sigue sin amontonar
-  while (musica.t < ctx.currentTime + 0.4) { programarCompas(musica.t); musica.t += COMPAS; }
+/** Una vuelta del fondo que empieza en `t` (entra con fundido) y deja programada la siguiente. */
+function vueltaFondo(t, entrada) {
+  const buf = buffers.fondo;
+  if (!musica.sonando || !buf) return;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buf;
+  src.connect(g).connect(fondoBus);
+  const fin = t + buf.duration;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(1, t + entrada);
+  g.gain.setValueAtTime(1, fin - CRUCE);
+  g.gain.linearRampToValueAtTime(0, fin);
+  src.start(t); src.stop(fin + 0.05);
+  const v = { src, g };
+  musica.vueltas.push(v);
+  src.onended = () => { musica.vueltas = musica.vueltas.filter((x) => x !== v); };
+  const siguiente = fin - CRUCE;
+  clearTimeout(musica.reloj);
+  musica.reloj = setTimeout(() => vueltaFondo(Math.max(siguiente, ctx.currentTime + 0.05), CRUCE), Math.max(0, (siguiente - ctx.currentTime - 1) * 1000));
 }
 
-function revisarMusica() {
-  const debe = !!ctx && ajustes.musica && ajustes.volMusica > 0 && !ajustes.mudo && !document.hidden;
+async function revisarMusica() {
+  if (!ctx) return;
+  const debe = ajustes.musica && ajustes.volMusica > 0 && !ajustes.mudo && !document.hidden;
   if (debe && !musica.sonando) {
     musica.sonando = true;
-    musica.t = ctx.currentTime + 0.15;
-    // entra suave
-    musicaSalida.gain.setValueAtTime(0.0001, ctx.currentTime);
-    musicaSalida.gain.exponentialRampToValueAtTime(Math.max(0.001, ajustes.volMusica), ctx.currentTime + 2);
-    musica.reloj = setInterval(tic, 100);
-    tic();
+    buses();
+    cargar('robo'); // que esté lista para cuando llegue el mapache
+    if (!(await cargar('fondo')) || !musica.sonando || musica.vueltas.length) return;
+    vueltaFondo(ctx.currentTime + 0.1, 2.5);
+    if (musica.roboQuiere) musicaRobo(true);
   } else if (!debe && musica.sonando) {
     musica.sonando = false;
-    clearInterval(musica.reloj);
+    clearTimeout(musica.reloj);
+    const t = ctx.currentTime;
+    for (const { src, g } of musica.vueltas) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.6); src.stop(t + 0.7); }
+    musica.vueltas = [];
+    pararRobo(0.6);
   }
+}
+
+function pararRobo(fundido) {
+  const r = musica.robo;
+  if (!r) return;
+  musica.robo = null;
+  const t = ctx.currentTime;
+  roboBus.gain.cancelScheduledValues(t); roboBus.gain.setValueAtTime(roboBus.gain.value, t); roboBus.gain.linearRampToValueAtTime(0, t + fundido);
+  r.src.onended = null;
+  r.src.stop(t + fundido + 0.05);
+  // el fondo regresa mientras el robo se apaga
+  fondoBus.gain.cancelScheduledValues(t); fondoBus.gain.setValueAtTime(fondoBus.gain.value, t); fondoBus.gain.linearRampToValueAtTime(1, t + fundido);
+}
+
+/** Te están robando (sí) o ya no (no). Se puede llamar seguido: solo actúa cuando cambia, y suena una vez por robo. */
+export function musicaRobo(si) {
+  si = !!si;
+  if (si !== musica.roboQuiere) {
+    musica.roboQuiere = si;
+    if (!si) {
+      musica.roboTocado = false;
+      // se deja oír un poco más y sale suave
+      const r = musica.robo;
+      if (r) setTimeout(() => { if (musica.robo === r && !musica.roboQuiere) pararRobo(2.5); }, 1200);
+    }
+  }
+  if (!si || musica.roboTocado || musica.robo || !ctx || !musica.sonando) return;
+  const buf = buffers.robo;
+  if (!buf) { cargar('robo'); return; }
+  musica.roboTocado = true;
+  const t = ctx.currentTime, src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(roboBus);
+  // cruce: el fondo baja en 1.5 s mientras el tema del mapache sube en 1.2 s
+  fondoBus.gain.cancelScheduledValues(t); fondoBus.gain.setValueAtTime(fondoBus.gain.value, t); fondoBus.gain.linearRampToValueAtTime(FONDO_EN_ROBO, t + 1.5);
+  roboBus.gain.cancelScheduledValues(t); roboBus.gain.setValueAtTime(0, t); roboBus.gain.linearRampToValueAtTime(1, t + 1.2);
+  // si la pista se acaba antes que el robo, sale suave en sus últimos 2.5 s
+  roboBus.gain.setValueAtTime(1, t + buf.duration - 2.5); roboBus.gain.linearRampToValueAtTime(0, t + buf.duration);
+  src.start(t);
+  const r = { src };
+  musica.robo = r;
+  src.onended = () => {
+    if (musica.robo !== r) return;
+    musica.robo = null;
+    const tt = ctx.currentTime;
+    fondoBus.gain.cancelScheduledValues(tt); fondoBus.gain.setValueAtTime(fondoBus.gain.value, tt); fondoBus.gain.linearRampToValueAtTime(1, tt + 2);
+  };
 }
 
 // con la pestaña o la app en segundo plano no suena nada (y no gasta pila)
