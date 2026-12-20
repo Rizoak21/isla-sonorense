@@ -264,8 +264,11 @@ button.enlace { background: none; border: 0; box-shadow: none; padding: 0.45em 0
 #btn-sonido .tache, #btn-sonido.mudo .ondas { display: none; }
 #btn-sonido.mudo .tache { display: inline; }
 #btn-sonido.mudo { opacity: 0.75; }
-.fila-sonido { display: flex; gap: 10px; align-items: center; margin: 12px 0; }
-.fila-sonido input[type=range] { flex: 1; min-width: 0; accent-color: var(--oro, #C9A227); }
+.fila-sonido { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto minmax(60px, 1fr); gap: 10px 12px; align-items: center; margin: 12px 0; }
+.fila-sonido button { white-space: nowrap; }
+.menu-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0 0 10px; }
+.menu-botones button { width: 100%; }
+.fila-sonido input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: var(--oro, #C9A227); }
 #btn-auto svg { width: 20px; height: 20px; display: block; }
 #btn-auto.activo { background: var(--gradiente-oro); color: var(--cafe); border-color: var(--oro-claro); animation: latido-auto 1.6s ease-in-out infinite; }
 @keyframes latido-auto { 50% { box-shadow: 0 0 0 4px rgba(247, 224, 138, 0.35); } }

@@ -308,6 +308,12 @@ muchos tratos no gana más que uno que no trata: los tratos con los bots no son 
   derrota, mensaje de chat y tic-tac en los últimos 10 s del reloj de turno en línea. Construir y cartas suenan para
   todos; lo demás solo si te toca a ti. Botón de bocina junto al robot (silenciar) y en el menú ☰ "Sonido: sí/no" con
   volumen; se guarda en el aparato (`isla-sonido`). Suena desde el primer toque (regla de los navegadores).
+- **Música de fondo (hecha, 20-dic-2026, Rizo):** "Vals del saguaro", vals norteño propio en Re mayor (bajo, guitarra
+  rasgueada, requinto con la melodía y sonajero), compuesto para el juego y armado nota por nota en `web/sonido.js`
+  (`PIEZA`, `ACORDES`); dura unos 58 s y se repite siempre, en todas las pantallas, desde el primer toque. Se calla
+  con la app en segundo plano. Menú ☰: **Música: sí/no** y **Efectos: sí/no**, cada uno con su volumen (música 40 %
+  por defecto); la bocina silencia todo sin cambiar esos ajustes. Escucharla: `sonido/vals-del-saguaro.mp3` en los
+  archivos del proyecto.
 - **Cronómetro y fecha (hecho, 19-dic-2026, Rizo):** solo información, no cambia nada del juego. Recuadro chico en un renglón en la
   **esquina de arriba a la izquierda de la pantalla** (Rizo, 20-dic-2026: "en una esquina"), encima del listado de
   jugadores (área `crono` de la rejilla de `#juego`), con el tiempo de la partida (m:ss, o h:mm:ss) y la fecha en que

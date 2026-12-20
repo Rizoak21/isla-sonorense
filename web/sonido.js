@@ -4,8 +4,9 @@
 
 const GUARDADO = 'isla-sonido';
 
-let ctx = null, salida = null, ruidoBuf = null;
-let ajustes = { activo: true, volumen: 0.7 };
+let ctx = null, salida = null, bocina = null, musicaSalida = null, ruidoBuf = null;
+// activo/volumen: efectos · musica/volMusica: música de fondo · mudo: la bocina del juego silencia todo
+let ajustes = { activo: true, volumen: 0.7, musica: true, volMusica: 0.4, mudo: false };
 try { Object.assign(ajustes, JSON.parse(localStorage.getItem(GUARDADO)) || {}); } catch { /* sin guardado */ }
 
 /** Crea el contexto de audio (solo después de un toque del usuario). */
@@ -17,20 +18,27 @@ function preparar() {
   // un compresor suave para que varios sonidos juntos no truenen
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14; comp.ratio.value = 4;
+  bocina = ctx.createGain();
+  bocina.gain.value = ajustes.mudo ? 0 : 1;
+  bocina.connect(comp).connect(ctx.destination);
   salida = ctx.createGain();
   salida.gain.value = ajustes.volumen;
-  salida.connect(comp).connect(ctx.destination);
+  salida.connect(bocina);
+  musicaSalida = ctx.createGain();
+  musicaSalida.gain.value = ajustes.volMusica;
+  musicaSalida.connect(bocina);
   ruidoBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = ruidoBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  revisarMusica();
   return ctx;
 }
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, preparar, { capture: true, passive: true });
 
-const listo = () => ajustes.activo && ajustes.volumen > 0 && ctx && ctx.state === 'running';
+const listo = () => !ajustes.mudo && ajustes.activo && ajustes.volumen > 0 && ctx && ctx.state === 'running';
 
 /** Un tono con ataque rápido y caída: tipo, frecuencia (o [inicio, fin]), cuándo, duración y volumen. */
-function tono(frec, t0, dura, { tipo = 'sine', vol = 0.3, ataque = 0.005 } = {}) {
+function tono(frec, t0, dura, { tipo = 'sine', vol = 0.3, ataque = 0.005, destino = salida } = {}) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = tipo;
   const [f1, f2] = Array.isArray(frec) ? frec : [frec, frec];
@@ -39,12 +47,12 @@ function tono(frec, t0, dura, { tipo = 'sine', vol = 0.3, ataque = 0.005 } = {})
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(vol, t0 + ataque);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dura);
-  o.connect(g).connect(salida);
+  o.connect(g).connect(destino);
   o.start(t0); o.stop(t0 + dura + 0.02);
 }
 
 /** Un golpe de ruido filtrado (dados, madera, cartas). */
-function ruido(t0, dura, { frec = 2000, q = 1, tipo = 'bandpass', vol = 0.3, barrido = null } = {}) {
+function ruido(t0, dura, { frec = 2000, q = 1, tipo = 'bandpass', vol = 0.3, barrido = null, destino = salida } = {}) {
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = ruidoBuf;
   f.type = tipo; f.frequency.setValueAtTime(frec, t0); f.Q.value = q;
@@ -52,7 +60,7 @@ function ruido(t0, dura, { frec = 2000, q = 1, tipo = 'bandpass', vol = 0.3, bar
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(vol, t0 + 0.003);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dura);
-  s.connect(f).connect(g).connect(salida);
+  s.connect(f).connect(g).connect(destino);
   s.start(t0, Math.random() * 0.5); s.stop(t0 + dura + 0.02);
 }
 
@@ -158,12 +166,123 @@ export function sonar(nombre, ...args) {
 }
 
 /** ¿Suena? (prendido y con volumen). */
+/** ¿Suenan los efectos? (prendidos y con volumen; la bocina aparte). */
 export const sonidoActivo = () => ajustes.activo && ajustes.volumen > 0;
 export const volumen = () => ajustes.volumen;
+export const musicaActiva = () => ajustes.musica && ajustes.volMusica > 0;
+export const volumenMusica = () => ajustes.volMusica;
+export const silencio = () => ajustes.mudo;
 
 function guardar() {
   localStorage.setItem(GUARDADO, JSON.stringify(ajustes));
   if (salida) salida.gain.value = ajustes.volumen;
+  if (musicaSalida) musicaSalida.gain.setTargetAtTime(ajustes.volMusica, ctx.currentTime, 0.05);
+  if (bocina) bocina.gain.setTargetAtTime(ajustes.mudo ? 0 : 1, ctx.currentTime, 0.03);
+  revisarMusica();
 }
-export function ponerSonido(si) { ajustes.activo = !!si; if (si && ajustes.volumen === 0) ajustes.volumen = 0.7; guardar(); if (si) { preparar(); sonar('prueba'); } }
+export function ponerSonido(si) { ajustes.activo = !!si; if (si && ajustes.volumen === 0) ajustes.volumen = 0.7; if (si) ajustes.mudo = false; guardar(); if (si) { preparar(); sonar('prueba'); } }
 export function ponerVolumen(v) { ajustes.volumen = Math.max(0, Math.min(1, v)); if (ajustes.volumen > 0) ajustes.activo = true; guardar(); }
+export function ponerMusica(si) { ajustes.musica = !!si; if (si && ajustes.volMusica === 0) ajustes.volMusica = 0.4; if (si) ajustes.mudo = false; guardar(); if (si) preparar(); }
+export function ponerVolumenMusica(v) { ajustes.volMusica = Math.max(0, Math.min(1, v)); if (ajustes.volMusica > 0) ajustes.musica = true; guardar(); }
+/** La bocina del juego: silencia o regresa todo (efectos y música) sin tocar sus ajustes. */
+export function ponerSilencio(si) { ajustes.mudo = !!si; guardar(); if (!si) preparar(); }
+
+// ---------------------------------------------------------------- música de fondo
+// "Vals del saguaro": vals norteño propio en Re mayor, compuesto para el juego. Bajo en el 1, guitarra
+// rasgueada en el 2 y el 3, requinto con la melodía y un sonajero muy quedito. Se arma nota por nota con
+// osciladores, así que no hay archivo de audio ni música de nadie más. Dura unos 58 s y vuelve a empezar.
+
+const BPM = 104, PULSO = 60 / BPM, COMPAS = 3 * PULSO;
+const RE4 = 293.66; // las notas van en semitonos desde Re 4
+const nota = (st) => RE4 * 2 ** (st / 12);
+// acordes: [bajo, quinta del bajo, notas de la guitarra] en semitonos desde Re 4
+const ACORDES = {
+  D: [-24, -17, [-12, -8, -5]], G: [-19, -12, [-7, -3, 0]], A: [-17, -10, [-10, -5, -1]], A7: [-17, -10, [-10, -7, -1]], Bm: [-15, -8, [-15, -12, -8]],
+};
+// melodía por compás: [pulso, semitono, duración en pulsos]
+const A = [
+  ['D', [[0, 4, 1], [1, 7, 1], [2, 12, 1]]], ['D', [[0, 16, 2], [2, 14, 1]]],
+  ['A', [[0, 14, 1], [1, 11, 1], [2, 9, 1]]], ['A7', [[0, 7, 3]]],
+  ['A', [[0, 2, 1], [1, 7, 1], [2, 11, 1]]], ['A7', [[0, 14, 2], [2, 12, 1]]],
+  ['D', [[0, 9, 1], [1, 7, 1], [2, 4, 1]]], ['D', [[0, 2, 1], [1, 4, 1], [2, 7, 1]]],
+];
+const B = [
+  ['G', [[0, 9, 1], [1, 12, 1], [2, 17, 1]]], ['G', [[0, 14, 2], [2, 12, 1]]],
+  ['D', [[0, 16, 1], [1, 14, 1], [2, 12, 1]]], ['Bm', [[0, 9, 3]]],
+  ['A', [[0, 7, 1], [1, 9, 1], [2, 11, 1]]], ['A7', [[0, 14, 2], [2, 11, 1]]],
+  ['D', [[0, 12, 1], [1, 16, 1], [2, 14, 1]]], ['D', [[0, 12, 3]]],
+];
+// interludio: solo acompañamiento y unas notas sueltas, para que descanse el oído
+const C = ['D', 'G', 'A7', 'D', 'Bm', 'G', 'A7', 'D'].map((c, i) => [c, i % 4 === 3 ? [[0, -5, 3]] : []]);
+const PIEZA = [...A, ...B, ...A, ...C];
+
+let musica = { sonando: false, compas: 0, t: 0, reloj: null };
+
+function bajo(st, t) {
+  const f = nota(st), d = musicaSalida;
+  tono(f, t, 0.55, { tipo: 'triangle', vol: 0.32, ataque: 0.01, destino: d });
+  tono(f * 2, t, 0.2, { vol: 0.06, destino: d });
+}
+function rasgueo(notas, t, vol) {
+  notas.forEach((st, i) => {
+    const tt = t + i * 0.014; // la púa pasa por las cuerdas
+    pulsada(nota(st), tt, 0.32, vol, 1800);
+  });
+}
+/** Cuerda pulsada: triángulo y su octava, con filtro que se va cerrando. */
+function pulsada(f, t, dura, vol, brillo) {
+  const o = ctx.createOscillator(), o2 = ctx.createOscillator(), fil = ctx.createBiquadFilter(), g = ctx.createGain();
+  o.type = 'triangle'; o.frequency.value = f;
+  o2.type = 'sawtooth'; o2.frequency.value = f * 1.002;
+  const g2 = ctx.createGain(); g2.gain.value = 0.25;
+  fil.type = 'lowpass'; fil.frequency.setValueAtTime(brillo, t); fil.frequency.exponentialRampToValueAtTime(Math.max(300, brillo / 4), t + dura);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+  o.connect(fil); o2.connect(g2).connect(fil); fil.connect(g).connect(musicaSalida);
+  for (const x of [o, o2]) { x.start(t); x.stop(t + dura + 0.03); }
+}
+function requinto(st, t, pulsos) {
+  const dura = Math.max(0.3, pulsos * PULSO * 0.95);
+  pulsada(nota(st), t, dura, 0.16, 3200);
+  tono(nota(st) * 2, t, dura * 0.6, { vol: 0.025, destino: musicaSalida }); // brillo de la cuerda
+}
+
+function programarCompas(t) {
+  const [acorde, mel] = PIEZA[musica.compas % PIEZA.length];
+  const [b, quinta, guit] = ACORDES[acorde];
+  const humano = () => (Math.random() - 0.5) * 0.012;
+  bajo(musica.compas % 2 ? quinta : b, t);
+  rasgueo(guit, t + PULSO + humano(), 0.07);
+  rasgueo(guit, t + 2 * PULSO + humano(), 0.06);
+  for (const p of [1, 2]) ruido(t + p * PULSO + 0.01, 0.06, { frec: 7000, tipo: 'highpass', vol: 0.025, destino: musicaSalida });
+  for (const [p, st, d] of mel) requinto(st, t + p * PULSO + humano(), d);
+  musica.compas++;
+}
+
+function tic() {
+  if (!ctx || ctx.state !== 'running') return;
+  if (musica.t < ctx.currentTime) musica.t = ctx.currentTime + 0.08; // si se atrasó (pestaña dormida), sigue sin amontonar
+  while (musica.t < ctx.currentTime + 0.4) { programarCompas(musica.t); musica.t += COMPAS; }
+}
+
+function revisarMusica() {
+  const debe = !!ctx && ajustes.musica && ajustes.volMusica > 0 && !ajustes.mudo && !document.hidden;
+  if (debe && !musica.sonando) {
+    musica.sonando = true;
+    musica.t = ctx.currentTime + 0.15;
+    // entra suave
+    musicaSalida.gain.setValueAtTime(0.0001, ctx.currentTime);
+    musicaSalida.gain.exponentialRampToValueAtTime(Math.max(0.001, ajustes.volMusica), ctx.currentTime + 2);
+    musica.reloj = setInterval(tic, 100);
+    tic();
+  } else if (!debe && musica.sonando) {
+    musica.sonando = false;
+    clearInterval(musica.reloj);
+  }
+}
+
+// con la pestaña o la app en segundo plano no suena nada (y no gasta pila)
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) { revisarMusica(); ctx.suspend().catch(() => {}); }
+  else ctx.resume().then(revisarMusica).catch(() => {});
+});

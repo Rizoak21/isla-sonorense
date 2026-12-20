@@ -13,7 +13,7 @@ import { icono, costo, cartaRecurso, cartaGrande, cartaMini, pieza, selectorCant
 import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
 import { Conexion, unirVista, urlServidor, llaveDeSala } from './red.js';
 import { Chat, textoMensaje } from './chat.js';
-import { sonar, sonidoActivo, ponerSonido, volumen, ponerVolumen } from './sonido.js';
+import { sonar, sonidoActivo, ponerSonido, volumen, ponerVolumen, musicaActiva, ponerMusica, volumenMusica, ponerVolumenMusica, silencio, ponerSilencio } from './sonido.js';
 import { enviarComentario, mandarPendientes, contextoAparato } from './comentarios.js';
 import { LETRAS_SALA, codigoValido, NIVELES, TIEMPOS_SALA, venceTrasContra, jugadorQueColoca, CARTAS_POR_TURNO } from '../motor/sala.js';
 
@@ -2247,11 +2247,13 @@ function salirAlInicio(pantalla = 'portada') {
 function menu() {
   const enLinea = app.enLinea;
   const caja = abrirModal(`<h2>Menú</h2>${enLinea ? `<p class="nota">Sala <b>${app.sala?.codigo || ''}</b>. La partida la guarda el servidor: si se corta la conexión, vuelves a tu asiento solo.</p>` : '<label class="campo">Velocidad de los bots <select id="m-vel"><option value="lenta">Lenta</option><option value="normal">Normal</option><option value="rapida">Instantánea</option></select></label>'}
-    <div class="fila-sonido"><button class="sec" id="m-sonido">${sonidoActivo() ? 'Sonido: sí' : 'Sonido: no'}</button><input type="range" id="m-volumen" min="0" max="100" step="5" value="${Math.round(volumen() * 100)}" aria-label="Volumen"></div>
-    <button class="sec ancho" id="m-costos">Ver la carta de costos</button>
-    <button class="sec ancho" id="m-cartas">Para qué sirve cada carta de desarrollo</button>
-    <button class="sec ancho" id="m-comentario">Dejar un comentario</button>
-    <button class="sec ancho" id="m-aviso">Aviso legal</button>
+    <div class="fila-sonido"><button class="sec" id="m-musica"></button><input type="range" id="m-vol-musica" min="0" max="100" step="5" value="${Math.round(volumenMusica() * 100)}" aria-label="Volumen de la música"><button class="sec" id="m-sonido"></button><input type="range" id="m-volumen" min="0" max="100" step="5" value="${Math.round(volumen() * 100)}" aria-label="Volumen de los efectos"></div>
+    <div class="menu-botones">
+      <button class="sec" id="m-costos">Carta de costos</button>
+      <button class="sec" id="m-cartas" title="Para qué sirve cada carta de desarrollo">Cartas de desarrollo</button>
+      <button class="sec" id="m-comentario">Dejar un comentario</button>
+      <button class="sec" id="m-aviso">Aviso legal</button>
+    </div>
     ${enLinea ? '<p class="nota">Si sales de la sala, un bot Medio juega por ti. Puedes volver con el código.</p>' : '<p class="nota">La partida se guarda sola en este aparato después de cada jugada.</p>'}
     <div class="botones"><button class="sec" id="m-salir">${enLinea ? 'Salir de la sala' : 'Salir al inicio'}</button><button class="oro" id="m-seguir">Seguir jugando</button></div>`);
   $('#modal').dataset.tipo = 'menu';
@@ -2259,9 +2261,17 @@ function menu() {
     $('#m-vel', caja).value = app.prefs.velocidad;
     $('#m-vel', caja).onchange = (ev) => { app.prefs.velocidad = ev.target.value; localStorage.setItem(PREFS, JSON.stringify(app.prefs)); };
   }
-  $('#m-sonido', caja).onclick = (ev) => { ponerSonido(!sonidoActivo()); ev.target.textContent = sonidoActivo() ? 'Sonido: sí' : 'Sonido: no'; pintarBotonSonido(); };
-  $('#m-volumen', caja).oninput = (ev) => { ponerVolumen(ev.target.value / 100); $('#m-sonido', caja).textContent = sonidoActivo() ? 'Sonido: sí' : 'Sonido: no'; pintarBotonSonido(); };
-  $('#m-volumen', caja).onchange = () => sonar('prueba');
+  const pintarSonido = () => {
+    $('#m-musica', caja).textContent = musicaActiva() ? 'Música: sí' : 'Música: no';
+    $('#m-sonido', caja).textContent = sonidoActivo() ? 'Efectos: sí' : 'Efectos: no';
+    pintarBotonSonido();
+  };
+  pintarSonido();
+  $('#m-musica', caja).onclick = () => { ponerMusica(!musicaActiva()); pintarSonido(); };
+  $('#m-vol-musica', caja).oninput = (ev) => { ponerVolumenMusica(ev.target.value / 100); pintarSonido(); };
+  $('#m-sonido', caja).onclick = () => { ponerSonido(!sonidoActivo()); pintarSonido(); };
+  $('#m-volumen', caja).oninput = (ev) => { ponerVolumen(ev.target.value / 100); pintarSonido(); };
+  $('#m-volumen', caja).onchange = () => { if (silencio()) { ponerSilencio(false); pintarSonido(); } sonar('prueba'); };
   $('#m-costos', caja).onclick = costos;
   $('#m-cartas', caja).onclick = cartasDesarrollo;
   $('#m-comentario', caja).onclick = comentarioDurante;
@@ -2273,7 +2283,7 @@ function menu() {
 /** El botón de la bocina: con ondas si suena, con tache si está en silencio. */
 function pintarBotonSonido() {
   const b = $('#btn-sonido');
-  const si = sonidoActivo();
+  const si = !silencio() && (sonidoActivo() || musicaActiva());
   b.classList.toggle('mudo', !si);
   b.setAttribute('aria-pressed', String(si));
   b.title = si ? 'Silenciar' : 'Activar el sonido';
@@ -2466,7 +2476,11 @@ function enlazarJuego() {
   $('#btn-carta').onclick = () => { app.modo = null; jugar({ tipo: 'comprarDesarrollo' }); };
   $('#btn-comerciar').onclick = () => { app.modo = null; abrirComercio(); };
   $('#btn-menu').onclick = menu;
-  $('#btn-sonido').onclick = () => { ponerSonido(!sonidoActivo()); pintarBotonSonido(); };
+  $('#btn-sonido').onclick = () => {
+    if (!sonidoActivo() && !musicaActiva()) { ponerMusica(true); ponerSonido(true); } // todo estaba apagado en el menú
+    else ponerSilencio(!silencio());
+    pintarBotonSonido();
+  };
   pintarBotonSonido();
   $('#btn-auto').onclick = () => ponerAuto(!app.auto);
   $('#jugadores').addEventListener('click', (ev) => {
