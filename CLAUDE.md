@@ -281,7 +281,8 @@ muchos tratos no gana más que uno que no trata: los tratos con los bots no son 
   construir (con su costo), Comerciar, Costos y bitácora de los últimos 3 turnos. Los lugares
   donde se puede jugar se resaltan y nunca quedan más chicos que un dedo; tocar cerca basta.
 - **Listado de jugadores:** cada recuadro muestra cartas, desarrollo, perros, premios y sus construcciones
-  (caminos, poblados y ciudades en el tablero). Tu recuadro lleva **borde dorado** (Rizo, 19-dic-2026) para ubicarte de
+  (poblados y ciudades en el tablero). Junto al camino va el **camino más largo** (caminos seguidos que cuentan para
+  Gran camino, con `largoCamino`), no el total construido (Rizo, 21-dic-2026); el total sale al pasar el cursor. Tu recuadro lleva **borde dorado** (Rizo, 19-dic-2026) para ubicarte de
   un vistazo; el del turno, aro dorado claro con brillo. Los puntos de los rivales son solo los que están a la vista
   (sin monumentos ocultos); los tuyos sí cuentan tus monumentos; al terminar se ven todos.
 - **Robos (contra bots):** sin cartas volando sobre el tablero (a Rizo no le gusta). El recuadro de quien pierde

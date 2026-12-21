@@ -2,7 +2,7 @@
 // partida en línea (el servidor decide todo y manda a cada quien solo su vista; ver web/red.js).
 // Toda jugada pasa por aplicar(); la pantalla se dibuja con la vista del humano (vistaPara).
 
-import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId, puntos, tasaBanco, cartasEnRobo, desarrollosRestantes, topeDesarrollo, ErrorDeJugada } from '../motor/reglas.js';
+import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId, puntos, largoCamino, tasaBanco, cartasEnRobo, desarrollosRestantes, topeDesarrollo, ErrorDeJugada } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { RECURSOS, COSTOS, COLORES, CONFIG_DEFECTO, TABLEROS } from '../motor/datos.js';
 import { dibujarFondo, dibujarPiezas, posiciones, fichaBolsa } from './tablero-svg.js';
@@ -1399,6 +1399,7 @@ function pintarJugadores(v) {
     const descarta = e.fase === 'descartar' && e.descartes[id] != null ? 'descarta' : '';
     const obras = { camino: Object.values(e.caminos).filter((c) => c === id).length, poblado: 0, ciudad: 0 };
     for (const ed of Object.values(e.edificios)) if (ed.jugador === id) obras[ed.tipo]++;
+    const seguidos = largoCamino(e, id); // lo que cuenta para el Gran camino
     const sinRed = app.enLinea && j.tipo === 'humano' && app.conectados[id] === false;
     const nivel = app.enLinea ? app.niveles[id] : j.dificultad;
     const pendiente = app.enLinea && app.cambiosNivel[id];
@@ -1411,7 +1412,7 @@ function pintarJugadores(v) {
     return `<div class="jug ${id === enTurno ? 'turno' : ''} ${mio ? 'yo' : ''} ${descarta} ${sinRed ? 'desconectado' : ''}" title="${descarta ? 'Tiene que descartar' : ''}" data-jug="${id}" style="--color:${COLORES_JUGADOR[j.color][0]};--borde:${COLORES_JUGADOR[j.color][2]}">
       <div class="jug-cab">${pieza('poblado', j.color)}<span class="jug-nombre">${mio ? `${j.nombre}` : j.nombre}</span><span class="jug-pts" title="${fin ? 'Puntos' : mio ? `Tus puntos${ocultos ? ' (incluye tus monumentos ocultos)' : ''}` : 'Puntos a la vista (los monumentos están ocultos)'}">${pts}</span></div>
       <div class="jug-det"><span title="Cartas de recurso">${cartas} <i class="ic-carta"></i></span><span title="Cartas de desarrollo">${des} <i class="ic-des"></i></span>${j.perrosJugados ? `<span title="Perros guardianes jugados">${j.perrosJugados} <i class="ic-perro"></i></span>` : ''}${premios}</div>
-      <div class="jug-obras"><span title="Caminos construidos">${pieza('camino', j.color)}<b>${obras.camino}</b></span><span title="Poblados">${pieza('poblado', j.color)}<b>${obras.poblado}</b></span><span title="Ciudades">${pieza('ciudad', j.color)}<b>${obras.ciudad}</b></span>${htmlNivel}</div>
+      <div class="jug-obras"><span title="Camino más largo: ${seguidos} seguido${seguidos === 1 ? '' : 's'} (Gran camino desde 5) · ${obras.camino} construidos">${pieza('camino', j.color)}<b>${seguidos}</b></span><span title="Poblados">${pieza('poblado', j.color)}<b>${obras.poblado}</b></span><span title="Ciudades">${pieza('ciudad', j.color)}<b>${obras.ciudad}</b></span>${htmlNivel}</div>
       <div class="globo" hidden></div><div class="ganancia" hidden></div>
     </div>`;
   }).join('');
