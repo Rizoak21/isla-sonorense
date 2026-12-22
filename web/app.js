@@ -768,6 +768,8 @@ function empezarJuego(mostrarSorteo) {
   $('#invitado').hidden = true;
   $('#juego').hidden = false;
   app.modo = null; app.elegido = null; app.ocupado = false; app.verTodo = false;
+  // quien ya estaba a 1 punto al volver a una partida guardada no vuelve a sonar
+  try { const v = vista(); app.casi = new Set(app.e.orden.filter((id) => puntos(v, id, { incluirOcultos: id === app.yo }) >= app.e.config.puntosParaGanar - 1)); } catch { app.casi = null; }
   if (!app.enLinea) app.auto = false;
   cerrarCajonChat();
   $('#tab-chat').hidden = !app.enLinea;
@@ -949,21 +951,40 @@ function sonidoEvento(ev) {
     case 'compraDesarrollo': return sonar('carta');
     case 'jugarDesarrollo':
       if (d.carta === 'embargo') return; // suena con su propio evento
-      sonar('carta');
-      if (d.carta === 'tesoro' && ev.jugador === yo) setTimeout(() => sonar('recibir', 2), 250);
-      return;
-    case 'embargo': return sonar('embargo', ev.jugador === yo);
+      if (d.carta === 'perroGuardian') { sello(ev.jugador, '🐕', 'Perro guardián'); return sonar('ladrido'); }
+      if (d.carta === 'obraPublica') { sello(ev.jugador, '🔨', 'Obra pública'); return sonar('obra'); }
+      if (d.carta === 'tesoro') {
+        sello(ev.jugador, '💰', 'Tesoro');
+        sonar('cofre');
+        if (ev.jugador === yo) setTimeout(() => sonar('recibir', 2), 900);
+        return;
+      }
+      return sonar('carta');
+    case 'embargo':
+      sello(ev.jugador, '⚖️', `Embargo de ${NOMBRE_RECURSO[d.recurso].toLowerCase()}`);
+      for (const id of app.e.orden) if (id !== ev.jugador) destellar(id, null);
+      destellar(null, ev.jugador);
+      return sonar('embargo', ev.jugador === yo);
     case 'produccion': {
       const mio = d.recibido?.[yo];
       const n = mio ? Object.values(mio).reduce((a, b) => a + b, 0) : 0;
       return n && sonar('recibir', n);
     }
     case 'robo': return ev.datos.victima === yo ? sonar('pierdes') : ev.jugador === yo ? sonar('ganas') : null;
-    case 'descarte': return ev.jugador === yo && sonar('pierdes');
+    case 'descarte':
+      sello(ev.jugador, `−${d.cantidad}`, 'Descartó', 'menos');
+      return sonar('descarte', d.cantidad, ev.jugador === yo);
     case 'oferta': return ev.jugador !== yo && (d.para || []).includes(yo) && sonar('oferta');
     case 'contraoferta': return d.para === yo && sonar('oferta');
     case 'trato': return (ev.jugador === yo || d.con === yo) && sonar('trato');
-    case 'jauria': case 'granCamino': return d.a === yo && sonar('premio');
+    case 'jauria': case 'granCamino': {
+      const premio = ev.tipo === 'jauria' ? 'La jauría' : 'Gran camino';
+      if (d.a) sello(d.a, '🏆', premio);
+      if (d.de && d.de !== d.a) sello(d.de, '🐺', `Perdió ${premio}`, 'menos');
+      if (d.a === yo) return sonar('premio');
+      if (d.de === yo) return sonar('aullido');
+      return;
+    }
     case 'victoria': return sonar(ev.jugador === yo ? 'victoria' : 'derrota');
   }
 }
@@ -1013,6 +1034,7 @@ async function mostrarEventos(vistos, accion = null, antes = null) {
     if (ev.tipo === 'avisoEstancamiento') avisoRobo(`${ev.datos.rondas} rondas sin que nadie sume. Si siguen así ${ev.datos.faltan} más, gana quien vaya arriba.`, null, 'alerta');
     if (ev.tipo === 'jauria') aviso(`${nombre(ev.datos.a)} ${ev.datos.a === yo ? 'ganaste' : 'ganó'} La jauría`);
   }
+  revisarCasi();
   // te toca: aviso con sonido cuando el turno llega a ti
   if (vistos.some((ev) => ev.tipo === 'finTurno') && app.e.fase === 'tirar' && jugadorEnTurno(app.e) === yo && !app.auto) sonar('turno');
   // el modo de construir sigue mientras se pueda; se limpia si ya no aplica
@@ -1403,6 +1425,7 @@ function pintarJugadores(v) {
     const ocultos = (mio || fin) && Array.isArray(desTodas) ? desTodas.filter((c) => c.tipo === 'monumento').length : 0;
     const premios = [e.granCamino?.jugador === id ? `<span class="premio" title="Gran camino (${e.granCamino.largo})">GC</span>` : '', e.jauria?.jugador === id ? '<span class="premio" title="La jauría">LJ</span>' : ''].join('');
     const descarta = e.fase === 'descartar' && e.descartes[id] != null ? 'descarta' : '';
+    const casi = !fin && e.fase !== 'colocacion' && e.fase !== 'armado' && pts >= e.config.puntosParaGanar - 1 ? 'casi' : '';
     const obras = { camino: Object.values(e.caminos).filter((c) => c === id).length, poblado: 0, ciudad: 0 };
     for (const ed of Object.values(e.edificios)) if (ed.jugador === id) obras[ed.tipo]++;
     const seguidos = largoCamino(e, id); // lo que cuenta para el Gran camino
@@ -1415,7 +1438,7 @@ function pintarJugadores(v) {
     else if (sinRed) etiqueta = 'Sin red';
     const puedeCambiar = app.enLinea && app.soyAnfitrion && j.tipo === 'bot';
     const htmlNivel = !etiqueta ? '' : puedeCambiar ? `<button type="button" class="jug-nivel cambiar" data-nivel="${id}" title="Cambiar la dificultad de ${j.nombre}">${etiqueta}</button>` : `<span class="jug-nivel ${sinRed ? 'sin-red' : ''}" title="${sinRed ? 'Sin conexión: si no vuelve a tiempo, juega por él un bot Medio' : etiqueta === 'Con bot' ? 'Un bot Medio juega por este jugador' : ''}">${etiqueta}</span>`;
-    return `<div class="jug ${id === enTurno ? 'turno' : ''} ${mio ? 'yo' : ''} ${descarta} ${sinRed ? 'desconectado' : ''}" title="${descarta ? 'Tiene que descartar' : ''}" data-jug="${id}" style="--color:${COLORES_JUGADOR[j.color][0]};--borde:${COLORES_JUGADOR[j.color][2]}">
+    return `<div class="jug ${id === enTurno ? 'turno' : ''} ${mio ? 'yo' : ''} ${descarta} ${casi} ${sinRed ? 'desconectado' : ''}" title="${descarta ? 'Tiene que descartar' : casi ? (mio ? 'Te falta 1 punto para ganar' : 'Está a 1 punto de ganar (de lo que se ve)') : ''}" data-jug="${id}" style="--color:${COLORES_JUGADOR[j.color][0]};--borde:${COLORES_JUGADOR[j.color][2]}">
       <div class="jug-cab">${pieza('poblado', j.color)}<span class="jug-nombre">${mio ? `${j.nombre}` : j.nombre}</span><span class="jug-pts" title="${fin ? 'Puntos' : mio ? `Tus puntos${ocultos ? ' (incluye tus monumentos ocultos)' : ''}` : 'Puntos a la vista (los monumentos están ocultos)'}">${pts}</span></div>
       <div class="jug-det"><span title="Cartas de recurso">${cartas} <i class="ic-carta"></i></span><span title="Cartas de desarrollo">${des} <i class="ic-des"></i></span>${j.perrosJugados ? `<span title="Perros guardianes jugados">${j.perrosJugados} <i class="ic-perro"></i></span>` : ''}${premios}</div>
       <div class="jug-obras"><span title="Camino más largo: ${seguidos} seguido${seguidos === 1 ? '' : 's'} (Gran camino desde 5) · ${obras.camino} construidos">${pieza('camino', j.color)}<b>${seguidos}</b></span><span title="Poblados">${pieza('poblado', j.color)}<b>${obras.poblado}</b></span><span title="Ciudades">${pieza('ciudad', j.color)}<b>${obras.ciudad}</b></span>${htmlNivel}</div>
@@ -1425,7 +1448,7 @@ function pintarJugadores(v) {
   const cont = $('#jugadores');
   // conservar globos y ganancias que se están mostrando
   const vivos = {}, antes = {};
-  $$('.jug', cont).forEach((el) => { vivos[el.dataset.jug] = { g: el.querySelector('.globo'), m: el.querySelector('.ganancia') }; antes[el.dataset.jug] = el.getBoundingClientRect().top; });
+  $$('.jug', cont).forEach((el) => { vivos[el.dataset.jug] = { g: el.querySelector('.globo'), m: el.querySelector('.ganancia'), s: el.querySelector('.sello-jug') }; antes[el.dataset.jug] = el.getBoundingClientRect().top; });
   cont.innerHTML = html;
   // si alguien sube o baja de lugar, se desliza a su nuevo lugar
   $$('.jug', cont).forEach((el) => {
@@ -1439,6 +1462,7 @@ function pintarJugadores(v) {
     if (!el) continue;
     if (!x.g.hidden) el.querySelector('.globo').replaceWith(x.g);
     if (!x.m.hidden) el.querySelector('.ganancia').replaceWith(x.m);
+    if (x.s) el.appendChild(x.s);
   }
 }
 
@@ -1640,9 +1664,40 @@ function frase(jid, texto, ms = 2200) {
 }
 /** Parpadeo de los recuadros: rojo para quien pierde una carta, verde para quien la recibe. */
 function destellar(pierde, recibe) {
-  const a = $(`#jugadores .jug[data-jug="${pierde}"]`), b = recibe ? $(`#jugadores .jug[data-jug="${recibe}"]`) : null;
+  const a = pierde ? $(`#jugadores .jug[data-jug="${pierde}"]`) : null, b = recibe ? $(`#jugadores .jug[data-jug="${recibe}"]`) : null;
   if (a) { a.classList.add('pierde'); setTimeout(() => a.classList.remove('pierde'), 900); }
   if (b) { b.classList.add('recibe'); setTimeout(() => b.classList.remove('recibe'), 900); }
+}
+
+/** Sello sobre el recuadro de un jugador (lo que acaba de jugar o le pasó): icono y palabra, entra y se va solo.
+ *  No vuela nada sobre el tablero. */
+function sello(jid, icono, texto, clase = '') {
+  const el = $(`#jugadores .jug[data-jug="${jid}"]`);
+  if (!el) return;
+  const viejo = el.querySelector('.sello-jug');
+  if (viejo) viejo.remove();
+  const s = document.createElement('div');
+  s.className = `sello-jug ${clase}`;
+  s.innerHTML = '<span class="si"></span><span class="st"></span>';
+  s.firstChild.textContent = icono; s.lastChild.textContent = texto;
+  el.appendChild(s);
+  setTimeout(() => s.remove(), 2200);
+}
+
+/** ¿Alguien quedó a 1 punto de ganar? Suena una vez por jugador y partida (con los puntos que se ven). */
+function revisarCasi() {
+  const e = app.e;
+  if (!e || e.fase === 'fin' || e.fase === 'colocacion' || e.fase === 'armado') return;
+  const v = vista(), meta = e.config.puntosParaGanar;
+  app.casi ||= new Set();
+  for (const id of e.orden) {
+    const p = puntos(v, id, { incluirOcultos: id === app.yo });
+    if (p >= meta - 1 && !app.casi.has(id)) {
+      app.casi.add(id);
+      sello(id, '⚠️', id === app.yo ? '¡Te falta 1!' : '¡A 1 punto!', 'alerta');
+      sonar('redoble', id === app.yo);
+    }
+  }
 }
 
 /** Aviso grande cuando te roban o robas: se queda unos segundos y se cierra con un toque. */
@@ -2596,4 +2651,4 @@ new ResizeObserver(() => { if (app.e) ajustarCartasMini(); }).observe(document.g
 // para pruebas desde la consola
 window.isla = Object.assign(app, { legales, vistaHumana: vista, jugarHumano: jugar, quienesActuan,
   comentarioDurante, opinionFinal, victoria,
-  jugarComoBot: () => { const a = elegirJugada(vista(), app.yo, 'medio'); if (a) jugar(a); return a; }, workerActivo: () => !!worker, pintar, destellar, avisoRobo });
+  jugarComoBot: () => { const a = elegirJugada(vista(), app.yo, 'medio'); if (a) jugar(a); return a; }, workerActivo: () => !!worker, pintar, destellar, avisoRobo, sello });

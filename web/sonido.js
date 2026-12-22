@@ -151,6 +151,73 @@ const SONIDOS = {
       piano(-31, t2 + 0.48, 0.16, 1.8); // Re2, grave
     }
   },
+  /** Perro guardián: dos ladridos. */
+  ladrido() {
+    const t = ctx.currentTime;
+    for (const [dt, f, v] of [[0, 560, 0.7], [0.22, 500, 0.6]]) {
+      const o = ctx.createOscillator(), fil = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f * 0.75, t + dt); o.frequency.linearRampToValueAtTime(f, t + dt + 0.03); o.frequency.exponentialRampToValueAtTime(f * 0.55, t + dt + 0.14);
+      fil.type = 'bandpass'; fil.frequency.value = 1100; fil.Q.value = 1.6;
+      g.gain.setValueAtTime(0.0001, t + dt); g.gain.exponentialRampToValueAtTime(v, t + dt + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.16);
+      o.connect(fil).connect(g).connect(salida); o.start(t + dt); o.stop(t + dt + 0.2);
+      ruido(t + dt, 0.08, { frec: 1600, q: 1.5, vol: v * 0.5 });
+    }
+  },
+  /** Obra pública: tres martillazos en piedra. */
+  obra() {
+    const t = ctx.currentTime;
+    for (const dt of [0, 0.2, 0.4]) {
+      ruido(t + dt, 0.07, { frec: 3200, q: 5, vol: 0.3 });
+      tono([1250, 900], t + dt, 0.06, { tipo: 'square', vol: 0.04 });
+      tono([140, 80], t + dt, 0.12, { vol: 0.3 });
+    }
+  },
+  /** Tesoro: un cofre que rechina al abrirse y un brillo de monedas (arpegio en Re menor). */
+  cofre() {
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(), fil = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(150, t + 0.45);
+    lfo.frequency.value = 23; lg.gain.value = 0.06; lfo.connect(lg).connect(g.gain);
+    fil.type = 'bandpass'; fil.frequency.value = 800; fil.Q.value = 6;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.12, t + 0.05); g.gain.linearRampToValueAtTime(0.0001, t + 0.48);
+    o.connect(fil).connect(g).connect(salida); for (const x of [o, lfo]) { x.start(t); x.stop(t + 0.5); }
+    ruido(t + 0.46, 0.08, { frec: 500, tipo: 'lowpass', vol: 0.25 }); // la tapa pega
+    [17, 20, 24, 29].forEach((st, i) => piano(st, t + 0.5 + i * 0.06, 0.1, 0.8));
+    for (const dt of [0.62, 0.74, 0.83]) tono(2400 + Math.random() * 900, t + dt, 0.25, { vol: 0.04 });
+  },
+  /** Descarte con el 7: cartas que caen, una por carta (hasta 6). Más bajito si es de otro. */
+  descarte(n = 3, mio = true) {
+    const t = ctx.currentTime, k = mio ? 1 : 0.4, cuantas = Math.min(6, Math.max(1, n));
+    for (let i = 0; i < cuantas; i++) ruido(t + i * 0.09, 0.16, { frec: 3800, barrido: 900, q: 1.2, vol: 0.18 * k });
+    ruido(t + cuantas * 0.09 + 0.04, 0.1, { frec: 350, tipo: 'lowpass', vol: 0.22 * k });
+  },
+  /** Alguien quedó a 1 punto de ganar: redoble que crece y golpe de timbal. */
+  redoble(mio = false) {
+    const t = ctx.currentTime, dura = 1.3;
+    for (let x = 0; x < dura; x += 0.042) ruido(t + x, 0.05, { frec: 2600, q: 1.4, vol: 0.04 + 0.16 * (x / dura) });
+    tono([73.4, 73.4], t, dura, { tipo: 'triangle', vol: 0.12, ataque: dura * 0.9 });
+    tono([110, 70], t + dura, 0.9, { vol: 0.45, ataque: 0.004 }); // timbal (La grave)
+    ruido(t + dura, 0.2, { frec: 300, tipo: 'lowpass', vol: 0.3 });
+    if (mio) [5, 8, 12, 17].forEach((st, i) => piano(st, t + dura + 0.1 + i * 0.07, 0.14)); // a ti: que suene a casi ganar
+  },
+  /** Te quitaron La jauría o el Gran camino: un aullido triste. */
+  aullido() {
+    const t = ctx.currentTime;
+    for (const [mult, v] of [[1, 0.16], [0.75, 0.05]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), fil = ctx.createBiquadFilter(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(330 * mult, t);
+      o.frequency.linearRampToValueAtTime(560 * mult, t + 0.45);
+      o.frequency.linearRampToValueAtTime(600 * mult, t + 1.1);
+      o.frequency.linearRampToValueAtTime(380 * mult, t + 1.9);
+      lfo.frequency.value = 5.5; lg.gain.value = 9 * mult; lfo.connect(lg).connect(o.frequency);
+      fil.type = 'lowpass'; fil.frequency.value = 1500;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.3); g.gain.setValueAtTime(v, t + 1.3); g.gain.linearRampToValueAtTime(0.0001, t + 2);
+      o.connect(fil).connect(g).connect(salida);
+      for (const x of [o, lfo]) { x.start(t); x.stop(t + 2.05); }
+    }
+  },
   /** Salió 7: el mapache se asoma. */
   mapache() {
     const t = ctx.currentTime;

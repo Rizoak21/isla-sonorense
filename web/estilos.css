@@ -684,3 +684,20 @@ button.estrella.on { color: var(--oro-claro); }
   button.estrella { width: 36px; height: 36px; }
   .opinion { margin-top: 6px; }
 }
+
+/* ---- sellos sobre el recuadro del jugador (lo que jugó o le pasó; no vuela nada sobre el tablero) ---- */
+.sello-jug { position: absolute; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; border-radius: 8px; background: #0E3A60; border: 2px solid var(--oro-claro); box-sizing: border-box; pointer-events: none; overflow: hidden; animation: sello-jug 2.2s ease-out forwards; }
+.sello-jug .si { font-size: 1.6em; line-height: 1; flex: none; animation: sello-icono 0.5s cubic-bezier(.3, 1.6, .5, 1); }
+.sello-jug .st { font-weight: 700; color: var(--oro-claro); font-size: 0.9em; line-height: 1.15; min-width: 0; overflow: hidden; text-align: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: break-word; }
+.sello-jug.menos { border-color: #E57373; background: #5A1412; }
+.sello-jug.menos .si { color: #FFCDD2; font-weight: 800; }
+.sello-jug.menos .st { color: #FFCDD2; }
+.sello-jug.alerta { border-color: #FF8A65; background: #6E280A; }
+@keyframes sello-jug { 0% { opacity: 0; transform: scale(0.85); } 10% { opacity: 1; transform: scale(1.04); } 18% { transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sello-icono { 0% { transform: scale(0.2) rotate(-25deg); } 100% { transform: none; } }
+/* a 1 punto de ganar: el recuadro late en naranja mientras siga así */
+.jug.casi { animation: casi 1.6s ease-in-out infinite; }
+@keyframes casi { 50% { box-shadow: 0 0 0 2px #FF8A65, 0 0 12px rgba(255, 138, 101, 0.6); } }
+@media (prefers-reduced-motion: reduce) { .jug.casi, .sello-jug, .sello-jug .si { animation: none; } }
+.jug.casi.pierde { animation: pierde 0.9s ease-out; }
+.jug.casi.recibe { animation: recibe 0.9s ease-out; }

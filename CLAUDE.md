@@ -313,6 +313,14 @@ muchos tratos no gana más que uno que no trata: los tratos con los bots no son 
   Re menor como «Saguaro Hexagonal Fondo» (Fa, La, Re…), una nota por carta (hasta 8) y un destello. Embargo (lo oyen
   todos) = sello grave + el arpegio tenso de «Saguaro Hexagonal Robo» (Mi, Sol, Si♭, Do♯); quien lo juega oye que resuelve
   arriba con monedas, los demás oyen que cae (Re, La, Fa, Re). `SONIDOS.recibir`/`SONIDOS.embargo` y `piano()` en `web/sonido.js`.
+  **Más sonidos con su efecto visual (Rizo eligió todos, 22-dic-2026):** perro guardián (dos ladridos), obra pública (tres
+  martillazos en piedra), tesoro (cofre que rechina y brillo de monedas), descarte con el 7 (cartas que caen, una por
+  carta; quedito si es de otro), alguien queda a 1 punto de ganar con lo que se ve (redoble y timbal, una vez por jugador
+  y partida; si eres tú, cierra con un arpegio) y te quitan La jauría o el Gran camino (aullido). **Visual:** un **sello**
+  sobre el recuadro del jugador en el listado (icono y palabra, 2.2 s, `sello()` en `web/app.js`): ⚖️ Embargo de…,
+  🐕 Perro guardián, 🔨 Obra pública, 💰 Tesoro, −N Descartó (rojo), 🏆 premio ganado, 🐺 Perdió… (rojo), ⚠️ ¡A 1 punto!
+  (naranja); con Embargo parpadean en rojo los demás y en verde quien lo jugó; el recuadro de quien está a 1 punto
+  **late en naranja** mientras siga así (clase `casi`). Nada vuela sobre el tablero.
 - **Música (pistas de Rizo, 20-dic-2026):** dos pistas de RIZOAK21 (hechas con ayuda de IA, Gemini; ficha de autoría
   en `arte/musica/Ficha de registro y autoría musical.md`): **«Saguaro Hexagonal Fondo»** (`arte/musica/fondo.mp3`, ~3 min)
   se repite siempre, en todas las pantallas, con un cruce de 3 s entre vueltas; **«Saguaro Hexagonal Robo»**
