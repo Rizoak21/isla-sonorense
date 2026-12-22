@@ -309,6 +309,10 @@ muchos tratos no gana más que uno que no trata: los tratos con los bots no son 
   derrota, mensaje de chat y tic-tac en los últimos 10 s del reloj de turno en línea. Construir y cartas suenan para
   todos; lo demás solo si te toca a ti. Botón de bocina junto al robot (silenciar) y en el menú ☰ "Sonido: sí/no" con
   volumen; se guarda en el aparato (`isla-sonido`). Suena desde el primer toque (regla de los navegadores).
+  **Embargo y ganar recursos (Rizo, 22-dic-2026):** ganar recursos (reparto, casas iniciales, Tesoro) = arpegio de piano en
+  Re menor como «Saguaro Hexagonal Fondo» (Fa, La, Re…), una nota por carta (hasta 8) y un destello. Embargo (lo oyen
+  todos) = sello grave + el arpegio tenso de «Saguaro Hexagonal Robo» (Mi, Sol, Si♭, Do♯); quien lo juega oye que resuelve
+  arriba con monedas, los demás oyen que cae (Re, La, Fa, Re). `SONIDOS.recibir`/`SONIDOS.embargo` y `piano()` en `web/sonido.js`.
 - **Música (pistas de Rizo, 20-dic-2026):** dos pistas de RIZOAK21 (hechas con ayuda de IA, Gemini; ficha de autoría
   en `arte/musica/Ficha de registro y autoría musical.md`): **«Saguaro Hexagonal Fondo»** (`arte/musica/fondo.mp3`, ~3 min)
   se repite siempre, en todas las pantallas, con un cruce de 3 s entre vueltas; **«Saguaro Hexagonal Robo»**

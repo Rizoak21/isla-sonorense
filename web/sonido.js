@@ -64,6 +64,16 @@ function ruido(t0, dura, { frec = 2000, q = 1, tipo = 'bandpass', vol = 0.3, bar
   s.start(t0, Math.random() * 0.5); s.stop(t0 + dura + 0.02);
 }
 
+/** Nota de piano: fundamental con armónicos que se apagan más rápido y un golpecito del martillo. Semitonos desde La 440. */
+function piano(st, t0, vol = 0.18, dura = 1.2) {
+  const f = 440 * 2 ** (st / 12);
+  tono(f, t0, dura, { vol, ataque: 0.003 });
+  tono(f * 2, t0, dura * 0.5, { vol: vol * 0.3, ataque: 0.003 });
+  tono(f * 3, t0, dura * 0.25, { vol: vol * 0.12, ataque: 0.003 });
+  tono(f * 1.003, t0, dura * 0.8, { tipo: 'triangle', vol: vol * 0.25, ataque: 0.003 });
+  ruido(t0, 0.02, { frec: Math.min(8000, f * 6), q: 2, vol: vol * 0.25 });
+}
+
 /** Notas de marimba (madera): una o varias, cada una [semitonos sobre La 440, retraso]. */
 function marimba(notas, vol = 0.28) {
   const t = ctx.currentTime;
@@ -113,10 +123,33 @@ const SONIDOS = {
     ruido(t, 0.12, { frec: 3000, q: 0.8, vol: 0.22, barrido: 6000, tipo: 'highpass' });
     ruido(t + 0.05, 0.08, { frec: 5000, q: 1, vol: 0.12 });
   },
-  /** Recursos que te llegan: tintín (más notas si son más cartas). */
+  /** Ganas recursos: arpegio de piano en Re menor (el de «Saguaro Hexagonal Fondo»: Fa, La, Re…), una nota por
+   *  carta (hasta 8) y un destello al final. Así suena distinto un 1 que un montón. */
   recibir(n = 1) {
-    const notas = [[12, 0], [16, 0.07], [19, 0.14], [24, 0.21]].slice(0, Math.min(4, Math.max(1, n)));
-    marimba(notas, 0.16);
+    const t = ctx.currentTime, cuantas = Math.min(8, Math.max(1, n));
+    const ARPEGIO = [-4, 0, 5, 8, 12, 17, 20, 24]; // Fa4 La4 Re5 Fa5 La5 Re6 Fa6 La6
+    for (let i = 0; i < cuantas; i++) piano(ARPEGIO[i], t + i * 0.085, 0.2 - i * 0.008);
+    const fin = t + (cuantas - 1) * 0.085;
+    piano(-19, t, 0.1, 1.4); // Re3 de fondo, como el chelo
+    for (const [st, v] of [[29, 0.035], [36, 0.02]]) tono(440 * 2 ** (st / 12), fin + 0.05, 0.5, { vol: v }); // destello
+  },
+  /** Embargo: un sello que cae y el arpegio tenso de «Saguaro Hexagonal Robo» (Mi, Sol, Si bemol, Do sostenido).
+   *  Si lo jugaste tú, resuelve hacia arriba con monedas; si te lo jugaron, cae (Re, La, Fa, Re). */
+  embargo(mio = false) {
+    const t = ctx.currentTime;
+    // el sello: golpe grave y seco
+    tono([95, 42], t, 0.35, { vol: 0.5, ataque: 0.002 });
+    ruido(t, 0.14, { frec: 380, tipo: 'lowpass', q: 0.7, vol: 0.4 });
+    ruido(t + 0.005, 0.05, { frec: 1500, q: 3, vol: 0.18 });
+    [-5, -2, 1, 4].forEach((st, i) => piano(st, t + 0.22 + i * 0.075, 0.16));
+    const t2 = t + 0.22 + 4 * 0.075 + 0.05;
+    if (mio) {
+      for (const st of [5, 8, 12]) piano(st, t2, 0.15, 1.6); // Re menor arriba
+      for (const [dt, f] of [[0.25, 1976], [0.34, 2637]]) { tono(f, t2 + dt, 0.4, { vol: 0.1 }); tono(f * 1.5, t2 + dt, 0.2, { vol: 0.04 }); }
+    } else {
+      [5, 0, -4, -7].forEach((st, i) => piano(st, t2 + i * 0.16, 0.17, 1.1));
+      piano(-31, t2 + 0.48, 0.16, 1.8); // Re2, grave
+    }
   },
   /** Salió 7: el mapache se asoma. */
   mapache() {

@@ -946,7 +946,13 @@ function sonidoEvento(ev) {
       sonar('poblado');
       if (ev.jugador === yo && d.recibe) setTimeout(() => sonar('recibir', Object.values(d.recibe).reduce((x, y) => x + y, 0)), 450);
       return;
-    case 'compraDesarrollo': case 'jugarDesarrollo': return sonar('carta');
+    case 'compraDesarrollo': return sonar('carta');
+    case 'jugarDesarrollo':
+      if (d.carta === 'embargo') return; // suena con su propio evento
+      sonar('carta');
+      if (d.carta === 'tesoro' && ev.jugador === yo) setTimeout(() => sonar('recibir', 2), 250);
+      return;
+    case 'embargo': return sonar('embargo', ev.jugador === yo);
     case 'produccion': {
       const mio = d.recibido?.[yo];
       const n = mio ? Object.values(mio).reduce((a, b) => a + b, 0) : 0;
