@@ -84,6 +84,8 @@ function marimba(notas, vol = 0.28) {
   }
 }
 
+const azarEntre = (a, b) => a + Math.random() * (b - a);
+
 const SONIDOS = {
   /** Dados rodando en la charola: golpecitos que se van espaciando, durante `dura` ms. */
   dados(dura = 1100) {
@@ -250,6 +252,15 @@ const SONIDOS = {
     marimba([[0, 0], [4, 0.12], [7, 0.24], [12, 0.36], [7, 0.52], [12, 0.64]], 0.26);
     const t = ctx.currentTime + 0.64;
     for (const f of [523, 659, 784, 1047]) tono(f, t, 1.4, { tipo: 'triangle', vol: 0.08 });
+  },
+  /** Cohete que sube: silbido que se va adelgazando. */
+  cohete(mio = true) { const t = ctx.currentTime, k = mio ? 1 : 0.5; tono([azarEntre(500, 800), azarEntre(1500, 2300)], t, 0.6, { vol: 0.035 * k, ataque: 0.1 }); ruido(t, 0.5, { frec: 1800, barrido: 5000, q: 2, vol: 0.05 * k }); },
+  /** Fuego artificial que truena: golpe grave, eco y, si es de los que chisporrotean, chispas. */
+  trueno(mio = true, chispas = false) {
+    const t = ctx.currentTime, k = (mio ? 1 : 0.5) * azarEntre(0.7, 1);
+    tono([azarEntre(90, 130), 38], t, 0.45, { vol: 0.32 * k, ataque: 0.003 });
+    ruido(t, 0.5, { frec: 900, barrido: 120, tipo: 'lowpass', q: 0.6, vol: 0.34 * k });
+    if (chispas) for (let i = 0; i < 9; i++) ruido(t + 0.35 + i * 0.07 + Math.random() * 0.06, 0.03, { frec: azarEntre(3500, 7000), q: 3, vol: 0.09 * k });
   },
   /** Ganó otro. */
   derrota() { marimba([[7, 0], [5, 0.18], [3, 0.36], [0, 0.54]], 0.2); },

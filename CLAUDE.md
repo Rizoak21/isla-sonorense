@@ -335,6 +335,13 @@ muchos tratos no gana más que uno que no trata: los tratos con los bots no son 
   🐕 Perro guardián, 🔨 Obra pública, 💰 Tesoro, −N Descartó (rojo), 🏆 premio ganado, 🐺 Perdió… (rojo), ⚠️ ¡A 1 punto!
   (naranja); con Embargo parpadean en rojo los demás y en verde quien lo jugó; el recuadro de quien está a 1 punto
   **late en naranja** mientras siga así (clase `casi`). Nada vuela sobre el tablero.
+- **Festejo al ganar (Rizo, 22-dic-2026):** antes de los resultados sale un letrero grande con fuegos artificiales
+  (`web/festejo.js`, canvas `#festejo`, todo propio). **Si ganas tú**, por montón: "¡Ganaste!" en dorado con tu pueblo, 9 s,
+  salva de salida, lluvia de cohetes y gran final (redondos, sauces, aros, estrellas, hexágonos y **saguaros** de luz) con
+  confeti; los fuegos siguen unos 15 s detrás de los resultados. **Si gana otro** (o si solo miras): "Ganó X", 4.5 s, unos
+  cuantos cohetes con su color. Un toque, Enter, espacio o Escape pasa a los resultados (no en los primeros 0.9 s). Sale una
+  vez por partida, no al reabrir los resultados. Truenos y silbidos: `SONIDOS.trueno`/`SONIDOS.cohete`. Si el aparato va
+  lento baja solo la nitidez y la cantidad; con "reducir movimiento" sale solo el letrero. Tiempos y cantidades en `PLAN`.
 - **Música (pistas de Rizo, 20-dic-2026):** dos pistas de RIZOAK21 (hechas con ayuda de IA, Gemini; ficha de autoría
   en `arte/musica/Ficha de registro y autoría musical.md`): **«Saguaro Hexagonal Fondo»** (`arte/musica/fondo.mp3`, ~3 min)
   se repite siempre, en todas las pantallas, con un cruce de 3 s entre vueltas; **«Saguaro Hexagonal Robo»**

@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="c260146d">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== 'c260146d' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=c260146d">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=c260146d","./motor/datos.js":"./motor/datos.js?v=c260146d","./motor/reglas.js":"./motor/reglas.js?v=c260146d","./motor/sala.js":"./motor/sala.js?v=c260146d","./motor/tablero.js":"./motor/tablero.js?v=c260146d","./motor/vista.js":"./motor/vista.js?v=c260146d","./web/app.js":"./web/app.js?v=c260146d","./web/chat.js":"./web/chat.js?v=c260146d","./web/comentarios.js":"./web/comentarios.js?v=c260146d","./web/dados.js":"./web/dados.js?v=c260146d","./web/piezas.js":"./web/piezas.js?v=c260146d","./web/red.js":"./web/red.js?v=c260146d","./web/sonido.js":"./web/sonido.js?v=c260146d","./web/tablero-svg.js":"./web/tablero-svg.js?v=c260146d","./web/textos.js":"./web/textos.js?v=c260146d","./web/ui.js":"./web/ui.js?v=c260146d","./ia/bots.js":"./ia/bots.js?v=c260146d","./ia/cartas.js":"./ia/cartas.js?v=c260146d","./ia/diablo.js":"./ia/diablo.js?v=c260146d","./ia/dificil.js":"./ia/dificil.js?v=c260146d","./ia/evaluar.js":"./ia/evaluar.js?v=c260146d","./ia/medio.js":"./ia/medio.js?v=c260146d","./ia/mundo.js":"./ia/mundo.js?v=c260146d","./ia/principiante.js":"./ia/principiante.js?v=c260146d","./ia/valor.js":"./ia/valor.js?v=c260146d","./ia/worker.js":"./ia/worker.js?v=c260146d"}}</script>
+<meta name="version" content="80a14a1d">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '80a14a1d' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=80a14a1d">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=80a14a1d","./motor/datos.js":"./motor/datos.js?v=80a14a1d","./motor/reglas.js":"./motor/reglas.js?v=80a14a1d","./motor/sala.js":"./motor/sala.js?v=80a14a1d","./motor/tablero.js":"./motor/tablero.js?v=80a14a1d","./motor/vista.js":"./motor/vista.js?v=80a14a1d","./web/app.js":"./web/app.js?v=80a14a1d","./web/chat.js":"./web/chat.js?v=80a14a1d","./web/comentarios.js":"./web/comentarios.js?v=80a14a1d","./web/dados.js":"./web/dados.js?v=80a14a1d","./web/festejo.js":"./web/festejo.js?v=80a14a1d","./web/piezas.js":"./web/piezas.js?v=80a14a1d","./web/red.js":"./web/red.js?v=80a14a1d","./web/sonido.js":"./web/sonido.js?v=80a14a1d","./web/tablero-svg.js":"./web/tablero-svg.js?v=80a14a1d","./web/textos.js":"./web/textos.js?v=80a14a1d","./web/ui.js":"./web/ui.js?v=80a14a1d","./ia/bots.js":"./ia/bots.js?v=80a14a1d","./ia/cartas.js":"./ia/cartas.js?v=80a14a1d","./ia/diablo.js":"./ia/diablo.js?v=80a14a1d","./ia/dificil.js":"./ia/dificil.js?v=80a14a1d","./ia/evaluar.js":"./ia/evaluar.js?v=80a14a1d","./ia/medio.js":"./ia/medio.js?v=80a14a1d","./ia/mundo.js":"./ia/mundo.js?v=80a14a1d","./ia/principiante.js":"./ia/principiante.js?v=80a14a1d","./ia/valor.js":"./ia/valor.js?v=80a14a1d","./ia/worker.js":"./ia/worker.js?v=80a14a1d"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -199,6 +199,7 @@
 </div>
 
 <aside id="chat-cajon" aria-label="Chat de la sala" hidden><div class="cajon-cab"><span>Chat de la sala</span><button id="chat-cajon-cerrar" class="icono-btn" aria-label="Cerrar el chat">✕</button></div><div id="chat-cajon-cuerpo"></div></aside>
+<div id="festejo" hidden></div>
 <div id="sorteo" class="modal" hidden><div id="sorteo-caja" class="modal-caja"></div></div>
 <div id="modal" class="modal" hidden><div class="modal-marco"><button id="modal-cerrar" class="icono-btn" aria-label="Cerrar">✕</button><div id="modal-caja" class="modal-caja"></div></div></div>
 
@@ -214,6 +215,6 @@
   addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); window.avisoInstalar = ev; dispatchEvent(new Event('instalable')); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=c260146d"></script>
+<script type="module" src="web/app.js?v=80a14a1d"></script>
 </body>
 </html>

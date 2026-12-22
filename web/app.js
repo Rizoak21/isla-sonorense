@@ -14,6 +14,7 @@ import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
 import { Conexion, unirVista, urlServidor, llaveDeSala } from './red.js';
 import { Chat, textoMensaje } from './chat.js';
 import { sonar, sonidoActivo, ponerSonido, volumen, ponerVolumen, musicaActiva, ponerMusica, volumenMusica, ponerVolumenMusica, silencio, ponerSilencio, musicaRobo } from './sonido.js';
+import { festejar, pararFestejo, letreroVisible } from './festejo.js';
 import { enviarComentario, mandarPendientes, contextoAparato } from './comentarios.js';
 import { LETRAS_SALA, codigoValido, NIVELES, TIEMPOS_SALA, venceTrasContra, jugadorQueColoca, CARTAS_POR_TURNO } from '../motor/sala.js';
 
@@ -350,6 +351,7 @@ async function copiar(texto, aviso) {
 }
 
 function mostrarPantalla(cual) {
+  pararFestejo(); app.porFestejar = false;
   $('#portada').hidden = cual !== 'portada';
   $('#inicio').hidden = cual !== 'inicio';
   $('#invitado').hidden = cual !== 'invitado';
@@ -781,6 +783,7 @@ function nuevaPartida() {
 }
 
 function empezarJuego(mostrarSorteo) {
+  pararFestejo(); app.porFestejar = false;
   $('#inicio').hidden = true;
   $('#portada').hidden = true;
   $('#invitado').hidden = true;
@@ -1003,7 +1006,9 @@ function sonidoEvento(ev) {
       if (d.de === yo) return sonar('aullido');
       return;
     }
-    case 'victoria': return sonar(ev.jugador === yo ? 'victoria' : 'derrota');
+    case 'victoria':
+      app.porFestejar = true; // el letrero y los fuegos salen al abrir los resultados
+      return sonar(ev.jugador === yo ? 'victoria' : 'derrota');
   }
 }
 
@@ -1781,7 +1786,7 @@ function abrirModal(html, { cerrable = true, clase = '' } = {}) {
   x.hidden = !cerrable;
   return $('#modal-caja');
 }
-function cerrarModal() { $('#modal').hidden = true; $('#modal-caja').innerHTML = ''; $('#modal').dataset.tipo = ''; }
+function cerrarModal() { if (['victoria', 'opinion'].includes($('#modal').dataset.tipo)) pararFestejo(); $('#modal').hidden = true; $('#modal-caja').innerHTML = ''; $('#modal').dataset.tipo = ''; }
 const modalAbierto = (tipo) => !$('#modal').hidden && $('#modal').dataset.tipo === tipo;
 
 function sorteo() {
@@ -1793,9 +1798,25 @@ function sorteo() {
   $('#sorteo-ok').onclick = () => { s.hidden = true; avanzar(); };
 }
 
+/** Letrero grande con fuegos artificiales; al acabar (o con un toque) se abren los resultados. */
+function festejoFinal() {
+  const e = app.e, mio = e.ganador === app.yo, j = jugadorPorId(e, e.ganador);
+  const tonos = COLORES_JUGADOR[j.color], color = j.color === 'negro' ? tonos[2] : tonos[0];
+  const p = puntos(e, e.ganador);
+  cerrarModal();
+  festejar({
+    mio, color, alSeguir: victoria,
+    html: `<div class="fe-pieza">${pieza('ciudad', j.color)}</div>
+      <div class="fe-titulo">${mio ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</div>
+      <div class="fe-sub">${mio ? '¡La isla es tuya!' : 'Se quedó con la isla'} · ${p} puntos</div>
+      <div class="fe-toca">Toca para ver los resultados</div>`,
+  });
+}
+
 function victoria() {
-  if (modalAbierto('victoria') || modalAbierto('opinion')) return;
+  if (modalAbierto('victoria') || modalAbierto('opinion') || letreroVisible()) return;
   const e = app.e;
+  if (app.porFestejar) { app.porFestejar = false; return festejoFinal(); }
   const filas = e.orden.map((id) => ({ id, p: puntos(e, id), mon: jugadorPorId(e, id).desarrollo.filter((c) => c.tipo === 'monumento').length }))
     .sort((a, b) => b.p - a.p)
     .map((x) => `<div class="tirada ${x.id === e.ganador ? 'gana' : ''}"><span class="punto" style="background:${COLORES_JUGADOR[jugadorPorId(e, x.id).color][0]}"></span><span class="tn">${nombre(x.id)}</span><span class="tv"><b>${x.p}</b> puntos${x.mon ? ` · ${x.mon} monumento${x.mon > 1 ? 's' : ''}` : ''}</span></div>`).join('');
@@ -1814,7 +1835,7 @@ function victoria() {
   const opinion = !app.yo ? '' : app.opinionDada === claveOpinion()
     ? '<p class="nota opinion-lista">¡Gracias por tu opinión!</p>'
     : `<div class="opinion"><span>¿Qué tal la partida?</span>${estrellasHtml()}</div>`;
-  const caja = abrirModal(`<h2>${e.ganador === app.yo ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</h2>${durac}${porEst}<div class="rondas">${filas}</div>${opinion}${nota}${botones}`, { cerrable: true });
+  const caja = abrirModal(`<h2>${e.ganador === app.yo ? '¡Ganaste!' : `Ganó ${nombre(e.ganador)}`}</h2>${durac}${porEst}<div class="rondas">${filas}</div>${opinion}${nota}${botones}`, { cerrable: true, clase: e.ganador === app.yo ? 'gane' : '' });
   $('#modal').dataset.tipo = 'victoria';
   $$('.opinion .estrella', caja).forEach((b) => (b.onclick = () => opinionFinal(Number(b.dataset.e))));
   $('#v-tablero').onclick = cerrarModal;
