@@ -293,6 +293,12 @@ muchos tratos no gana más que uno que no trata: los tratos con los bots no son 
   Gran camino, con `largoCamino`), no el total construido (Rizo, 21-dic-2026); el total sale al pasar el cursor. Tu recuadro lleva **borde dorado** (Rizo, 19-dic-2026) para ubicarte de
   un vistazo; el del turno, aro dorado claro con brillo. Los puntos de los rivales son solo los que están a la vista
   (sin monumentos ocultos); los tuyos sí cuentan tus monumentos; al terminar se ven todos.
+- **Lo que te falta para los premios (Rizo, 22-dic-2026):** La jauría y Gran camino están siempre a la vista en la esquina
+  de abajo a la izquierda del tablero (`#premios`): **en gris con "Faltan N"** mientras no son tuyas y a color con "Tuya"
+  cuando las ganas (ya no salen entre tus cartas de desarrollo). N cuenta contra el mínimo (3 perros jugados, 5 caminos
+  seguidos) o, si un rival ya llegó ahí, contra uno más que él (empatar no basta): `faltaPremio` en `motor/reglas.js`.
+  Un toque abre la carta grande con quién la tiene, cuánto necesitas y cuánto llevas. El tamaño se calcula para no tocar
+  el marco del mar (`acomodarPremios`). No sale al armar la isla ni para quien solo mira.
 - **Robos (contra bots):** sin cartas volando sobre el tablero (a Rizo no le gusta). El recuadro de quien pierde
   parpadea en rojo y el de quien roba en verde; si te roban, aviso grande rojo al centro 5 s (verde 3.5 s si robas
   tú), se cierra con un toque. Descartes: parpadeo rojo.

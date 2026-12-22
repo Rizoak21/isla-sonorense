@@ -460,6 +460,21 @@ function revisarJauria(e, jug) {
   }
 }
 
+/**
+ * Cuánto le falta a un jugador para quedarse con un premio ('granCamino' o 'jauria'): lo que lleva, la meta y lo que falta.
+ * La meta es el mínimo (5 caminos seguidos, 3 perros) o uno más que el rival que más lleva: empatar no basta.
+ */
+export function faltaPremio(e, jugId, premio) {
+  const cuenta = (id) => (premio === 'jauria' ? jugadorPorId(e, id).perrosJugados : largoCamino(e, id));
+  const llevas = cuenta(jugId);
+  const dueno = e[premio]?.jugador || null;
+  if (dueno === jugId) return { llevas, meta: llevas, falta: 0, dueno };
+  const rival = Math.max(...e.jugadores.filter((j) => j.id !== jugId).map((j) => cuenta(j.id)));
+  const minimo = premio === 'jauria' ? 3 : 5;
+  const meta = rival >= minimo ? rival + 1 : minimo;
+  return { llevas, meta, falta: meta - llevas, dueno };
+}
+
 function revisarVictoria(e) {
   if (e.fase === 'fin' || e.fase === 'armado' || e.fase === 'colocacion') return;
   const id = e.orden[e.actual];

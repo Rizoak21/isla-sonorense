@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="71e0f9dc">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '71e0f9dc' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=71e0f9dc">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=71e0f9dc","./motor/datos.js":"./motor/datos.js?v=71e0f9dc","./motor/reglas.js":"./motor/reglas.js?v=71e0f9dc","./motor/sala.js":"./motor/sala.js?v=71e0f9dc","./motor/tablero.js":"./motor/tablero.js?v=71e0f9dc","./motor/vista.js":"./motor/vista.js?v=71e0f9dc","./web/app.js":"./web/app.js?v=71e0f9dc","./web/chat.js":"./web/chat.js?v=71e0f9dc","./web/comentarios.js":"./web/comentarios.js?v=71e0f9dc","./web/dados.js":"./web/dados.js?v=71e0f9dc","./web/piezas.js":"./web/piezas.js?v=71e0f9dc","./web/red.js":"./web/red.js?v=71e0f9dc","./web/sonido.js":"./web/sonido.js?v=71e0f9dc","./web/tablero-svg.js":"./web/tablero-svg.js?v=71e0f9dc","./web/textos.js":"./web/textos.js?v=71e0f9dc","./web/ui.js":"./web/ui.js?v=71e0f9dc","./ia/bots.js":"./ia/bots.js?v=71e0f9dc","./ia/cartas.js":"./ia/cartas.js?v=71e0f9dc","./ia/diablo.js":"./ia/diablo.js?v=71e0f9dc","./ia/dificil.js":"./ia/dificil.js?v=71e0f9dc","./ia/evaluar.js":"./ia/evaluar.js?v=71e0f9dc","./ia/medio.js":"./ia/medio.js?v=71e0f9dc","./ia/mundo.js":"./ia/mundo.js?v=71e0f9dc","./ia/principiante.js":"./ia/principiante.js?v=71e0f9dc","./ia/valor.js":"./ia/valor.js?v=71e0f9dc","./ia/worker.js":"./ia/worker.js?v=71e0f9dc"}}</script>
+<meta name="version" content="c260146d">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== 'c260146d' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=c260146d">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=c260146d","./motor/datos.js":"./motor/datos.js?v=c260146d","./motor/reglas.js":"./motor/reglas.js?v=c260146d","./motor/sala.js":"./motor/sala.js?v=c260146d","./motor/tablero.js":"./motor/tablero.js?v=c260146d","./motor/vista.js":"./motor/vista.js?v=c260146d","./web/app.js":"./web/app.js?v=c260146d","./web/chat.js":"./web/chat.js?v=c260146d","./web/comentarios.js":"./web/comentarios.js?v=c260146d","./web/dados.js":"./web/dados.js?v=c260146d","./web/piezas.js":"./web/piezas.js?v=c260146d","./web/red.js":"./web/red.js?v=c260146d","./web/sonido.js":"./web/sonido.js?v=c260146d","./web/tablero-svg.js":"./web/tablero-svg.js?v=c260146d","./web/textos.js":"./web/textos.js?v=c260146d","./web/ui.js":"./web/ui.js?v=c260146d","./ia/bots.js":"./ia/bots.js?v=c260146d","./ia/cartas.js":"./ia/cartas.js?v=c260146d","./ia/diablo.js":"./ia/diablo.js?v=c260146d","./ia/dificil.js":"./ia/dificil.js?v=c260146d","./ia/evaluar.js":"./ia/evaluar.js?v=c260146d","./ia/medio.js":"./ia/medio.js?v=c260146d","./ia/mundo.js":"./ia/mundo.js?v=c260146d","./ia/principiante.js":"./ia/principiante.js?v=c260146d","./ia/valor.js":"./ia/valor.js?v=c260146d","./ia/worker.js":"./ia/worker.js?v=c260146d"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -163,6 +163,7 @@
       <button id="zoom-menos" title="Alejar" aria-label="Alejar" disabled>−</button>
       <button id="zoom-100" title="Ver todo el tablero" aria-label="Ver todo el tablero (100 %)" disabled>100%</button>
     </div>
+    <div id="premios" role="group" aria-label="Lo que te falta para La jauría y Gran camino" hidden></div>
     <div id="avisos" aria-live="polite"></div>
     <div id="aviso-robo" role="alert" hidden></div>
   </section>
@@ -213,6 +214,6 @@
   addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); window.avisoInstalar = ev; dispatchEvent(new Event('instalable')); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=71e0f9dc"></script>
+<script type="module" src="web/app.js?v=c260146d"></script>
 </body>
 </html>

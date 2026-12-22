@@ -1,7 +1,7 @@
 // Piezas de interfaz reutilizables: iconos de recurso, cartas, botones de cantidad.
 import { RECURSOS } from '../motor/datos.js';
 import { ENFOQUE } from './tablero-svg.js';
-import { NOMBRE_RECURSO, CARTAS } from './textos.js';
+import { NOMBRE_RECURSO, CARTAS, UNIDAD_PREMIO } from './textos.js';
 import { poblado, ciudad, camino } from './piezas.js';
 
 export const ARTE = 'arte';
@@ -31,6 +31,15 @@ export function cartaGrande(tipo) {
 export function cartaMini(tipo, n, { nueva = false } = {}) {
   const c = CARTAS[tipo];
   return `<button class="carta-mini ${c.especial ? 'esp' : ''}" data-carta="${tipo}" title="${c.titulo}" aria-label="${c.titulo}${n > 1 ? ` (${n})` : ''}"><span class="pic" style="background-image:url(${ARTE}/cartas/${c.arte}.webp)"></span>${n > 1 ? `<span class="cuenta">×${n}</span>` : ''}${nueva ? '<span class="nueva">nueva</span>' : ''}</button>`;
+}
+
+const NOMBRE_CORTO = { jauria: 'Jauría', granCamino: 'Camino' };
+/** Premio (La jauría o Gran camino) junto a la isla: en gris con lo que falta, o a color si ya es tuyo. */
+export function cartaPremio(tipo, falta) {
+  const c = CARTAS[tipo];
+  const palabra = falta === 1 ? 'Falta' : 'Faltan';
+  const dice = falta ? `${c.titulo}: te ${palabra.toLowerCase()} ${falta} ${UNIDAD_PREMIO[tipo][falta === 1 ? 0 : 1]}` : `${c.titulo}: es tuya (2 puntos)`;
+  return `<button class="carta-mini esp premio-mini ${falta ? 'gris' : ''}" data-carta="${tipo}" title="${dice}" aria-label="${dice}"><span class="pic" style="background-image:url(${ARTE}/cartas/${c.arte}.webp)"></span>${falta ? `<span class="falta"><small>${palabra}</small><b>${falta}</b></span>` : ''}<span class="nom">${falta ? NOMBRE_CORTO[tipo] : 'Tuya'}</span></button>`;
 }
 
 /** Icono plano de pieza con el color del jugador. */

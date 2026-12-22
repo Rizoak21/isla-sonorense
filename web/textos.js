@@ -69,3 +69,6 @@ export function textoEvento(e, ev, yo) {
     default: return null;
   }
 }
+
+/** Lo que se cuenta para cada premio: uno, varios. */
+export const UNIDAD_PREMIO = { jauria: ['perro guardián', 'perros guardianes'], granCamino: ['camino seguido', 'caminos seguidos'] };

@@ -2,14 +2,14 @@
 // partida en línea (el servidor decide todo y manda a cada quien solo su vista; ver web/red.js).
 // Toda jugada pasa por aplicar(); la pantalla se dibuja con la vista del humano (vistaPara).
 
-import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId, puntos, largoCamino, tasaBanco, cartasEnRobo, desarrollosRestantes, topeDesarrollo, ErrorDeJugada } from '../motor/reglas.js';
+import { crearPartida, aplicar, accionesLegales, quienesActuan, jugadorEnTurno, jugadorPorId, puntos, largoCamino, faltaPremio, tasaBanco, cartasEnRobo, desarrollosRestantes, topeDesarrollo, ErrorDeJugada } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { RECURSOS, COSTOS, COLORES, CONFIG_DEFECTO, TABLEROS } from '../motor/datos.js';
 import { dibujarFondo, dibujarPiezas, posiciones, fichaBolsa } from './tablero-svg.js';
 import { COLORES_JUGADOR } from './piezas.js';
 import { crearDados } from './dados.js';
-import { textoEvento, NOMBRE_RECURSO, NOMBRE_COLOR, CARTAS, FRASES, listaCartas, ETAPA_ARMADO } from './textos.js';
-import { icono, costo, cartaRecurso, cartaGrande, cartaMini, pieza, selectorCantidades, eleccionRecurso } from './ui.js';
+import { textoEvento, NOMBRE_RECURSO, NOMBRE_COLOR, CARTAS, FRASES, listaCartas, ETAPA_ARMADO, UNIDAD_PREMIO } from './textos.js';
+import { icono, costo, cartaRecurso, cartaGrande, cartaMini, cartaPremio, pieza, selectorCantidades, eleccionRecurso } from './ui.js';
 import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
 import { Conexion, unirVista, urlServidor, llaveDeSala } from './red.js';
 import { Chat, textoMensaje } from './chat.js';
@@ -1427,6 +1427,7 @@ function pintar() {
   $('#tablero').classList.toggle('con-toque', r.total > 0);
   pintarJugadores(v);
   pintarMano(v);
+  pintarPremios(v);
   pintarPanel(v);
   pintarBitacora(v);
   if (app.auto) { /* el bot decide descartes y robos */ }
@@ -1502,6 +1503,16 @@ function pintarJugadores(v) {
   }
 }
 
+/** La jauría y Gran camino en la esquina libre junto a la isla: en gris con lo que te falta, a color si son tuyas. */
+function pintarPremios(v) {
+  const cont = $('#premios');
+  cont.hidden = v.fase === 'armado' || !v.jugadores.some((x) => x.id === app.yo);
+  if (cont.hidden) return;
+  const html = ['jauria', 'granCamino'].map((t) => cartaPremio(t, faltaPremio(app.e, app.yo, t).falta)).join('');
+  if (app.htmlPremios !== html) cont.innerHTML = app.htmlPremios = html;
+  acomodarPremios();
+}
+
 function pintarMano(v) {
   const j = v.jugadores.find((x) => x.id === app.yo);
   const armado = v.fase === 'armado';
@@ -1523,8 +1534,7 @@ function pintarMano(v) {
     if (c.compradaEnTurno >= app.e.turno) g.nueva++;
   }
   const orden = ['perroGuardian', 'obraPublica', 'tesoro', 'embargo', 'monumento'];
-  const especiales = [app.e.jauria?.jugador === app.yo ? 'jauria' : null, app.e.granCamino?.jugador === app.yo ? 'granCamino' : null].filter(Boolean);
-  const des = orden.filter((t) => grupos[t]).map((t) => cartaMini(t, grupos[t].n, { nueva: grupos[t].nueva === grupos[t].n })).join('') + especiales.map((t) => cartaMini(t, 1)).join('');
+  const des = orden.filter((t) => grupos[t]).map((t) => cartaMini(t, grupos[t].n, { nueva: grupos[t].nueva === grupos[t].n })).join('');
   const cont = $('#mano-desarrollo');
   cont.innerHTML = des || '<span class="sin-cartas">Sin cartas de desarrollo</span>';
   ajustarCartasMini();
@@ -2031,6 +2041,19 @@ function cerrarRobo() {
   pintar();
 }
 
+/** Para la ventana de un premio: de quién es, cuánto llevas y cuánto te falta. */
+function textoPremio(tipo) {
+  const { llevas, meta, falta, dueno } = faltaPremio(app.e, app.yo, tipo);
+  if (!falta) return 'Es tuya mientras nadie te supere.';
+  const cuantos = (n) => `${n} ${UNIDAD_PREMIO[tipo][n === 1 ? 0 : 1]}`;
+  const minimo = tipo === 'jauria' ? 3 : 5;
+  const situacion = dueno ? `La tiene ${nombre(dueno)} con ${meta - 1}: para quitársela necesitas ${cuantos(meta)}.`
+    : meta > minimo ? `Hay empate en ${meta - 1}: para ganarla necesitas ${cuantos(meta)}.`
+      : `Todavía no es de nadie: necesitas ${cuantos(meta)}.`;
+  const enMano = tipo === 'jauria' ? jugadorPorId(app.e, app.yo).desarrollo.filter((c) => c.tipo === 'perroGuardian').length : 0;
+  return `<b class="falta-premio">Te ${falta === 1 ? 'falta' : 'faltan'} ${falta}</b>${situacion} Llevas ${llevas}.${enMano ? ` Tienes ${enMano} en la mano: ${enMano === 1 ? 'cuenta' : 'cuentan'} al ${enMano === 1 ? 'jugarlo' : 'jugarlos'}.` : ''}`;
+}
+
 function verCarta(tipo) {
   const e = app.e;
   const l = legales();
@@ -2038,7 +2061,7 @@ function verCarta(tipo) {
   const j = jugadorPorId(e, app.yo);
   let motivo = '';
   if (tipo === 'monumento') motivo = 'El monumento no se juega: cuenta solo, en secreto.';
-  else if (tipo === 'jauria' || tipo === 'granCamino') motivo = 'Es tuya mientras nadie te supere.';
+  else if (tipo === 'jauria' || tipo === 'granCamino') motivo = textoPremio(tipo);
   else if (!opciones.length) {
     if (jugadorEnTurno(e) !== app.yo || !['tirar', 'principal'].includes(e.fase)) motivo = 'Se juega en tu turno.';
     else if (desarrollosRestantes(e, j) <= 0) motivo = topeDesarrollo(e) === 1 ? 'Ya jugaste una carta de desarrollo este turno.' : `Ya jugaste ${topeDesarrollo(e)} cartas de desarrollo este turno.`;
@@ -2254,6 +2277,27 @@ function acomodarZoom() {
   const svg = $('#tablero');
   if (!app.base || !svg.clientHeight) return;
   $('#zoom-btns').classList.toggle('fila', svg.clientWidth / svg.clientHeight < app.base[2] / app.base[3]);
+  acomodarPremios();
+}
+
+/** Los premios van abajo a la izquierda, tan grandes como quepan sin tocar el marco del mar (lados a 60°). */
+function acomodarPremios() {
+  const cont = $('#premios'), svg = $('#tablero');
+  if (cont.hidden || !app.base || !svg.clientHeight) return;
+  const ORILLA = 4, HUECO = 5, AIRE = 8, MIN = 38, MAX = 104;
+  const cw = svg.clientWidth, ch = svg.clientHeight;
+  const escala = Math.min(cw / app.base[2], ch / app.base[3]);
+  const w = app.base[2] * escala, h = app.base[3] * escala;
+  const debajo = (ch - h) / 2; // franja libre bajo el mar
+  const cabe = (alto) => {
+    const sube = alto + ORILLA + 5 - debajo; // cuánto se mete a la altura del mar
+    const derecha = ORILLA + 2 * Math.round((alto * 5) / 7.4) + HUECO + AIRE;
+    return sube <= 0 ? derecha <= cw / 2 : derecha <= cw / 2 - w / 4 - (w / 4) * (sube / (h / 2));
+  };
+  let alto = MAX;
+  while (alto > MIN && !cabe(alto)) alto--;
+  cont.style.setProperty('--alto', `${alto}px`);
+  cont.classList.toggle('chico', alto < 56);
 }
 
 function zoomEn(cx, cy, factor) {
@@ -2600,7 +2644,7 @@ function enlazarJuego() {
   $('#tab-chat').onclick = () => verPestana('chat');
   for (const b of $$('.btn-chat')) b.onclick = () => ($('#chat-cajon').hidden ? abrirCajonChat() : cerrarCajonChat());
   $('#chat-cajon-cerrar').onclick = cerrarCajonChat;
-  $('#mano-desarrollo').addEventListener('click', (ev) => { const b = ev.target.closest('[data-carta]'); if (b) verCarta(b.dataset.carta); });
+  for (const zona of ['#mano-desarrollo', '#premios']) $(zona).addEventListener('click', (ev) => { const b = ev.target.closest('[data-carta]'); if (b) verCarta(b.dataset.carta); });
   $('#mano-bolsa').addEventListener('click', (ev) => {
     const s = ev.target.closest('[data-sentido]');
     if (s && app.inicioEspiral) {

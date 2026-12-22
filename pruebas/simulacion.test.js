@@ -2,7 +2,7 @@
 // Ejecutar: node --test pruebas/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crearPartida, aplicar, quienesActuan, puntos, largoCamino, jugadorEnTurno, accionesLegales, tasaBanco } from '../motor/reglas.js';
+import { crearPartida, aplicar, quienesActuan, puntos, largoCamino, faltaPremio, jugadorEnTurno, accionesLegales, tasaBanco } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { TABLEROS, PIEZAS, RECURSOS } from '../motor/datos.js';
 import { crearAzar } from '../motor/azar.js';
@@ -245,4 +245,46 @@ test('desarrollo por turno: 1 por defecto, 2 con la regla, sin tope con 0; nunca
   delete j.desarrollosEsteTurno; j.jugoDesarrolloEsteTurno = true;
   e = aplicar(e, yo, tesoro).estado;
   assert.throws(() => aplicar(e, yo, tesoro), /2 cartas de desarrollo por turno/);
+});
+
+test('faltaPremio: mínimo, superar a quien lo tiene, empate sin dueño y ya es tuyo', () => {
+  const e = crearPartida({ jugadores: [1, 2, 3].map((i) => ({ id: `j${i}`, nombre: `J${i}` })), semilla: 5 });
+  const perros = (a, b, c, dueno) => {
+    [a, b, c].forEach((n, i) => (e.jugadores[i].perrosJugados = n));
+    e.jauria = dueno ? { jugador: dueno, perros: e.jugadores.find((j) => j.id === dueno).perrosJugados } : null;
+    return faltaPremio(e, 'j1', 'jauria').falta;
+  };
+  assert.equal(perros(0, 0, 0), 3);
+  assert.equal(perros(2, 2, 0), 1);
+  assert.equal(perros(2, 4, 0, 'j2'), 3);
+  assert.equal(perros(3, 3, 0, 'j2'), 1, 'empatar no basta');
+  assert.equal(perros(3, 1, 0, 'j1'), 0);
+
+  // caminos: tramos seguidos por la orilla de fichas distintas
+  const T = e.tablero;
+  const tramo = (inicio, n) => {
+    const buscar = (v, vistos, aristas) => {
+      if (aristas.length === n) return aristas;
+      for (const a of T.vertices[v].aristas) {
+        const otro = T.aristas[a].vertices.find((x) => x !== v);
+        if (vistos.has(otro) || e.caminos[a]) continue;
+        const r = buscar(otro, new Set([...vistos, otro]), [...aristas, a]);
+        if (r) return r;
+      }
+      return null;
+    };
+    return buscar(inicio, new Set([inicio]), []);
+  };
+  const vertices = Object.keys(T.vertices);
+  const poner = (id, v, n) => tramo(v, n).forEach((a) => (e.caminos[a] = id));
+  assert.equal(faltaPremio(e, 'j1', 'granCamino').falta, 5);
+  poner('j1', vertices[0], 2);
+  assert.equal(faltaPremio(e, 'j1', 'granCamino').falta, 3);
+  poner('j2', vertices.at(-1), 6);
+  e.granCamino = { jugador: 'j2', largo: 6 };
+  assert.deepEqual(faltaPremio(e, 'j1', 'granCamino'), { llevas: 2, meta: 7, falta: 5, dueno: 'j2' });
+  e.granCamino = null; // empate arriba: nadie lo tiene, pero igual hay que superarlo
+  assert.equal(faltaPremio(e, 'j1', 'granCamino').meta, 7);
+  e.granCamino = { jugador: 'j2', largo: 6 };
+  assert.equal(faltaPremio(e, 'j2', 'granCamino').falta, 0);
 });
