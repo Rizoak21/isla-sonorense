@@ -96,15 +96,17 @@ export function aristasDeCosta(topo) {
   return lista.sort((a, b) => ang(a) - ang(b)).map((a) => a.id);
 }
 
-/** Coloca los puertos repartidos de forma pareja por la costa. */
-export function colocarPuertos(topo, azar, modo = 'fijos') {
-  const tipos = TABLEROS[topo.tipo].puertos;
-  const orden = modo === 'barajados' ? azar.barajar(tipos) : intercalarFijos(tipos);
+/**
+ * Lugares de los puertos, repartidos de forma pareja por la costa (p0, p1… en sentido horario).
+ * La topología no cambia en la partida: qué puerto va en cada lugar se guarda en el estado (e.puertos).
+ */
+export function colocarPuertos(topo) {
+  const n = TABLEROS[topo.tipo].puertos.length;
   const costa = aristasDeCosta(topo);
   const N = costa.length;
   topo.puertos = {};
-  orden.forEach((tipo, i) => {
-    const aristaId = costa[Math.round((i * N) / orden.length) % N];
+  for (let i = 0; i < n; i++) {
+    const aristaId = costa[Math.round((i * N) / n) % N];
     const ar = topo.aristas[aristaId];
     const hex = topo.hexes[ar.hexes[0]];
     const [p, q] = ar.vertices.map((id) => topo.vertices[id]);
@@ -114,15 +116,29 @@ export function colocarPuertos(topo, azar, modo = 'fijos') {
     const id = `p${i}`;
     topo.puertos[id] = {
       id,
-      tipo,
-      tasa: tipo === '3:1' ? 3 : 2,
       arista: aristaId,
       vertices: ar.vertices.slice(),
       x: mx + ((mx - hex.x) / L) * 0.62, // posición del muelle, para dibujar
       y: my + ((my - hex.y) / L) * 0.62,
     };
     for (const v of ar.vertices) topo.vertices[v].puerto = id;
-  });
+  }
+}
+
+/** Puertos del sistema: 'barajados' (al azar) o 'fijos' (el orden de siempre del marco). Devuelve { lugar: tipo }. */
+export function repartirPuertos(topo, azar, modo = 'barajados') {
+  const tipos = TABLEROS[topo.tipo].puertos;
+  const orden = modo === 'fijos' ? intercalarFijos(tipos) : azar.barajar(tipos);
+  return Object.fromEntries(Object.keys(topo.puertos).map((id, i) => [id, orden[i]]));
+}
+
+/** Orden para poner los puertos a mano: desde un lugar, alrededor de la costa en el sentido elegido. */
+export function ordenPuertos(topo, inicio, sentido = 'horario') {
+  const ids = Object.keys(topo.puertos);
+  const i0 = ids.indexOf(inicio);
+  if (i0 < 0) throw new Error('Ese lugar no es de puerto');
+  const n = ids.length;
+  return ids.map((_, k) => ids[(i0 + (sentido === 'horario' ? k : n - k)) % n]);
 }
 
 // Orden fijo "del marco": alterna 3:1 con puertos de recurso.

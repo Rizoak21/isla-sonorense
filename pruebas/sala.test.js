@@ -303,6 +303,8 @@ test('sala: armado a mano — reglas, bot y humano con 20 s / 10 s por ficha', a
   assert.equal(cfg.recursosVisibles, true);
   assert.equal(cfg.colocaNumeros, 'j3');
   assert.equal(cfg.numerosVisibles, false);
+  assert.equal(cfg.colocaPuertos, 'sistema', 'puertos: al azar por defecto');
+  assert.equal(configDeReglas(limpiarReglas({ colocaPuertos: 1, puertosVisibles: true })).colocaPuertos, 'j2');
 
   // Ana (asiento 1) pone los recursos a la vista; el bot del asiento 2 los números
   const { sala, vistas, ultimo, host, ana } = crearConInvitados();
@@ -351,7 +353,7 @@ test('sala: armado a mano — reglas, bot y humano con 20 s / 10 s por ficha', a
 
 test('sala: armado a mano — si quien coloca se desconecta, el sistema no lo espera', () => {
   const { sala, host, ana } = crearConInvitados();
-  sala.mensaje(host, { t: 'reglas', reglas: { colocaRecursos: 1, colocaNumeros: 1 } }, 1500);
+  sala.mensaje(host, { t: 'reglas', reglas: { colocaRecursos: 1, colocaNumeros: 1, colocaPuertos: 1 } }, 1500);
   sala.mensaje(ana, { t: 'aceptar', version: sala.datos.version }, 2000);
   sala.mensaje(host, { t: 'iniciar' }, 2100);
   sala.desconectar(ana, 2200);
@@ -359,7 +361,10 @@ test('sala: armado a mano — si quien coloca se desconecta, el sistema no lo es
   assert.ok(P.armado.vence < 2200 + 2000, 'sin esperar los 20 s');
   let t = 2200;
   for (let k = 0; k < 200 && sala.datos.partida.e.fase === 'armado'; k++) { t = Math.max(t, sala.proximo()); sala.tick(t); }
-  assert.equal(sala.datos.partida.e.fase, 'colocacion');
+  const e = sala.datos.partida.e;
+  assert.equal(e.fase, 'colocacion');
+  assert.ok(e.bitacora.some((b) => b.tipo === 'espiral' && b.datos.etapa === 'puertos'), 'también los puertos los puso el sistema por ella');
+  assert.ok(Object.keys(e.tablero.puertos).every((id) => e.puertos[id]), 'todos los muelles con puerto');
 });
 
 test('chat: solo texto limpio, 200 caracteres, 1 por segundo, frases con código e historial al volver', () => {

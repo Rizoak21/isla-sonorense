@@ -7,7 +7,7 @@
 import { RECURSOS, COSTOS } from '../motor/datos.js';
 import { crearAzar } from '../motor/azar.js';
 import {
-  accionesLegales, quienesActuan, terminosTrato, aplicar, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco,
+  accionesLegales, quienesActuan, terminosTrato, aplicar, jugadorPorId, jugadorEnTurno, puntos, totalCartas, tasaBanco, tipoPuerto,
 } from '../motor/reglas.js';
 import { produccion, valorVertice, valorCamino, pipsHex, cercaDeGanar, proponerTrato, contrasPosibles, jugadaRobo } from './valor.js';
 import { PESOS_DIFICIL, valorJugador, valorManoCompleta, valorCartaEsperada } from './evaluar.js';
@@ -209,7 +209,7 @@ export function valorLugarInicial(e, yo, v, prod = produccion(e, yo)) {
       const x = T.aristas[a].vertices.find((y) => y !== v);
       const px = T.vertices[x].puerto;
       if (!px || e.edificios[x] || V.puerto) continue;
-      const tipo = T.puertos[px].tipo;
+      const tipo = tipoPuerto(e, px);
       val += COLOCA.puertoCerca * (tipo === '3:1' ? 1 : 0.3 * despues[tipo]);
     }
     const nums = V.hexes.map((h) => e.numeros[h]).filter(Boolean);

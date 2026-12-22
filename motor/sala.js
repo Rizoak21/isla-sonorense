@@ -28,6 +28,8 @@ export const REGLAS_DEFECTO = {
   recursosVisibles: false, // false = a ciegas: sale una ficha al azar de la bolsa
   colocaNumeros: 'sistema',
   numerosVisibles: false,
+  colocaPuertos: 'sistema', // 'sistema' = al azar en cada partida
+  puertosVisibles: false,
 };
 
 /** Tiempos de la sala en línea, en milisegundos. */
@@ -76,6 +78,8 @@ export function limpiarReglas(r = {}) {
     recursosVisibles: bool(r.recursosVisibles, d.recursosVisibles),
     colocaNumeros: asientoColoca(r.colocaNumeros, jugadores),
     numerosVisibles: bool(r.numerosVisibles, d.numerosVisibles),
+    colocaPuertos: asientoColoca(r.colocaPuertos, jugadores),
+    puertosVisibles: bool(r.puertosVisibles, d.puertosVisibles),
   };
 }
 
@@ -102,6 +106,8 @@ export function configDeReglas(r) {
     recursosVisibles: !!r.recursosVisibles,
     colocaNumeros: jugadorQueColoca(r.colocaNumeros),
     numerosVisibles: !!r.numerosVisibles,
+    colocaPuertos: jugadorQueColoca(r.colocaPuertos),
+    puertosVisibles: !!r.puertosVisibles,
     desarrolloPorTurno: CARTAS_POR_TURNO.includes(r.desarrolloPorTurno) ? r.desarrolloPorTurno : 1,
     ...(r.desarrolloLibre ? { mazoIlimitado: true, piezasIlimitadas: true } : {}),
   };

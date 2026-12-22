@@ -595,7 +595,6 @@ button.ficha-bolsa:not(:disabled) { cursor: pointer; }
 #capa-piezas .marca-hex { animation: marca 1.2s ease-in-out infinite; }
 @keyframes marca { 50% { opacity: 0.45; } }
 .ficha-bolsa.agotada { opacity: 0.35; filter: grayscale(0.7); }
-.rr.ancha { grid-column: 1 / -1; }
 @media (max-height: 380px) { .rr .ojo { width: 20px; height: 20px; } }
 
 /* ---------------------------------------------------------------- chat de la sala (Fase 5) */
@@ -701,3 +700,4 @@ button.estrella.on { color: var(--oro-claro); }
 @media (prefers-reduced-motion: reduce) { .jug.casi, .sello-jug, .sello-jug .si { animation: none; } }
 .jug.casi.pierde { animation: pierde 0.9s ease-out; }
 .jug.casi.recibe { animation: recibe 0.9s ease-out; }
+.detalle-armado { display: grid; gap: 2px; margin: 0 0 10px; }

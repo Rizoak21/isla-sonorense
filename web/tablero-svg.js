@@ -23,7 +23,16 @@ export function fichaNumero(n, bloqueada = false) {
   return `<circle r="25" fill="#FBF3DF" stroke="url(#oro)" stroke-width="3"/><text y="5" text-anchor="middle" font-size="22" font-weight="700" fill="${col}">${n}</text>${puntos}${prohibido}`;
 }
 
-function muelle(p, T, arte, i, P) {
+/** Ficha redonda del puerto (sin el aro): '3:1 ?', recorte del recurso con 2:1, o vacía si aún no se pone. */
+function caraPuerto(tipo, arte, clip) {
+  if (!tipo) return '<circle r="17" fill="none" stroke="#C9A227" stroke-width="2" stroke-dasharray="5 4" opacity=".8"/>';
+  if (tipo === '3:1') return '<text y="-1" text-anchor="middle" font-size="16" font-weight="700" fill="#3A2A12">3:1</text><text y="15" text-anchor="middle" font-size="14" font-weight="700" fill="#3A2A12">?</text>';
+  const [fx, fy, z] = ENFOQUE[tipo];
+  const L = 26 * z;
+  return `<clipPath id="${clip}"><circle cy="-5" r="13"/></clipPath><image href="${arte}/terrenos/${tipo}.webp" x="${(-L * fx).toFixed(1)}" y="${(-5 - L * fy).toFixed(1)}" width="${L.toFixed(1)}" height="${L.toFixed(1)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/><circle cy="-5" r="13" fill="none" stroke="#5C4210" stroke-width="1.4"/><text y="18" text-anchor="middle" font-size="12" font-weight="700" fill="#3A2A12">2:1</text>`;
+}
+
+function muelle(p, T, arte, i, P, tipo = p.tipo, nuevo = false) {
   const [a, b] = p.vertices.map((id) => P(T.vertices[id]));
   const { x: px, y: py } = P(p);
   const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -40,21 +49,18 @@ function muelle(p, T, arte, i, P) {
   for (let x = -36; x < 40; x += 8) tablas += `<line x1="${x}" y1="-27" x2="${x}" y2="27"/>`;
   const pilotes = [-42, 42].flatMap((x) => [-27, 27].map((y) => `<circle cx="${x}" cy="${y}" r="4.5" fill="#4A2E12"/>`)).join('');
   const lancha = '<g transform="translate(56,6) rotate(8)"><path d="M-8 -18 Q0 -26 8 -18 L7 16 Q0 22 -7 16 Z" fill="#C0392B" stroke="#5C1A12" stroke-width="1.5"/><path d="M-5 -14 Q0 -19 5 -14 L4.5 12 Q0 16 -4.5 12 Z" fill="#E8D3A8"/></g>';
-  let ficha;
-  if (p.tipo === '3:1') {
-    ficha = '<text y="-1" text-anchor="middle" font-size="16" font-weight="700" fill="#3A2A12">3:1</text><text y="15" text-anchor="middle" font-size="14" font-weight="700" fill="#3A2A12">?</text>';
-  } else {
-    const [fx, fy, z] = ENFOQUE[p.tipo];
-    const L = 26 * z;
-    ficha = `<clipPath id="pc${i}"><circle cy="-5" r="13"/></clipPath><image href="${arte}/terrenos/${p.tipo}.webp" x="${(-L * fx).toFixed(1)}" y="${(-5 - L * fy).toFixed(1)}" width="${L.toFixed(1)}" height="${L.toFixed(1)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#pc${i})"/><circle cy="-5" r="13" fill="none" stroke="#5C4210" stroke-width="1.4"/><text y="18" text-anchor="middle" font-size="12" font-weight="700" fill="#3A2A12">2:1</text>`;
-  }
+  const ficha = caraPuerto(tipo, arte, `pc${i}`);
   return pasarela(a.x, a.y) + pasarela(b.x, b.y)
     + `<g transform="translate(${px.toFixed(1)},${py.toFixed(1)}) rotate(${rot.toFixed(1)})"><ellipse cy="4" rx="52" ry="34" fill="#0E4A78" opacity=".35"/>${lancha}<rect x="-44" y="-29" width="88" height="58" rx="4" fill="#5C3A17"/><rect x="-42" y="-27" width="84" height="54" rx="3" fill="#9C6B3C"/><g stroke="#5C3A17" stroke-width="1.2">${tablas}</g>${pilotes}</g>`
-    + `<g transform="translate(${px.toFixed(1)},${py.toFixed(1)})"><circle r="24" fill="#FBF3DF" stroke="url(#oro)" stroke-width="3.5"/>${ficha}</g>`;
+    + `<g transform="translate(${px.toFixed(1)},${py.toFixed(1)})"><circle r="24" fill="#FBF3DF" stroke="url(#oro)" stroke-width="3.5"/><g class="${nuevo ? 'num-nuevo' : ''}">${ficha}</g></g>`;
 }
 
 /** Miniatura de una ficha de la bolsa del armado (terreno o número); ficha null = boca abajo. */
 export function fichaBolsa(etapa, ficha, arte = 'arte') {
+  if (etapa === 'puertos') {
+    const cara = ficha == null ? '<text y="8" text-anchor="middle" font-size="24" font-weight="700" fill="#5C4210">?</text>' : caraPuerto(ficha, arte, `bolsa-p-${ficha.replace(':', '')}`);
+    return `<svg viewBox="-29 -29 58 58" style="font-family:Cambria,Georgia,serif" aria-hidden="true"><circle r="25" fill="${ficha == null ? '#E8D9B5' : '#FBF3DF'}" stroke="url(#oro)" stroke-width="3.5"/>${cara}</svg>`;
+  }
   if (etapa === 'numeros') {
     const cara = ficha == null ? '<circle r="25" fill="#E8D9B5" stroke="url(#oro)" stroke-width="3"/><text y="8" text-anchor="middle" font-size="24" font-weight="700" fill="#5C4210">?</text>' : fichaNumero(ficha, false);
     return `<svg viewBox="-29 -29 58 58" style="font-family:Cambria,Georgia,serif" aria-hidden="true">${cara}</svg>`;
@@ -73,14 +79,15 @@ const DEFS = `<defs>${ORO}<radialGradient id="mar" gradientUnits="userSpaceOnUse
 export function posiciones(e, { horizontal = true } = {}) {
   const T = e.tablero;
   const P = proyectar(horizontal);
-  const hexes = {}, vertices = {}, aristas = {};
+  const hexes = {}, vertices = {}, aristas = {}, puertos = {};
+  for (const [id, p] of Object.entries(T.puertos)) puertos[id] = P(p);
   for (const [id, h] of Object.entries(T.hexes)) hexes[id] = P(h);
   for (const [id, v] of Object.entries(T.vertices)) vertices[id] = P(v);
   for (const [id, a] of Object.entries(T.aristas)) {
     const [p, q] = a.vertices.map((x) => vertices[x]);
     aristas[id] = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
   }
-  return { hexes, vertices, aristas };
+  return { hexes, vertices, aristas, puertos };
 }
 
 /**
@@ -154,7 +161,8 @@ export function dibujarFondo(e, { arte = 'arte', horizontal = true, nuevas = nul
   }
 
   // muelles
-  Object.values(T.puertos).forEach((p, i) => out.push(muelle(p, T, arte, i, P)));
+  const puertoNuevo = new Set(nuevas?.puertos || []);
+  Object.values(T.puertos).forEach((p, i) => out.push(muelle(p, T, arte, i, P, e.puertos?.[p.id] ?? p.tipo ?? null, puertoNuevo.has(p.id))));
 
   // marco dorado
   out.push(`<polygon points="${puntosMar}" fill="none" stroke="url(#oro)" stroke-width="16" stroke-linejoin="round"/><polygon points="${puntosMar}" fill="none" stroke="#5C4210" stroke-width="2"/>`);
@@ -167,7 +175,7 @@ export function dibujarFondo(e, { arte = 'arte', horizontal = true, nuevas = nul
  * Capa que cambia con cada jugada: caminos, edificios, mapache y resaltados.
  * resaltar: { vertices:[], aristas:[], hexes:[] } jugadas posibles; elegido: vértice ya escogido.
  */
-export function dibujarPiezas(e, { resaltar = {}, horizontal = true, elegido = null, escala = 1, marcaHex = null, elegidoHex = null } = {}) {
+export function dibujarPiezas(e, { resaltar = {}, horizontal = true, elegido = null, escala = 1, marcaHex = null, elegidoHex = null, marcaPuerto = null, elegidoPuerto = null } = {}) {
   // escala = unidades SVG por pixel de pantalla: los resaltados nunca quedan más chicos que un dedo
   const rV = Math.max(13, 7 * escala), gA = Math.max(10, 5 * escala), gH = Math.max(7, 3 * escala);
   const T = e.tablero;
@@ -177,6 +185,17 @@ export function dibujarPiezas(e, { resaltar = {}, horizontal = true, elegido = n
   const out = [];
 
   // armado: el lugar donde va la siguiente ficha (todos lo ven) y la ficha de la orilla elegida para empezar
+  // armado de puertos: el muelle que sigue y el elegido para empezar (aro dorado), y los que se pueden tocar
+  for (const id of [marcaPuerto, elegidoPuerto]) {
+    if (!id) continue;
+    const p = P(T.puertos[id]);
+    out.push(`<g transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})"><circle r="31" fill="none" stroke="#3A2A12" stroke-width="${(gH * 2.4).toFixed(1)}" opacity=".5"/><circle r="31" fill="none" stroke="#FFE27A" stroke-width="${(gH * 1.4).toFixed(1)}" class="marca-hex"/></g>`);
+  }
+  for (const id of resaltar.puertos || []) {
+    if (id === elegidoPuerto) continue;
+    const p = P(T.puertos[id]);
+    out.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="31" fill="#FFF7C2" fill-opacity=".25" stroke="#FFF7C2" stroke-width="${gH.toFixed(1)}" stroke-dasharray="${(gH * 2.4).toFixed(1)} ${(gH * 1.4).toFixed(1)}" class="toque-hex"/>`);
+  }
   for (const id of [marcaHex, elegidoHex]) {
     if (!id) continue;
     const p = P(T.hexes[id]);

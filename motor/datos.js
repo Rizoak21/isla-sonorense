@@ -57,7 +57,9 @@ export const CONFIG_DEFECTO = {
   numerosVisibles: false,
   seisYOchoJuntos: false,          // false = bloqueados
   maxIgualesJuntos: 3,             // anti-grumos
-  puertos: 'fijos',                // 'fijos' | 'barajados'
+  puertos: 'barajados',            // puertos del sistema: 'barajados' (al azar) | 'fijos' (orden del marco)
+  colocaPuertos: 'sistema',        // 'sistema' | id de jugador (los pone a mano, después de los números)
+  puertosVisibles: false,
   bancoLimitado: false,            // false = ilimitado
   nombresPersonalizados: true,
   mapacheAmistoso: false,

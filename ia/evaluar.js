@@ -4,7 +4,7 @@
 // Los pesos son una tabla de configuración, no código.
 
 import { RECURSOS, COSTOS } from '../motor/datos.js';
-import { puntos, jugadorPorId, largoCamino, puedePoblado, puedeCamino, totalCartas } from '../motor/reglas.js';
+import { puntos, jugadorPorId, largoCamino, puedePoblado, puedeCamino, totalCartas, tipoPuerto } from '../motor/reglas.js';
 import { produccion, valorVertice, pipsHex, faltantes, lugarLibre } from './valor.js';
 
 export const PESOS_DIFICIL = {
@@ -107,7 +107,8 @@ export function valorJugador(e, id, P = PESOS_DIFICIL) {
   // puertos
   for (const p of Object.values(e.tablero.puertos)) {
     if (!p.vertices.some((x) => e.edificios[x]?.jugador === id)) continue;
-    v += p.tipo === '3:1' ? P.puerto31 : P.puerto21 * prod[p.tipo];
+    const tipo = tipoPuerto(e, p.id);
+    v += tipo === '3:1' ? P.puerto31 : P.puerto21 * (prod[tipo] || 0);
   }
 
   // lugares para crecer

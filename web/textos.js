@@ -15,6 +15,8 @@ export const CARTAS = {
   granCamino: { titulo: 'Gran camino', arte: 'gran-camino', tag: 'Especial · 2 puntos', texto: 'Para el primero con 5 caminos seguidos. Si otro hace uno más largo, se la queda.', especial: true },
 };
 
+export const ETAPA_ARMADO = { terrenos: 'recursos', numeros: 'números', puertos: 'puertos' };
+
 export const FRASES = { trato: 'Trato hecho', niLoco: 'Ni loco', gracias: 'Gracias', noTengo: 'No tengo', contra: 'Contraoferta' };
 
 export const listaCartas = (c) => RECURSOS.filter((r) => c[r]).map((r) => `${c[r]} ${NOMBRE_RECURSO[r].toLowerCase()}`).join(', ');
@@ -25,9 +27,14 @@ export function textoEvento(e, ev, yo) {
   const d = ev.datos || {};
   switch (ev.tipo) {
     case 'sorteo': return `Sorteo con dados: empieza ${n(d.primero)}`;
-    case 'armado': return `El sistema puso los ${d.etapa === 'terrenos' ? 'recursos' : 'números'} al azar`;
-    case 'espiral': return `${n(ev.jugador)} ${ev.jugador === yo ? 'empiezas' : 'empieza'} a poner los ${d.etapa === 'terrenos' ? 'recursos' : 'números'} (sentido ${d.sentido})`;
-    case 'fichaColocada': return d.auto ? `Se acabó el tiempo: el sistema puso ${d.etapa === 'terrenos' ? (d.ficha === 'desierto' ? 'el desierto' : NOMBRE_RECURSO[d.ficha].toLowerCase()) : `un ${d.ficha}`}` : null;
+    case 'armado': return `El sistema puso los ${ETAPA_ARMADO[d.etapa]} al azar`;
+    case 'espiral': return `${n(ev.jugador)} ${ev.jugador === yo ? 'empiezas' : 'empieza'} a poner los ${ETAPA_ARMADO[d.etapa]} (sentido ${d.sentido})`;
+    case 'fichaColocada': {
+      if (!d.auto) return null;
+      const f = d.etapa === 'terrenos' ? (d.ficha === 'desierto' ? 'el desierto' : NOMBRE_RECURSO[d.ficha].toLowerCase())
+        : d.etapa === 'puertos' ? `un puerto ${d.ficha === '3:1' ? '3:1' : `2:1 de ${NOMBRE_RECURSO[d.ficha].toLowerCase()}`}` : `un ${d.ficha}`;
+      return `Se acabó el tiempo: el sistema puso ${f}`;
+    }
     case 'colocacionInicial': return `${n(ev.jugador)} fundó ${d.nombre}${d.recibe && Object.values(d.recibe).some(Boolean) ? ` y recibió ${listaCartas(d.recibe)}` : ''}`;
     case 'dados': return `${n(ev.jugador)} tiró ${d.dados[0]} + ${d.dados[1]} = ${d.suma}`;
     case 'produccion': {

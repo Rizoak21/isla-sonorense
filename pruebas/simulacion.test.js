@@ -2,7 +2,7 @@
 // Ejecutar: node --test pruebas/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crearPartida, aplicar, quienesActuan, puntos, largoCamino, jugadorEnTurno, accionesLegales } from '../motor/reglas.js';
+import { crearPartida, aplicar, quienesActuan, puntos, largoCamino, jugadorEnTurno, accionesLegales, tasaBanco } from '../motor/reglas.js';
 import { vistaPara } from '../motor/vista.js';
 import { TABLEROS, PIEZAS, RECURSOS } from '../motor/datos.js';
 import { crearAzar } from '../motor/azar.js';
@@ -95,7 +95,7 @@ test('partidas completas de 3 a 6 jugadores terminan con un ganador válido', ()
 
 test('armado a mano: espiral, fichas visibles y ocultas, 6 y 8 bloqueados', () => {
   for (const [visibles, sem] of [[true, 501], [false, 500], [true, 600], [false, 601], [true, 602], [false, 603]]) {
-    const config = { colocaRecursos: 'j2', recursosVisibles: visibles, colocaNumeros: 'j3', numerosVisibles: visibles };
+    const config = { colocaRecursos: 'j2', recursosVisibles: visibles, colocaNumeros: 'j3', numerosVisibles: visibles, colocaPuertos: 'j4', puertosVisibles: visibles };
     const { e } = jugarPartida(6, config, sem, 400);
     const H = e.tablero.hexes;
     // desierto sin número, el resto con número
@@ -114,8 +114,29 @@ test('armado a mano: espiral, fichas visibles y ocultas, 6 y 8 bloqueados', () =
       if (t !== 'desierto') assert.ok(tamanoGrupo(e.tablero, e.terrenos, id, t) <= 3, 'grumo de 4 o más');
     }
     const espirales = e.bitacora.filter((b) => b.tipo === 'espiral').length;
-    assert.equal(espirales, 2, 'una espiral para recursos y otra para números');
+    assert.equal(espirales, 3, 'una espiral para recursos, otra para números y la vuelta de los puertos');
+    // puertos a mano: cada muelle con uno, y son exactamente los del juego
+    const lugares = Object.keys(e.tablero.puertos);
+    assert.deepEqual(lugares.map((id) => e.puertos[id]).sort(), TABLEROS[e.tipoTablero].puertos.slice().sort());
+    assert.ok(e.bitacora.some((b) => b.tipo === 'fichaColocada' && b.datos.etapa === 'puertos' && b.datos.puerto));
   }
+});
+
+test('puertos del sistema: al azar cambian entre partidas; fijos, siempre igual', () => {
+  const tipos = (semilla, config = {}) => { const e = crearPartida({ jugadores: [1, 2, 3, 4].map((i) => ({ id: `j${i}`, nombre: `J${i}` })), semilla, config }); return Object.keys(e.tablero.puertos).map((id) => e.puertos[id]).join(','); };
+  const azar = new Set([1, 2, 3, 4, 5, 6].map((s) => tipos(s)));
+  assert.ok(azar.size > 1, 'por defecto los puertos salen al azar');
+  const fijos = new Set([1, 2, 3].map((s) => tipos(s, { puertos: 'fijos' })));
+  assert.equal(fijos.size, 1);
+  const e = crearPartida({ jugadores: [1, 2, 3].map((i) => ({ id: `j${i}`, nombre: `J${i}` })), semilla: 9, config: { colocaPuertos: 'j1', puertosVisibles: true } });
+  assert.equal(e.fase, 'armado');
+  assert.equal(e.armado.etapa, 'puertos');
+  assert.equal(accionesLegales(e, 'j1').length, Object.keys(e.tablero.puertos).length * 2, 'empieza en cualquier muelle, en los dos sentidos');
+  const r = aplicar(e, 'j1', { tipo: 'iniciarEspiral', puerto: 'p3', sentido: 'antihorario' });
+  assert.deepEqual(r.estado.armado.orden.slice(0, 3), ['p3', 'p2', 'p1']);
+  const r2 = aplicar(r.estado, 'j1', { tipo: 'colocarFicha', ficha: 'lana' });
+  assert.equal(r2.estado.puertos.p3, 'lana');
+  assert.equal(tasaBanco(r2.estado, 'j1', 'lana'), 4, 'sin poblado ahí, sin puerto');
 });
 
 test('la vista de un jugador no muestra cartas ajenas ni el mazo', () => {

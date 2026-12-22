@@ -103,7 +103,7 @@ Esperanza, Pueblo Yaqui…), luego Sonora; está en `motor/datos.js`.
 
 Puntos para ganar 10 · quién coloca recursos y números: Sistema / anfitrión / otro jugador
 (defecto Sistema) · fichas visibles u ocultas para quien coloca (defecto ocultas) · 6 y 8
-juntos: bloqueados (el anfitrión decide) · puertos fijos · **banco ilimitado** (opción
+juntos: bloqueados (el anfitrión decide) · puertos: Sistema (al azar en cada partida) o a mano · **banco ilimitado** (opción
 limitado) · nombres personalizados permitidos · reloj de comercio 45 s por oferta · reloj de
 turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · mapache amistoso apagado · reparto en ambas casas iniciales encendido · listado por puntos encendido · sin límites (mazo y piezas) apagado · desarrollo por turno 1 · construcción especial (5–6) apagada.
 
@@ -122,6 +122,14 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
   quedan) y todos ven la isla llenarse. Los bots colocan al azar. Reglas de la sala `colocaRecursos`/`colocaNumeros`
   ('sistema' o número de asiento, 0 = anfitrión) y `recursosVisibles`/`numerosVisibles`; en línea el reloj lo lleva el
   servidor y si quien coloca no está conectado el sistema sigue sin esperar.
+- **Puertos (Rizo, 22-dic-2026):** ya no son fijos. Tercera fila de la ventana de armado: **Sistema** (se barajan al
+  azar en cada partida) o **a mano** (cualquier asiento, a ciegas o a la vista), después de los números. Los lugares no
+  cambian: los mismos 9 u 11 muelles repartidos parejo por la costa; solo cambia qué puerto va en cada uno. Quien
+  coloca toca un muelle, elige Horario/Antihorario y sigue de muelle en muelle alrededor de la isla (20 s / 10 s por
+  puerto); no hay restricciones de dónde va cada tipo. Motor: los lugares están en `tablero.puertos` (la topología no
+  cambia) y el tipo en `e.puertos` (`tipoPuerto(e, id)`); etapa `'puertos'` del armado; reglas `colocaPuertos` y
+  `puertosVisibles`; `config.puertos` = 'barajados' (o 'fijos', el orden de siempre, solo para pruebas). En el resumen
+  del invitado el armado es una sola casilla (Sistema / A mano / Te toca) y su ojito dice quién pone qué.
 
 ## Inicio y turnos
 

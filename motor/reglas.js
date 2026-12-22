@@ -5,7 +5,7 @@
 import { RECURSOS, TABLEROS, COSTOS, PIEZAS, COLORES, NOMBRES_POBLADOS, GRUPO_CAJEME, CONFIG_DEFECTO } from './datos.js';
 import { crearAzar } from './azar.js';
 import {
-  crearTopologia, colocarPuertos, armarAutomatico, fichasDelBorde, ordenEspiral, bolsas,
+  crearTopologia, colocarPuertos, repartirPuertos, ordenPuertos, armarAutomatico, fichasDelBorde, ordenEspiral, bolsas,
   terrenoPermitido, numeroPermitido,
 } from './tablero.js';
 
@@ -32,7 +32,7 @@ export function crearPartida({ jugadores, config = {}, semilla = Date.now() }) {
   const azar = crearAzar(semilla);
 
   const topo = crearTopologia(tipo);
-  colocarPuertos(topo, azar, cfg.puertos);
+  colocarPuertos(topo); // solo los lugares; qué puerto va en cada uno se decide en el armado
 
   // Sorteo: todos tiran 2 dados; si empatan en la suma más alta, solo ellos vuelven a tirar.
   const tiradas = [];
@@ -58,6 +58,7 @@ export function crearPartida({ jugadores, config = {}, semilla = Date.now() }) {
     tablero: topo,
     terrenos: {},
     numeros: {},
+    puertos: {},          // lugar de puerto -> '3:1' o recurso
     jugadores: jugadores.map((j, i) => ({
       id: j.id,
       nombre: j.nombre,
@@ -105,11 +106,28 @@ export function crearPartida({ jugadores, config = {}, semilla = Date.now() }) {
 
 // ---------------------------------------------------------------- armado del tablero
 
+/** Tipo del puerto de un lugar ('3:1' o un recurso); null mientras no se pone. */
+export const tipoPuerto = (e, id) => e.puertos?.[id] ?? e.tablero.puertos[id]?.tipo ?? null;
+
+// Etapas del armado, en orden: recursos, números y puertos.
+const ETAPA = {
+  terrenos: { quien: 'colocaRecursos', visibles: 'recursosVisibles', sigue: 'numeros' },
+  numeros: { quien: 'colocaNumeros', visibles: 'numerosVisibles', sigue: 'puertos' },
+  puertos: { quien: 'colocaPuertos', visibles: 'puertosVisibles', sigue: null },
+};
+const siguienteEtapa = (e, etapa) => (ETAPA[etapa].sigue ? iniciarArmado(e, ETAPA[etapa].sigue) : iniciarColocacion(e));
+
 function iniciarArmado(e, etapa) {
-  const quien = etapa === 'terrenos' ? e.config.colocaRecursos : e.config.colocaNumeros;
-  const visibles = etapa === 'terrenos' ? e.config.recursosVisibles : e.config.numerosVisibles;
+  const quien = e.config[ETAPA[etapa].quien] ?? 'sistema';
+  const visibles = !!e.config[ETAPA[etapa].visibles];
   if (quien === 'sistema' || !e.jugadores.some((j) => j.id === quien)) {
     const azar = crearAzar(e.semilla);
+    if (etapa === 'puertos') {
+      e.puertos = repartirPuertos(e.tablero, azar, e.config.puertos);
+      e.semilla = azar.semilla;
+      registrar(e, null, 'armado', { etapa: 'puertos', por: 'sistema' });
+      return iniciarColocacion(e);
+    }
     if (etapa === 'terrenos') {
       // armado automático completo de terrenos; los números se arman en su etapa
       const r = armarAutomatico(e.tablero, azar, e.config);
@@ -119,7 +137,7 @@ function iniciarArmado(e, etapa) {
       registrar(e, null, 'armado', { etapa: 'terrenos', por: 'sistema' });
       if (e.config.colocaNumeros === 'sistema') {
         registrar(e, null, 'armado', { etapa: 'numeros', por: 'sistema' });
-        return iniciarColocacion(e);
+        return iniciarArmado(e, 'puertos');
       }
       return iniciarArmado(e, 'numeros');
     }
@@ -142,18 +160,27 @@ function iniciarArmado(e, etapa) {
     }
     e.semilla = azar.semilla;
     registrar(e, null, 'armado', { etapa: 'numeros', por: 'sistema' });
-    return iniciarColocacion(e);
+    return iniciarArmado(e, 'puertos');
   }
   const b = bolsas(e.tipoTablero);
   e.fase = 'armado';
-  e.armado = { etapa, coloca: quien, visibles, orden: null, paso: 0, bolsa: etapa === 'terrenos' ? b.terrenos : b.numeros };
+  const bolsa = etapa === 'terrenos' ? b.terrenos : etapa === 'numeros' ? b.numeros : TABLEROS[e.tipoTablero].puertos.slice();
+  e.armado = { etapa, coloca: quien, visibles, orden: null, paso: 0, bolsa };
 }
 
-function armadoIniciarEspiral(e, jug, { hex, sentido }) {
+function armadoIniciarEspiral(e, jug, { hex, puerto, sentido }) {
   const a = e.armado;
-  if (a.orden) falla('La espiral ya empezó');
-  if (!fichasDelBorde(e.tablero).includes(hex)) falla('La primera ficha va en el borde');
+  if (a.orden) falla(a.etapa === 'puertos' ? 'Los puertos ya empezaron' : 'La espiral ya empezó');
   if (sentido !== 'horario' && sentido !== 'antihorario') falla('Sentido no válido');
+  if (a.etapa === 'puertos') {
+    // puertos: desde cualquier muelle, alrededor de la costa
+    if (!e.tablero.puertos[puerto]) falla('Toca uno de los muelles');
+    a.orden = ordenPuertos(e.tablero, puerto, sentido);
+    a.paso = 0;
+    registrar(e, jug.id, 'espiral', { etapa: a.etapa, puerto, sentido });
+    return;
+  }
+  if (!fichasDelBorde(e.tablero).includes(hex)) falla('La primera ficha va en el borde');
   let orden = ordenEspiral(e.tablero, hex, sentido);
   if (a.etapa === 'numeros') orden = orden.filter((id) => e.terrenos[id] !== 'desierto');
   a.orden = orden;
@@ -162,6 +189,7 @@ function armadoIniciarEspiral(e, jug, { hex, sentido }) {
 }
 
 function fichaPermitida(e, hexId, ficha, asig = null) {
+  if (e.armado.etapa === 'puertos') return true; // cualquier puerto va en cualquier muelle
   return e.armado.etapa === 'terrenos'
     ? terrenoPermitido(e.tablero, asig || e.terrenos, hexId, ficha, e.config.maxIgualesJuntos)
     : numeroPermitido(e.tablero, asig || e.numeros, hexId, ficha, e.config.seisYOchoJuntos);
@@ -170,6 +198,7 @@ function fichaPermitida(e, hexId, ficha, asig = null) {
 // ¿Se puede terminar el armado si en el paso actual se pone `ficha`? (búsqueda con límite)
 function sePuedeTerminar(e, ficha) {
   const a = e.armado;
+  if (a.etapa === 'puertos') return true;
   const asig = { ...(a.etapa === 'terrenos' ? e.terrenos : e.numeros) };
   const bolsa = a.bolsa.slice();
   bolsa.splice(bolsa.indexOf(ficha), 1);
@@ -231,7 +260,8 @@ function armadoColocar(e, jug, { ficha }, auto = false) {
     // sin espiral: el sistema la empieza (pasa con colocarAuto al vencer el reloj)
     if (!auto) falla('Primero elige dónde empieza la espiral');
     const azar = crearAzar(e.semilla);
-    armadoIniciarEspiral(e, jug, { hex: azar.elegir(fichasDelBorde(e.tablero)), sentido: azar.elegir(['horario', 'antihorario']) });
+    const inicio = a.etapa === 'puertos' ? { puerto: azar.elegir(Object.keys(e.tablero.puertos)) } : { hex: azar.elegir(fichasDelBorde(e.tablero)) };
+    armadoIniciarEspiral(e, jug, { ...inicio, sentido: azar.elegir(['horario', 'antihorario']) });
     e.semilla = azar.semilla;
   }
   const hexId = a.orden[a.paso];
@@ -249,16 +279,13 @@ function armadoColocar(e, jug, { ficha }, auto = false) {
   }
   a.bolsa.splice(a.bolsa.indexOf(elegida), 1);
   if (a.etapa === 'terrenos') e.terrenos[hexId] = elegida;
-  else e.numeros[hexId] = elegida;
-  registrar(e, jug.id, 'fichaColocada', { etapa: a.etapa, hex: hexId, ficha: elegida, auto });
+  else if (a.etapa === 'numeros') e.numeros[hexId] = elegida;
+  else e.puertos[hexId] = elegida;
+  registrar(e, jug.id, 'fichaColocada', { etapa: a.etapa, [a.etapa === 'puertos' ? 'puerto' : 'hex']: hexId, ficha: elegida, auto });
   a.paso++;
   if (a.paso >= a.orden.length) {
-    if (a.etapa === 'terrenos') {
-      iniciarArmado(e, 'numeros');
-    } else {
-      for (const id of e.tablero.ordenHexes) if (e.terrenos[id] === 'desierto') e.numeros[id] = null;
-      iniciarColocacion(e);
-    }
+    if (a.etapa === 'numeros') for (const id of e.tablero.ordenHexes) if (e.terrenos[id] === 'desierto') e.numeros[id] = null;
+    siguienteEtapa(e, a.etapa);
   }
 }
 
@@ -347,8 +374,9 @@ export function tasaBanco(e, jugId, recurso) {
   let tasa = 4;
   for (const p of Object.values(e.tablero.puertos)) {
     if (!p.vertices.some((v) => e.edificios[v]?.jugador === jugId)) continue;
-    if (p.tipo === '3:1') tasa = Math.min(tasa, 3);
-    else if (p.tipo === recurso) tasa = 2;
+    const tipo = tipoPuerto(e, p.id);
+    if (tipo === '3:1') tasa = Math.min(tasa, 3);
+    else if (tipo === recurso) tasa = 2;
   }
   return tasa;
 }
@@ -1087,7 +1115,9 @@ export function accionesLegales(e, jugadorId) {
   switch (e.fase) {
     case 'armado': {
       const a = e.armado;
-      if (!a.orden) {
+      if (!a.orden && a.etapa === 'puertos') {
+        for (const p of Object.keys(T.puertos)) for (const s of ['horario', 'antihorario']) out.push({ tipo: 'iniciarEspiral', puerto: p, sentido: s });
+      } else if (!a.orden) {
         for (const h of fichasDelBorde(T)) for (const s of ['horario', 'antihorario']) out.push({ tipo: 'iniciarEspiral', hex: h, sentido: s });
       } else if (a.visibles) {
         for (const f of fichasPermitidas(e)) out.push({ tipo: 'colocarFicha', ficha: f });

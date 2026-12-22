@@ -2,7 +2,7 @@
 // Trabaja sobre la VISTA del bot (vistaPara): nunca usa cartas ajenas ni el mazo.
 
 import { RECURSOS, COSTOS, PUNTITOS } from '../motor/datos.js';
-import { puedePoblado, puedeCamino, puntos, jugadorPorId, totalCartas, quedanMazo, tasaBanco } from '../motor/reglas.js';
+import { puedePoblado, puedeCamino, puntos, jugadorPorId, totalCartas, quedanMazo, tasaBanco, tipoPuerto } from '../motor/reglas.js';
 
 // Pesos ajustables (tabla de configuración, no código).
 export const PESOS_MEDIO = {
@@ -52,9 +52,9 @@ export function valorVertice(e, jugId, v, prod = produccion(e, jugId), P = PESOS
   }
   val += nuevos.size * P.recursoNuevo;
   if (V.puerto) {
-    const tipo = e.tablero.puertos[V.puerto].tipo;
+    const tipo = tipoPuerto(e, V.puerto);
     if (tipo === '3:1') val += P.puerto31;
-    else val += P.puerto21 * (prod[tipo] + V.hexes.filter((h) => e.terrenos[h] === tipo).reduce((s, h) => s + pipsHex(e, h), 0));
+    else if (tipo) val += P.puerto21 * (prod[tipo] + V.hexes.filter((h) => e.terrenos[h] === tipo).reduce((s, h) => s + pipsHex(e, h), 0));
   }
   return val;
 }
