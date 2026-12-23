@@ -1960,7 +1960,7 @@ function ventanaRobo(v) {
     titulo = d.etapa === 'acomodar' ? `${nombre(d.ladron)} te va a robar una carta` : `${nombre(d.ladron)} está eligiendo…`;
     nota = d.etapa === 'acomodar' ? `Acomódalas como quieras: ${nombre(d.ladron)} las verá boca abajo, en este orden.`
       : d.apunta == null ? 'Ya no puedes moverlas. La carta que señale se verá levantada.' : 'La carta que señala se ve levantada. Ya no puedes moverlas.';
-    if (d.etapa === 'acomodar') { ayuda = 'Toca dos cartas para cambiarlas de lugar.'; botones = '<button class="sec" id="rb-revolver">Revolver</button><button class="oro" id="rb-listo">Listo</button>'; }
+    if (d.etapa === 'acomodar') { ayuda = 'Toca dos cartas para cambiarlas de lugar.'; botones = '<button class="sec" id="rb-revolver">Revolver<kbd>R</kbd></button><button class="oro" id="rb-listo">Listo<kbd>L</kbd></button>'; }
   }
   const cartas = Array.from({ length: d.n }, (_, i) => {
     const vuelta = rev && i === rev.posicion;
@@ -2681,6 +2681,13 @@ function enlazarJuego() {
   document.addEventListener('keydown', (ev) => {
     if ($('#juego').hidden || ev.target.matches('input, select, textarea')) return;
     if (ev.key === 'Escape') { if (!$('#modal').hidden) intentarCerrarModal(); else if (app.modo) { app.modo = null; pintar(); } return; }
+    // robo boca abajo: R revuelve y L deja listas tus cartas
+    if (modalAbierto('roboCartas') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      const id = { r: '#rb-revolver', l: '#rb-listo' }[ev.key.toLowerCase()];
+      const b = id && $(id, $('#modal-caja'));
+      if (b && !b.disabled) { ev.preventDefault(); b.click(); }
+      return;
+    }
     if (!$('#modal').hidden || !$('#sorteo').hidden) return;
     if (ev.key === ' ' && !$('#btn-tirar').disabled) { ev.preventDefault(); $('#btn-tirar').click(); }
     if (ev.key === 'Enter' && !$('#btn-fin').disabled) { ev.preventDefault(); $('#btn-fin').click(); }

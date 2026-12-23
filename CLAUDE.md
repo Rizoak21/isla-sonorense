@@ -274,7 +274,7 @@ muchos tratos no gana más que uno que no trata: los tratos con los bots no son 
   al tocar "Jugar": pantalla completa + `screen.orientation.lock('landscape')`. En PC, si la
   ventana queda más alta que ancha: "Agranda la ventana para jugar".
 - PC y celular juegan en la misma sala. En PC: resaltado con el cursor y atajos (espacio =
-  tirar, Enter = terminar turno).
+  tirar, Enter = terminar turno; cuando te van a robar, R = Revolver y L = Listo, Rizo 23-dic-2026).
 - **Tablero acostado:** la isla va girada 90° (fichas con lado plano arriba) y el mar es un gran hexágono
   con lados planos arriba y abajo, más ancho que alto; así llena mejor la pantalla horizontal.
   Solo giran las posiciones (`dibujarTablero(estado, { horizontal: true })`, por defecto).

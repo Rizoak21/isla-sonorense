@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="80a14a1d">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '80a14a1d' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=80a14a1d">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=80a14a1d","./motor/datos.js":"./motor/datos.js?v=80a14a1d","./motor/reglas.js":"./motor/reglas.js?v=80a14a1d","./motor/sala.js":"./motor/sala.js?v=80a14a1d","./motor/tablero.js":"./motor/tablero.js?v=80a14a1d","./motor/vista.js":"./motor/vista.js?v=80a14a1d","./web/app.js":"./web/app.js?v=80a14a1d","./web/chat.js":"./web/chat.js?v=80a14a1d","./web/comentarios.js":"./web/comentarios.js?v=80a14a1d","./web/dados.js":"./web/dados.js?v=80a14a1d","./web/festejo.js":"./web/festejo.js?v=80a14a1d","./web/piezas.js":"./web/piezas.js?v=80a14a1d","./web/red.js":"./web/red.js?v=80a14a1d","./web/sonido.js":"./web/sonido.js?v=80a14a1d","./web/tablero-svg.js":"./web/tablero-svg.js?v=80a14a1d","./web/textos.js":"./web/textos.js?v=80a14a1d","./web/ui.js":"./web/ui.js?v=80a14a1d","./ia/bots.js":"./ia/bots.js?v=80a14a1d","./ia/cartas.js":"./ia/cartas.js?v=80a14a1d","./ia/diablo.js":"./ia/diablo.js?v=80a14a1d","./ia/dificil.js":"./ia/dificil.js?v=80a14a1d","./ia/evaluar.js":"./ia/evaluar.js?v=80a14a1d","./ia/medio.js":"./ia/medio.js?v=80a14a1d","./ia/mundo.js":"./ia/mundo.js?v=80a14a1d","./ia/principiante.js":"./ia/principiante.js?v=80a14a1d","./ia/valor.js":"./ia/valor.js?v=80a14a1d","./ia/worker.js":"./ia/worker.js?v=80a14a1d"}}</script>
+<meta name="version" content="b8a591b4">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== 'b8a591b4' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=b8a591b4">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=b8a591b4","./motor/datos.js":"./motor/datos.js?v=b8a591b4","./motor/reglas.js":"./motor/reglas.js?v=b8a591b4","./motor/sala.js":"./motor/sala.js?v=b8a591b4","./motor/tablero.js":"./motor/tablero.js?v=b8a591b4","./motor/vista.js":"./motor/vista.js?v=b8a591b4","./web/app.js":"./web/app.js?v=b8a591b4","./web/chat.js":"./web/chat.js?v=b8a591b4","./web/comentarios.js":"./web/comentarios.js?v=b8a591b4","./web/dados.js":"./web/dados.js?v=b8a591b4","./web/festejo.js":"./web/festejo.js?v=b8a591b4","./web/piezas.js":"./web/piezas.js?v=b8a591b4","./web/red.js":"./web/red.js?v=b8a591b4","./web/sonido.js":"./web/sonido.js?v=b8a591b4","./web/tablero-svg.js":"./web/tablero-svg.js?v=b8a591b4","./web/textos.js":"./web/textos.js?v=b8a591b4","./web/ui.js":"./web/ui.js?v=b8a591b4","./ia/bots.js":"./ia/bots.js?v=b8a591b4","./ia/cartas.js":"./ia/cartas.js?v=b8a591b4","./ia/diablo.js":"./ia/diablo.js?v=b8a591b4","./ia/dificil.js":"./ia/dificil.js?v=b8a591b4","./ia/evaluar.js":"./ia/evaluar.js?v=b8a591b4","./ia/medio.js":"./ia/medio.js?v=b8a591b4","./ia/mundo.js":"./ia/mundo.js?v=b8a591b4","./ia/principiante.js":"./ia/principiante.js?v=b8a591b4","./ia/valor.js":"./ia/valor.js?v=b8a591b4","./ia/worker.js":"./ia/worker.js?v=b8a591b4"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -215,6 +215,6 @@
   addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); window.avisoInstalar = ev; dispatchEvent(new Event('instalable')); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=80a14a1d"></script>
+<script type="module" src="web/app.js?v=b8a591b4"></script>
 </body>
 </html>
