@@ -14,6 +14,7 @@ import { elegirJugada, DIFICULTADES } from '../ia/bots.js';
 import { Conexion, unirVista, urlServidor, llaveDeSala } from './red.js';
 import { Chat, textoMensaje } from './chat.js';
 import { sonar, sonidoActivo, ponerSonido, volumen, ponerVolumen, musicaActiva, ponerMusica, volumenMusica, ponerVolumenMusica, silencio, ponerSilencio, musicaRobo } from './sonido.js';
+import { montarTutorial } from './tutorial.js';
 import { festejar, pararFestejo, letreroVisible } from './festejo.js';
 import { enviarComentario, mandarPendientes, contextoAparato } from './comentarios.js';
 import { LETRAS_SALA, codigoValido, NIVELES, TIEMPOS_SALA, venceTrasContra, jugadorQueColoca, CARTAS_POR_TURNO } from '../motor/sala.js';
@@ -676,6 +677,7 @@ function verUnirse(si, codigo = '') {
 function enlazarPortada() {
   $('#ir-anfitrion').addEventListener('click', () => mostrarPantalla('inicio'));
   $('#ir-unirse').addEventListener('click', () => verUnirse(true));
+  $('#ir-tutorial').addEventListener('click', tutorial);
   $('#ver-aviso').addEventListener('click', avisoLegal);
   $('#ver-derechos').addEventListener('click', avisoLegal);
   $('#anio').textContent = new Date().getFullYear(); // el año del aviso de derechos se pone solo
@@ -887,6 +889,7 @@ function avanzar() {
   if (app.enLinea) return; // en línea los bots y los relojes los lleva el servidor
   if (app.ocupado || $('#sorteo:not([hidden])')) return;
   relojArmadoLocal();
+  if (modalAbierto('tutorial')) return; // contra bots la partida espera mientras lees; sigue al cerrarlo
   // la oferta la llevan sus propios relojes; si la hizo un bot, decide cuando ya contestaron todos
   if (e.fase === 'principal' && e.comercio && (!juegaSolo(e.comercio.de) || Object.values(e.comercio.respuestas).includes('pendiente'))) return;
   const quien = quienesActuan(e);
@@ -1803,7 +1806,7 @@ function abrirModal(html, { cerrable = true, clase = '' } = {}) {
   x.hidden = !cerrable;
   return $('#modal-caja');
 }
-function cerrarModal() { if (['victoria', 'opinion'].includes($('#modal').dataset.tipo)) pararFestejo(); $('#modal').hidden = true; $('#modal-caja').innerHTML = ''; $('#modal').dataset.tipo = ''; }
+function cerrarModal() { if (['victoria', 'opinion'].includes($('#modal').dataset.tipo)) pararFestejo(); const leia = modalAbierto('tutorial'); $('#modal').hidden = true; $('#modal-caja').innerHTML = ''; $('#modal').dataset.tipo = ''; if (leia) seguirTrasTutorial(); }
 const modalAbierto = (tipo) => !$('#modal').hidden && $('#modal').dataset.tipo === tipo;
 
 function sorteo() {
@@ -2464,6 +2467,27 @@ function menu() {
   $('#m-seguir', caja).onclick = cerrarModal;
 }
 
+/** Tutorial con dibujos: se abre desde la portada o sobre el mapa y recuerda en qué página ibas. */
+function tutorial() {
+  const e = $('#juego').hidden ? null : app.e;
+  const c = e?.config || CONFIG_DEFECTO;
+  const caja = abrirModal('', { clase: 'tutorial' });
+  $('#modal').dataset.tipo = 'tutorial';
+  app.tutorial = montarTutorial(caja, {
+    pagina: app.paginaTutorial || 0,
+    reglas: { puntos: c.puntosParaGanar, doble: c.repartoDoble, porTurno: e ? topeDesarrollo(e) : 1 },
+    alCambiar: (n) => { app.paginaTutorial = n; },
+    final: e ? 'Volver a la partida' : 'Crear mi partida',
+    alTerminar: () => { cerrarModal(); if (!e) mostrarPantalla('inicio'); },
+  });
+  if (e && !app.enLinea) cancelarProgramado();
+}
+/** Al cerrar el tutorial contra bots, la partida sigue donde se quedó. */
+function seguirTrasTutorial() {
+  app.tutorial = null;
+  if (app.e && !app.enLinea && !$('#juego').hidden && app.e.fase !== 'fin') avanzar();
+}
+
 /** El botón de la bocina: con ondas si suena, con tache si está en silencio. */
 function pintarBotonSonido() {
   const b = $('#btn-sonido');
@@ -2674,6 +2698,7 @@ function enlazarJuego() {
     const id = b?.dataset.nivel || b?.dataset.jug;
     if (app.enLinea && app.soyAnfitrion && id && jugadorPorId(app.e, id)?.tipo === 'bot') cambiarNivelBot(id);
   });
+  $('#btn-tutorial').onclick = tutorial;
   $('#btn-costos').onclick = costos;
   $('#btn-cartas').onclick = cartasDesarrollo;
   $('#ver-todo').onclick = () => { app.verTodo = !app.verTodo; pintarBitacora(vista()); };
@@ -2696,6 +2721,13 @@ function enlazarJuego() {
   $('#modal').addEventListener('click', (ev) => { if (ev.target.id === 'modal') intentarCerrarModal(true); });
   $('#ver-oferta').onclick = () => { app.ofertaOculta = null; ofertaRecibida(); };
   document.addEventListener('keydown', (ev) => {
+    // tutorial: flechas para cambiar de página y Escape para salir (también desde la portada)
+    if (modalAbierto('tutorial')) {
+      if (ev.key === 'Escape') cerrarModal();
+      const paso = { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
+      if (paso) app.tutorial.mover(paso);
+      return;
+    }
     if ($('#juego').hidden || ev.target.matches('input, select, textarea')) return;
     if (ev.key === 'Escape') { if (!$('#modal').hidden) intentarCerrarModal(); else if (app.modo) { app.modo = null; pintar(); } return; }
     // robo boca abajo: R revuelve y L deja listas tus cartas
