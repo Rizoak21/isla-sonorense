@@ -8,7 +8,7 @@ textos propios.
 ## Estado
 
 **Se juega 1 humano contra bots (Principiante, Medio, Difícil o Diablo), de 3 a 6 jugadores.
-El servidor en línea (Fase 4) ya funciona en local; falta publicarlo en Cloudflare.**
+En línea se juega con amigos por salas (servidor en Cloudflare). Trae un tutorial para principiantes.**
 `index.html` es el juego; `prueba-motor.html` deja ver una partida completa entre bots.
 
 | Fase | Contenido | Estado |
@@ -16,8 +16,8 @@ El servidor en línea (Fase 4) ya funciona en local; falta publicarlo en Cloudfl
 | 1 | Motor de reglas, tablero, pruebas | Lista |
 | 2 | Interfaz local: 1 humano contra bots | Lista |
 | 3 | Bots Medio, Difícil y Diablo | Hecha |
-| 4 | En línea (Cloudflare Durable Objects) | En curso: salas, partida y reconexión listas; falta publicar |
-| 5 | Chat, bitácora, PWA, pulido | Pendiente |
+| 4 | En línea (Cloudflare Durable Objects) | En curso: servidor publicado; falta subirle lo último y probarlo con amigos |
+| 5 | Chat, bitácora, PWA, pulido | En curso: chat, bitácora, app instalable y tutorial hechos |
 
 ## Estructura
 
@@ -41,6 +41,7 @@ ia/                   bots: solo reciben su vista (vistaPara), nunca cartas ajen
   worker.js           Web Worker para que la pantalla no se congele mientras piensan
 web/                  interfaz
   app.js              ciclo de juego, toques en el tablero, ventanas, comercio, guardado, salas
+  tutorial.js         tutorial para principiantes, con dibujos hechos con el arte del juego
   red.js              conexión con el servidor de salas (reconecta sola con la llave)
   tablero-svg.js      tablero en dos capas: fondo fijo y piezas/resaltados
   dados.js            dados 3D (Three.js) o planos si no hay WebGL
