@@ -37,6 +37,7 @@ const app = {
   jugadasBot: { turno: -1, n: 0 },
   pos: null, base: null, vb: null,
   oferta: null,            // { vence, reloj, respuestas programadas }
+  ofertaOculta: null,      // oferta recibida que cerraste con la ✕: queda un botón para volver a verla
   contra: null,            // contraoferta que estás armando (en línea): { id, da, pide }
   verTodo: false,
   dados: null,
@@ -1157,12 +1158,16 @@ function declinoConmigo(e) {
 function ofertaRecibida() {
   const e = app.e, c = e.comercio;
   const mia = c && c.respuestas[app.yo] != null && !app.auto;
-  if (!mia) { app.contra = null; if (modalAbierto('ofertaRecibida')) cerrarModal(); return; }
+  if (!mia) { app.contra = null; app.ofertaOculta = null; pintarBotonOferta(); if (modalAbierto('ofertaRecibida')) cerrarModal(); return; }
   const j = jugadorPorId(e, app.yo);
   const alcanza = RECURSOS.every((r) => j.recursos[r] >= (c.pide[r] || 0));
   const resp = c.respuestas[app.yo];
   const idOferta = `${e.turno}:${e.ofertasTurno}`;
   if (app.contra && (app.contra.id !== idOferta || resp !== 'pendiente')) app.contra = null;
+  // la cerraste con la ✕: sigue vigente en el botón del panel hasta que cambie tu respuesta
+  if (app.ofertaOculta && app.ofertaOculta !== claveOculta()) app.ofertaOculta = null;
+  pintarBotonOferta();
+  if (app.ofertaOculta) return;
   const ct = app.contra;
   const clave = JSON.stringify([c, alcanza, ct]);
   if (modalAbierto('ofertaRecibida') && $('#modal-caja').dataset.clave === clave) return pintarRelojRecibida();
@@ -1193,7 +1198,6 @@ function ofertaRecibida() {
   }
   const caja = abrirModal(html, { cerrable: true, clase: ct ? 'ancho' : '' });
   $('#modal').dataset.tipo = 'ofertaRecibida';
-  if (app.oferta) app.oferta.vista = true;
   caja.dataset.clave = clave;
   const si = $('#or-si', caja), no = $('#or-no', caja), nt = $('#or-nt', caja), contra = $('#or-contra', caja);
   // "No tengo" sale siempre (Rizo): es un no, tengas o no las cartas
@@ -1218,6 +1222,18 @@ function ofertaRecibida() {
   }
   pintarRelojRecibida();
 }
+/** Identifica la oferta recibida y tu respuesta: si cualquiera cambia, la ventana vuelve a salir. */
+const claveOculta = () => `${app.e.turno}:${app.e.ofertasTurno}:${app.e.comercio.respuestas[app.yo]}`;
+/** Botón en el panel (en lugar de la indicación) para volver a ver la oferta que cerraste, con lo que le queda de tiempo. */
+function pintarBotonOferta() {
+  const b = $('#ver-oferta'), c = app.e.comercio;
+  b.hidden = !app.ofertaOculta || c.respuestas[app.yo] === 'rechaza';
+  if (b.hidden) return;
+  const seg = app.oferta ? Math.max(0, Math.ceil((app.oferta.vence - Date.now()) / 1000)) : null;
+  const t = seg == null ? '' : `${seg} s`;
+  b.title = `Ver la oferta de ${nombre(c.de)}`;
+  if ($('b', b).textContent !== t) $('b', b).textContent = t;
+}
 function pintarRelojRecibida() {
   if (!modalAbierto('ofertaRecibida') || !app.oferta) return;
   const seg = Math.max(0, Math.ceil((app.oferta.vence - Date.now()) / 1000));
@@ -1232,7 +1248,8 @@ function tickPantalla() {
   if (!$('#inicio').hidden || !$('#invitado').hidden) relojesSala();
   if (!app.e || $('#juego').hidden) return;
   if (!app.enLinea && app.e.fase !== 'armado') return;
-  if (app.oferta) { pintarOferta(); pintarRelojRecibida(); }
+  // la oferta recibida sale en cuanto se cierra otra ventana que la tapaba
+  if (app.oferta) { pintarOferta(); if (app.yo) ofertaRecibida(); }
   // tic-tac los últimos 10 s de tu reloj de turno (en línea)
   const quedan = app.enLinea && app.yo && !app.auto ? segundosDe(app.yo) : null;
   if (quedan != null && quedan > 0 && quedan <= 10 && quedan !== app.ultimoTic) sonar('tic');
@@ -2207,9 +2224,8 @@ function iniciarRelojOferta() {
       return;
     }
     pintarOferta();
-    pintarRelojRecibida();
-    // si al llegar la oferta había otra ventana abierta, se muestra en cuanto se cierra
-    if (!app.oferta.vista && app.e.comercio.respuestas[app.yo] === 'pendiente') ofertaRecibida();
+    // también la muestra si al llegar había otra ventana abierta, en cuanto se cierra
+    ofertaRecibida();
   }, 250), respuestas: [] };
   // cada bot contesta con un retraso de 1 a 3 s y una frase rápida
   const [a, b] = vel().respuesta;
@@ -2677,7 +2693,8 @@ function enlazarJuego() {
     if (f && app.e?.fase === 'armado') jugar({ tipo: 'colocarFicha', ficha: app.e.armado.etapa === 'numeros' ? Number(f.dataset.ficha) : f.dataset.ficha });
   });
   $('#modal-cerrar').onclick = () => intentarCerrarModal();
-  $('#modal').addEventListener('click', (ev) => { if (ev.target.id === 'modal') intentarCerrarModal(); });
+  $('#modal').addEventListener('click', (ev) => { if (ev.target.id === 'modal') intentarCerrarModal(true); });
+  $('#ver-oferta').onclick = () => { app.ofertaOculta = null; ofertaRecibida(); };
   document.addEventListener('keydown', (ev) => {
     if ($('#juego').hidden || ev.target.matches('input, select, textarea')) return;
     if (ev.key === 'Escape') { if (!$('#modal').hidden) intentarCerrarModal(); else if (app.modo) { app.modo = null; pintar(); } return; }
@@ -2697,9 +2714,17 @@ function enlazarJuego() {
   });
 }
 
-function intentarCerrarModal() {
+function intentarCerrarModal(fuera = false) {
   const m = $('#modal');
   if (!m.dataset.cerrable) return;
+  // una oferta que te hicieron no se pierde: tocar fuera no la cierra y la ✕ la deja en un botón
+  if (m.dataset.tipo === 'ofertaRecibida' && app.e?.comercio?.respuestas[app.yo] != null) {
+    if (fuera && app.e.comercio.respuestas[app.yo] === 'pendiente') return;
+    app.ofertaOculta = claveOculta();
+    cerrarModal();
+    pintarBotonOferta();
+    return;
+  }
   // con una oferta en curso, la X la retira y cierra la ventana
   if (m.dataset.tipo === 'comercio' && app.e?.comercio && app.e.comercio.de === app.yo) { cerrarModal(); jugar({ tipo: 'cancelarOferta' }); aviso('Retiraste tu oferta'); return; }
   const alCerrar = m._alCerrar; m._alCerrar = null;

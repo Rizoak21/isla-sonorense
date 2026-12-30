@@ -187,6 +187,10 @@ turno: sin límite contra bots, 120 s en línea · velocidad de bots normal · m
   tengas las cartas (no revela la mano). Motor: `responderOferta` con `noTengo: true`. Quien ofreció ve junto a cada
   "Trato hecho" o contraoferta un **No tengo** además de "Cerrar trato": acción `declinarTrato { con }` (esa respuesta
   queda en no, la oferta sigue abierta; evento `tratoDeclinado`); a quien se lo dicen le sale "X te dijo: No tengo".
+- **La oferta recibida no se pierde (Rizo, 30-dic-2026):** tocar fuera de la ventana no la cierra mientras no contestes. La ✕
+  (o Escape) la guarda y en el panel, en lugar de la indicación, queda el botón **Ver oferta** con los segundos que le
+  quedan (`#ver-oferta`, `ofertaOculta`); conserva la contraoferta a medias. Igual contra bots y en línea. Si llega con otra ventana
+  abierta, sale al cerrarla.
 - Frases rápidas con un toque (se mandan como código, no texto). Los bots también las usan.
 - Chat solo entre humanos. La **bitácora** (últimos 3 turnos) va en panel aparte del chat.
 - **Chat (hecho, 18-dic-2026, `web/chat.js`):** solo en línea y solo si hay otro humano en la sala. En la espera,
