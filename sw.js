@@ -1,44 +1,44 @@
 // Service worker de Saguaro Hexagonal: guarda el juego en el aparato para jugar contra bots sin internet.
 // - La página (index.html) se pide primero a la red (así siempre llega la versión nueva) y, si no hay
-//   red o tarda más de 4 s, se usa la copia guardada.
+//   red o tarda más de 4 s, se usa la copia guardada. Con ?v= (la página ya vio que hay versión nueva) espera a la red.
 // - Módulos, estilos y arte: primero la copia guardada. Los módulos llevan ?v=<huella>, así que una versión
 //   nueva tiene direcciones nuevas y nunca choca con lo viejo.
 // - La lista y la versión las escribe herramientas/versionar.mjs (npm run versionar); cada versión usa su
 //   propia caja y al activarse borra las anteriores.
 // - Lo en línea (WebSocket del servidor de salas) no pasa por aquí.
 /* versión:inicio (lo escribe herramientas/versionar.mjs) */
-const VERSION = '14804dee';
+const VERSION = '2c69f1cd';
 const ARCHIVOS = [
   "./",
-  "web/estilos.css?v=5c90be40",
-  "motor/azar.js?v=5c90be40",
-  "motor/datos.js?v=5c90be40",
-  "motor/reglas.js?v=5c90be40",
-  "motor/sala.js?v=5c90be40",
-  "motor/tablero.js?v=5c90be40",
-  "motor/vista.js?v=5c90be40",
-  "web/app.js?v=5c90be40",
-  "web/chat.js?v=5c90be40",
-  "web/comentarios.js?v=5c90be40",
-  "web/dados.js?v=5c90be40",
-  "web/festejo.js?v=5c90be40",
-  "web/piezas.js?v=5c90be40",
-  "web/red.js?v=5c90be40",
-  "web/sonido.js?v=5c90be40",
-  "web/tablero-svg.js?v=5c90be40",
-  "web/textos.js?v=5c90be40",
-  "web/tutorial.js?v=5c90be40",
-  "web/ui.js?v=5c90be40",
-  "ia/bots.js?v=5c90be40",
-  "ia/cartas.js?v=5c90be40",
-  "ia/diablo.js?v=5c90be40",
-  "ia/dificil.js?v=5c90be40",
-  "ia/evaluar.js?v=5c90be40",
-  "ia/medio.js?v=5c90be40",
-  "ia/mundo.js?v=5c90be40",
-  "ia/principiante.js?v=5c90be40",
-  "ia/valor.js?v=5c90be40",
-  "ia/worker.js?v=5c90be40",
+  "web/estilos.css?v=8c0bf148",
+  "motor/azar.js?v=8c0bf148",
+  "motor/datos.js?v=8c0bf148",
+  "motor/reglas.js?v=8c0bf148",
+  "motor/sala.js?v=8c0bf148",
+  "motor/tablero.js?v=8c0bf148",
+  "motor/vista.js?v=8c0bf148",
+  "web/app.js?v=8c0bf148",
+  "web/chat.js?v=8c0bf148",
+  "web/comentarios.js?v=8c0bf148",
+  "web/dados.js?v=8c0bf148",
+  "web/festejo.js?v=8c0bf148",
+  "web/piezas.js?v=8c0bf148",
+  "web/red.js?v=8c0bf148",
+  "web/sonido.js?v=8c0bf148",
+  "web/tablero-svg.js?v=8c0bf148",
+  "web/textos.js?v=8c0bf148",
+  "web/tutorial.js?v=8c0bf148",
+  "web/ui.js?v=8c0bf148",
+  "ia/bots.js?v=8c0bf148",
+  "ia/cartas.js?v=8c0bf148",
+  "ia/diablo.js?v=8c0bf148",
+  "ia/dificil.js?v=8c0bf148",
+  "ia/evaluar.js?v=8c0bf148",
+  "ia/medio.js?v=8c0bf148",
+  "ia/mundo.js?v=8c0bf148",
+  "ia/principiante.js?v=8c0bf148",
+  "ia/valor.js?v=8c0bf148",
+  "ia/worker.js?v=8c0bf148",
   "motor/azar.js",
   "motor/datos.js",
   "motor/reglas.js",
@@ -109,13 +109,13 @@ self.addEventListener('activate', (e) => {
 
 async function pagina(pedido) {
   const caja = await caches.open(CAJA);
+  // aunque tarde más de 4 s, lo que llegue se guarda para la próxima vez
+  const red = fetch(pedido, { cache: 'no-cache' }).then((r) => { if (r.ok) caja.put('./', r.clone()); return r; });
+  red.catch(() => {});
   try {
-    const r = await Promise.race([
-      fetch(pedido, { cache: 'no-cache' }),
-      new Promise((_, no) => setTimeout(() => no(new Error('lento')), 4000)),
-    ]);
-    if (r.ok) caja.put('./', r.clone());
-    return r;
+    // con ?v= la página ya sabe que hay versión nueva: se espera a la red lo que haga falta
+    if (new URL(pedido.url).searchParams.has('v')) return await red;
+    return await Promise.race([red, new Promise((_, no) => setTimeout(() => no(new Error('lento')), 4000))]);
   } catch {
     return (await caja.match('./')) || Response.error();
   }

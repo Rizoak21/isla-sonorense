@@ -12,10 +12,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Saguaro Hexagonal">
 <!-- versión:inicio (lo escribe herramientas/versionar.mjs) -->
-<meta name="version" content="5c90be40">
-<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '5c90be40' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
-<link rel="stylesheet" href="web/estilos.css?v=5c90be40">
-<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=5c90be40","./motor/datos.js":"./motor/datos.js?v=5c90be40","./motor/reglas.js":"./motor/reglas.js?v=5c90be40","./motor/sala.js":"./motor/sala.js?v=5c90be40","./motor/tablero.js":"./motor/tablero.js?v=5c90be40","./motor/vista.js":"./motor/vista.js?v=5c90be40","./web/app.js":"./web/app.js?v=5c90be40","./web/chat.js":"./web/chat.js?v=5c90be40","./web/comentarios.js":"./web/comentarios.js?v=5c90be40","./web/dados.js":"./web/dados.js?v=5c90be40","./web/festejo.js":"./web/festejo.js?v=5c90be40","./web/piezas.js":"./web/piezas.js?v=5c90be40","./web/red.js":"./web/red.js?v=5c90be40","./web/sonido.js":"./web/sonido.js?v=5c90be40","./web/tablero-svg.js":"./web/tablero-svg.js?v=5c90be40","./web/textos.js":"./web/textos.js?v=5c90be40","./web/tutorial.js":"./web/tutorial.js?v=5c90be40","./web/ui.js":"./web/ui.js?v=5c90be40","./ia/bots.js":"./ia/bots.js?v=5c90be40","./ia/cartas.js":"./ia/cartas.js?v=5c90be40","./ia/diablo.js":"./ia/diablo.js?v=5c90be40","./ia/dificil.js":"./ia/dificil.js?v=5c90be40","./ia/evaluar.js":"./ia/evaluar.js?v=5c90be40","./ia/medio.js":"./ia/medio.js?v=5c90be40","./ia/mundo.js":"./ia/mundo.js?v=5c90be40","./ia/principiante.js":"./ia/principiante.js?v=5c90be40","./ia/valor.js":"./ia/valor.js?v=5c90be40","./ia/worker.js":"./ia/worker.js?v=5c90be40"}}</script>
+<meta name="version" content="8c0bf148">
+<script>fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ v }) => { const u = new URL(location.href); if (v && v !== '8c0bf148' && u.searchParams.get('v') !== v) { u.searchParams.set('v', v); location.replace(u); } }).catch(() => {});</script>
+<link rel="stylesheet" href="web/estilos.css?v=8c0bf148">
+<script type="importmap">{"imports":{"./motor/azar.js":"./motor/azar.js?v=8c0bf148","./motor/datos.js":"./motor/datos.js?v=8c0bf148","./motor/reglas.js":"./motor/reglas.js?v=8c0bf148","./motor/sala.js":"./motor/sala.js?v=8c0bf148","./motor/tablero.js":"./motor/tablero.js?v=8c0bf148","./motor/vista.js":"./motor/vista.js?v=8c0bf148","./web/app.js":"./web/app.js?v=8c0bf148","./web/chat.js":"./web/chat.js?v=8c0bf148","./web/comentarios.js":"./web/comentarios.js?v=8c0bf148","./web/dados.js":"./web/dados.js?v=8c0bf148","./web/festejo.js":"./web/festejo.js?v=8c0bf148","./web/piezas.js":"./web/piezas.js?v=8c0bf148","./web/red.js":"./web/red.js?v=8c0bf148","./web/sonido.js":"./web/sonido.js?v=8c0bf148","./web/tablero-svg.js":"./web/tablero-svg.js?v=8c0bf148","./web/textos.js":"./web/textos.js?v=8c0bf148","./web/tutorial.js":"./web/tutorial.js?v=8c0bf148","./web/ui.js":"./web/ui.js?v=8c0bf148","./ia/bots.js":"./ia/bots.js?v=8c0bf148","./ia/cartas.js":"./ia/cartas.js?v=8c0bf148","./ia/diablo.js":"./ia/diablo.js?v=8c0bf148","./ia/dificil.js":"./ia/dificil.js?v=8c0bf148","./ia/evaluar.js":"./ia/evaluar.js?v=8c0bf148","./ia/medio.js":"./ia/medio.js?v=8c0bf148","./ia/mundo.js":"./ia/mundo.js?v=8c0bf148","./ia/principiante.js":"./ia/principiante.js?v=8c0bf148","./ia/valor.js":"./ia/valor.js?v=8c0bf148","./ia/worker.js":"./ia/worker.js?v=8c0bf148"}}</script>
 <!-- versión:fin -->
 </head>
 <body>
@@ -216,6 +216,6 @@
   addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); window.avisoInstalar = ev; dispatchEvent(new Event('instalable')); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
-<script type="module" src="web/app.js?v=5c90be40"></script>
+<script type="module" src="web/app.js?v=8c0bf148"></script>
 </body>
 </html>

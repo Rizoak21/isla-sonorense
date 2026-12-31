@@ -352,6 +352,27 @@ async function copiar(texto, aviso) {
   toast(aviso);
 }
 
+/**
+ * El teléfono deja la app abierta en segundo plano por días sin volver a pedir la página: al regresar a ella
+ * (o a la portada) se pregunta si hay versión nueva y, si la hay, se recarga. Solo en la portada, nunca a media partida.
+ */
+let ultimaRevision = 0;
+async function buscarVersionNueva() {
+  const libre = () => document.visibilityState === 'visible' && !$('#portada').hidden && $('#portada-unirse').hidden && $('#modal').hidden && !app.red;
+  if (!libre() || Date.now() - ultimaRevision < 10000) return;
+  ultimaRevision = Date.now();
+  try {
+    const { v } = await (await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })).json();
+    const mia = $('meta[name="version"]')?.content;
+    const ultimaRecarga = Number(sessionStorage.getItem('isla-recarga')) || 0;
+    if (!v || !mia || v === mia || !libre() || Date.now() - ultimaRecarga < 60000) return; // sin dar vueltas si la red trae algo viejo
+    sessionStorage.setItem('isla-recarga', String(Date.now()));
+    const u = new URL(location.href);
+    u.searchParams.set('v', v);
+    location.replace(u);
+  } catch { /* sin internet: se queda la que hay */ }
+}
+
 function mostrarPantalla(cual) {
   pararFestejo(); app.porFestejar = false;
   $('#portada').hidden = cual !== 'portada';
@@ -359,6 +380,7 @@ function mostrarPantalla(cual) {
   $('#invitado').hidden = cual !== 'invitado';
   if (cual !== 'juego') $('#juego').hidden = true;
   if (cual === 'portada') {
+    buscarVersionNueva();
     $('#continuar').hidden = !leerGuardado();
     const u = ultimaSala();
     $('#volver-sala').hidden = !u || !urlServidor();
@@ -2797,6 +2819,7 @@ function prepararInstalacion() {
 
 app.prefs = cargarPrefs();
 enlazarPortada();
+document.addEventListener('visibilitychange', buscarVersionNueva);
 enlazarInicio();
 enlazarTablero();
 enlazarJuego();

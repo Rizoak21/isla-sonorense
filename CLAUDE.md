@@ -427,6 +427,9 @@ SQLite después de cada jugada.
   `web/` o `ia/`, correr `npm run versionar`: pone `?v=<huella>` a los módulos y al CSS en `index.html`, así
   basta recargar (F5) para ver lo nuevo. También escribe en `sw.js` la versión y la lista de archivos que se guardan
   en el aparato.
+- **Versión nueva con la app abierta (30-dic-2026, a Rizo no le salía el tutorial):** el teléfono deja la app en segundo plano sin
+  volver a pedir la página. Al regresar a ella o a la portada se revisa `version.json` y, si cambió, se recarga sola
+  (`buscarVersionNueva` en `web/app.js`; solo en la portada, nunca a media partida). Con `?v=` el `sw.js` espera a la red sin el tope de 4 s.
 - **App instalable (PWA):** `manifest.webmanifest` (pantalla completa, horizontal) y `sw.js`. La página se pide
   primero a la red (4 s; si no, la copia guardada) y lo demás sale de la copia guardada, que cambia de caja con
   cada versión, así que con una recarga llega lo nuevo. Sin internet se juega contra bots; lo en línea necesita red.
